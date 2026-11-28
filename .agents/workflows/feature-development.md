@@ -1,89 +1,175 @@
 ---
 name: feature-development
 description: 전용 Git 작업 브랜치에서 기존 도메인 규칙을 유지한 새 기능을 분석하고 TDD로 구현·검토할 때 사용한다.
+agent: [Main Agent]
 ---
+
+## Boundary
+
+### Always
+
+- 아래 Flow와 Nodes의 순서를 따른다.
+- 각 Node는 Main Agent에서 지정된 Skill을 수행한다.
+- Node의 Input·Output Contract는 Workflow 계약이며, Skill 내부 계약은 각 `SKILL.md`를 따른다.
+- Verification Gate를 통과하지 못하면 다음 Node로 진행하지 않는다.
+
+### Ask First
+
+- 지침 밖 작업, 사용자 결정 또는 승인이 필요하면 이유와 함께 질문한다.
+
+### Never
+
+- 임의로 Flow에 명시되지 않은 작업을 수행하지 않는다.
 
 ## Flow
 
-```text
-git-checkout
-        ↓
-domain-requirement-analyze
-        ↓
-[질문·답변으로 규칙 변경 확정 시] docs-sync
-        ↓
-code-requirement-analyze
-        ↓
-tdd-implementation
-        ↓
-[JPA Entity 변경 시] flyway
-        ↓
-code-review
-        ↓
-git-commit
-        ↓
-[승인 시] git-push
-```
+### 1. git-checkout `.agents/skills/git-checkout/SKILL.md`
 
-## Nodes
+- agent: Main Agent에서 실행.
+- Input Contract
+  - 사용자의 자연어 명령
+- Output Contract
+  - `.agents/log/{세션ID}-git-checkout.md`로 저장한다.
+  - 브랜치명, 기준 커밋과 스크립트 실행 결과를 기록한다.
+- Conditional Node
+  - 브랜치명·작업 트리·충돌·동기화가 불명확하면 질문하거나 중단한다.
+- Verification Gate
+  - [ ] Output 파일이 저장되었는가?
+  - [ ] 브랜치가 확인되고 `main`이 동기화되었는가?
 
-1. `git-checkout`: 저장소와 작업 트리를 확인하고 동기화된 `main`에서 사용자가 확인한 기능 브랜치를 준비한다.
-2. `domain-requirement-analyze`: 사용자 요구사항을 도메인 규칙과 비교해 적용 규칙과 미결정 사항을 분석한다.
-3. `docs-sync`: 질문·답변으로 변경이 확정된 규칙만 관련 기준 문서에 반영한다.
-4. `code-requirement-analyze`: 확정된 요구사항을 코드 변경 범위, 테스트 범위와 인프라 영향으로 변환한다.
-5. `tdd-implementation`: 실패 테스트, 최소 구현과 리팩터링 순서로 기능을 구현하고 검증한다.
-6. `flyway`: Entity나 스키마 변경이 있으면 마이그레이션을 작성하고 실제 스키마와의 일치를 검증한다.
-7. `code-review`: 도메인 규칙, 아키텍처 경계, 회귀 위험과 테스트 충분성을 판정한다.
-8. `git-commit`: 검증된 전체 변경을 목적별 원자적 커밋으로 기록한다.
-9. `git-push`: push 승인이 있으면 전체 변경을 확인하고 원격 작업 브랜치에 반영한다.
+### 2. domain-requirement-analyze `.agents/skills/domain-requirement-analyze/SKILL.md`
 
-## Git Gate
+- agent: Main Agent에서 실행.
+- Input Contract
+  - 사용자의 자연어 명령
+  - 이전 Output: `.agents/log/{세션ID}-git-checkout.md`
+- Output Contract
+  - `.agents/log/{세션ID}-domain-requirement-analyze.md`로 저장한다.
+  - 적용 규칙, 근거 문서, 미결정 사항과 규칙 변경 여부를 기록한다.
+- Conditional Node
+  - 이전 Output이 없거나 요구사항이 모호하면 질문하고 중단한다.
+  - 도메인 규칙 변경이면 `domain-change` Workflow로 전환한다.
+- Verification Gate
+  - [ ] Output 파일이 저장되었는가?
+  - [ ] 규칙과 판단 근거가 확인되는가?
 
-- 파일을 수정하기 전에 `git-checkout`이 완료되어야 한다.
-- 작업 트리에 변경이 있으면 사용자에게 처리 방법을 확인한다.
-- 브랜치명 후보는 자연어 요청에서 추출하고 사용자 확인 후 사용한다.
-- 상세 브랜치명은 영문 소문자 kebab-case로 구성한다.
-- 작업 브랜치가 이미 존재하면 새 브랜치명을 질문한다.
-- `main` 동기화나 브랜치 생성이 실패하면 분석과 구현을 시작하지 않는다.
-- `git-commit`과 `git-push`는 분리하여 실행한다.
-- 사용자가 commit 또는 push를 이미 요청했다면 같은 작업의 승인을 다시 요청하지 않는다.
-- push 보고는 마지막 커밋이 아니라 기준 브랜치부터 현재 HEAD까지의 전체 커밋과 diff를 기준으로 작성한다.
+### 3. docs-sync `.agents/skills/docs-sync/SKILL.md`
 
-## Conditional Nodes
+- agent: Main Agent에서 실행.
+- Input Contract
+  - 사용자의 자연어 명령
+  - 이전 Output: `.agents/log/{세션ID}-domain-requirement-analyze.md`
+- Output Contract
+  - `.agents/log/{세션ID}-docs-sync.md`로 저장한다.
+  - 변경 문서, 변경 근거와 문서 일관성 결과를 기록한다.
+- Conditional Node
+  - 확정된 규칙 변경이 없으면 실행하지 않고 건너뜀 결과를 기록한다.
+  - 문서 충돌이나 소유권 불명확 시 질문하고 중단한다.
+- Verification Gate
+  - [ ] Output 파일이 저장되었는가?
+  - [ ] 확정된 내용만 문서에 반영되었는가?
 
-- 요구사항이 모호하거나 미결정 상태면 질문하고 해당 결정에 의존하는 작업을 중단한다.
-- 사용자 답변 없이 도메인·아키텍처·테스트 규칙 문서를 변경하지 않는다.
-- 기존 도메인 규칙 자체를 변경해야 한다면 `domain-change` Workflow로 전환한다.
-- 확정되지 않은 도메인 규칙이 있으면 `code-requirement-analyze`와 구현을 진행하지 않는다.
-- 코드 변경 범위나 공개 계약 영향이 불명확하면 구현을 진행하지 않는다.
-- Repository를 추가하거나 변경하면 실제 데이터베이스를 사용하는 저장·조회 통합 테스트를 작성한다.
-- JPA Entity가 변경되면 `flyway`를 반드시 실행한다.
-- Java 접근 제어나 도메인 행위만 변경되고 스키마가 동일하면 `flyway`를 실행하지 않는다.
-- Entity와 스키마가 불일치하면 구현 또는 마이그레이션 책임 Skill에서 수정하고 다시 검증한다.
-- 기능 범위를 넘어서는 구조 개선은 `refactoring` Workflow로 분리한다.
-- 문서와 구현이 다르면 문서를 자동 수정하지 않고 사용자 결정을 요청한다.
-- `code-review`는 코드를 수정하지 않고 발견 사항만 반환한다.
-- 리뷰 발견 사항은 해당 책임 Skill에서 수정하고 다시 검토한다.
-- 완료 차단 발견 사항이 남아 있으면 `git-commit`을 실행하지 않는다.
-- push 승인이 없으면 `git-push`를 실행하지 않는다.
+### 4. code-requirement-analyze `.agents/skills/code-requirement-analyze/SKILL.md`
 
-## Verification Gate
+- agent: Main Agent에서 실행.
+- Input Contract
+  - 사용자의 자연어 명령
+  - 이전 Output: `.agents/log/{세션ID}-domain-requirement-analyze.md`, `.agents/log/{세션ID}-docs-sync.md`
+- Output Contract
+  - `.agents/log/{세션ID}-code-requirement-analyze.md`로 저장한다.
+  - 변경 후보, 책임 매핑, 테스트·스키마·인프라 영향을 기록한다.
+- Conditional Node
+  - 이전 분석 결과가 없거나 범위·공개 계약이 불명확하면 질문하고 중단한다.
+  - 구조 개선은 `refactoring` Workflow로 전환한다.
+- Verification Gate
+  - [ ] Output 파일이 저장되었는가?
+  - [ ] 요구사항과 변경·검증 책임이 연결되었는가?
 
-- [ ] 구현 전에 최신 `main` 기준의 작업 브랜치가 준비되었는가?
-- [ ] 도메인 요구사항의 모호·미결정·충돌이 해소되었는가?
-- [ ] 문서 변경은 사용자 질문·답변으로 확정된 내용만 포함하는가?
-- [ ] 요구사항과 코드·테스트·인프라 영향의 대응 관계를 확인했는가?
-- [ ] 실패 테스트와 최소 구현 순서를 지켰는가?
-- [ ] Repository 변경을 실제 데이터베이스로 검증했는가?
-- [ ] Entity 변경에 필요한 Flyway 마이그레이션을 확인했는가?
-- [ ] Entity와 실제 스키마가 일치하는가?
-- [ ] `code-review`의 완료 차단 발견 사항이 모두 해결되었는가?
-- [ ] commit 대상이 전체 diff와 일치하는가?
-- [ ] push한 경우 로컬과 원격 HEAD가 일치하는가?
+### 5. tdd-implementation `.agents/skills/tdd-implementation/SKILL.md`
+
+- agent: Main Agent에서 실행.
+- Input Contract
+  - 사용자의 자연어 명령
+  - 이전 Output: `.agents/log/{세션ID}-domain-requirement-analyze.md`, `.agents/log/{세션ID}-code-requirement-analyze.md`
+- Output Contract
+  - `.agents/log/{세션ID}-tdd-implementation.md`로 저장한다.
+  - 변경 코드·테스트 경로, 실행 결과와 잔여 위험을 기록한다.
+- Conditional Node
+  - 이전 분석 결과가 없거나 규칙이 미확정이면 중단한다.
+  - Repository 변경은 DB 통합 테스트를 추가한다.
+  - Entity·스키마 변경은 `flyway`로 이동한다.
+- Verification Gate
+  - [ ] Output 파일이 저장되었는가?
+  - [ ] 실패 테스트부터 구현·통과까지 확인되는가?
+
+### 6. flyway `.agents/skills/flyway/SKILL.md`
+
+- agent: Main Agent에서 실행.
+- Input Contract
+  - 사용자의 자연어 명령
+  - 이전 Output: `.agents/log/{세션ID}-code-requirement-analyze.md`, `.agents/log/{세션ID}-tdd-implementation.md`
+- Output Contract
+  - `.agents/log/{세션ID}-flyway.md`로 저장한다.
+  - 마이그레이션 판단·파일, validation·통합 테스트 결과를 기록한다.
+- Conditional Node
+  - Entity·스키마 변경이 없으면 실행하지 않고 건너뜀 결과를 기록한다.
+  - 삭제·backfill·외래키 등 위험 변경은 질문하고 중단한다.
+- Verification Gate
+  - [ ] Output 파일이 저장되었는가?
+  - [ ] Entity·SQL·실제 스키마 일치가 확인되는가?
+
+### 7. code-review `.agents/skills/code-review/SKILL.md`
+
+- agent: Main Agent에서 실행.
+- Input Contract
+  - 사용자의 자연어 명령
+  - 이전 Output: `.agents/log/{세션ID}-tdd-implementation.md`, `.agents/log/{세션ID}-flyway.md`
+  - 현재 전체 diff
+- Output Contract
+  - `.agents/log/{세션ID}-code-review.md`로 저장한다.
+  - 발견 사항, 근거·영향·수정 조건과 리뷰 상태를 기록한다.
+- Conditional Node
+  - 차단 사항이 있으면 책임 Node 수정 후 재검토한다.
+  - 통과 전에는 `git-commit`으로 이동하지 않는다.
+- Verification Gate
+  - [ ] Output 파일이 저장되었는가?
+  - [ ] 발견 사항에 위치·근거·영향이 있는가?
+
+### 8. git-commit `.agents/skills/git-commit/SKILL.md`
+
+- agent: Main Agent에서 실행.
+- Input Contract
+  - 사용자의 자연어 명령
+  - 이전 Output: `.agents/log/{세션ID}-code-review.md`
+  - 현재 전체 diff와 검증 결과
+- Output Contract
+  - `.agents/log/{세션ID}-git-commit.md`로 저장한다.
+  - 커밋 ID·메시지·파일, 전후 상태와 검증 결과를 기록한다.
+- Conditional Node
+  - 리뷰 차단·범위 불일치·검증 누락이 있으면 커밋하지 않는다.
+- Verification Gate
+  - [ ] Output 파일이 저장되었는가?
+  - [ ] staged diff·메시지·커밋 후 상태가 요청과 일치하는가?
+
+### 9. git-push `.agents/skills/git-push/SKILL.md`
+
+- agent: Main Agent에서 실행.
+- Input Contract
+  - 사용자의 자연어 명령과 push 승인
+  - 이전 Output: `.agents/log/{세션ID}-git-commit.md`
+  - 브랜치·원격·전체 diff와 검증 결과
+- Output Contract
+  - `.agents/log/{세션ID}-git-push.md`로 저장한다.
+  - Push 요약, 원격 반영 결과와 미해결 사항을 기록한다.
+- Conditional Node
+  - 승인·검증·대상이 불명확하거나 작업 트리가 dirty하면 실행하지 않는다.
+- Verification Gate
+  - [ ] Output 파일이 저장되었는가?
+  - [ ] push 후 로컬·원격 HEAD가 일치하는가?
 
 ## Exit Criteria
 
-- 완료: 기능, 테스트와 조건부 문서·마이그레이션 변경이 일관되게 검증되고 원자적으로 commit되었다.
-- 대기: 사용자 결정, commit 또는 push 승인이 필요하다.
-- 실패: 필수 Skill이나 Verification Gate를 완료할 수 없다.
+- 완료: 기능과 검증 결과를 커밋했다.
+- 대기: 사용자 결정, 승인 또는 추가 검증이 필요하다.
+- 실패: 필수 Node나 Gate를 완료하지 못했다.
 - 취소: 사용자가 기능 개발을 취소했다.
