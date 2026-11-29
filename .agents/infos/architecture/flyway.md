@@ -11,7 +11,7 @@ Flyway를 사용해 데이터베이스 스키마의 변경 이력을 버전으�
 
 이 문서는 데이터베이스 스키마와 마이그레이션의 기술 규칙을 정의한다.
 
-- 도메인 객체의 행위와 불변식은 `docs/domain/`에서 정의한다.
+- 도메인 객체의 행위와 불변식은 [`domain`](../domain/) 문서에서 정의한다.
 - JPA Entity, Repository, Domain 변환 규칙은 [`internal/persist` 규칙](persist.md)에서 정의한다.
 - Repository와 마이그레이션의 실제 동작 검증은 [`테스트 규칙`](../testing/test.md)에서 정의한다.
 
