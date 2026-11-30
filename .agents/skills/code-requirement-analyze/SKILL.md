@@ -38,8 +38,8 @@ description: 확정된 요구사항을 현재 코드와 아키텍처·테스트 
 확정 사항과 미해결 사항을 구분할 수 있어야 한다.
 
 ## Responsibilities
-- [spring-modulith.md](../../infos/architecture/spring-modulith.md)를 읽고 도메인 모듈 관리 방식과 공개 경계를 식별한다.
-- [architecture-directory.md](../../infos/architecture/architecture-directory.md)를 읽고 구현 계층과 디렉터리 규칙을 식별한다.
+- [spring-modulith.md](../../infos/architecture/module/spring-modulith.md)를 읽고 도메인 모듈 관리 방식과 공개 경계를 식별한다.
+- [architecture-directory.md](../../infos/architecture/module/architecture-directory.md)를 읽고 구현 계층과 디렉터리 규칙을 식별한다.
 - 변경 범위에 따라 `domain.md`, `application.md`, `api.md`, `presentation.md`, `persist.md`, `infra.md`, `config.md`를 선택해 읽는다.
 - 예외 처리는 현재 범위에서 보류하며, 관련 변경이 필요하면 Ask First로 중단한다.
 - 위 문서의 규칙과 코드 탐색을 근거로 계층별 코드 예시를 선택한다.

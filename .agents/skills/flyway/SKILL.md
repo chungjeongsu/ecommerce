@@ -7,10 +7,10 @@ description: JPA Entity 변경에 필요한 Flyway 마이그레이션을 판단�
 
 ### Always
 
-- [Flyway 마이그레이션 규칙](../../infos/architecture/flyway.md)을 확인한다.
+- [Flyway 마이그레이션 규칙](../../infos/architecture/tool/flyway.md)을 확인한다.
 - `src/main/resources/db/migration/`의 기존 SQL과 대상 Entity를 확인한다.
 - 스키마 변경 여부와 Entity·SQL 일치를 판단한다.
-- Entity 매핑·관계 변경이 있으면 [Persist 규칙](../../infos/architecture/persist.md)을 추가로 확인한다.
+- Entity 매핑·관계 변경이 있으면 [Persist 규칙](../../infos/architecture/convention/persist/persist.md)을 추가로 확인한다.
 - Repository 통합 테스트나 실제 스키마 검증이 필요하면 [테스트 규칙](../../infos/testing/test.md)을 추가로 확인한다.
 
 ### Ask First

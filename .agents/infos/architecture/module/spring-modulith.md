@@ -80,3 +80,9 @@ import org.springframework.modulith.NamedInterface;
 
 `api`의 하위 패키지를 공개 계약으로 사용하는 경우 해당 패키지의 공개 범위도 명시적으로 관리한다.
 
+## 관련 문서
+
+- [`architecture-directory.md`](architecture-directory.md): 모듈 패키지와 계층 구조
+- [`../convention/api/api.md`](../convention/api/api.md): 공개 API 계약
+- [`../convention/application/application.md`](../convention/application/application.md): Application 계층 구조
+
