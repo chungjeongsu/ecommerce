@@ -58,7 +58,7 @@ com.ecommerce.project/
 ### `api`
 
 - 모듈 외부에 공개할 API 계약을 둔다.
-- API의 세부 구조와 작성 규칙은 [`conventions/api/api.md`](api.md)에서 확인한다.
+- API의 세부 구조와 작성 규칙은 [`convention/api/api.md`](../convention/api/api.md)에서 확인한다.
 
 ### `internal/application`
 
@@ -67,19 +67,19 @@ com.ecommerce.project/
 - `command`에는 유스케이스 입력 모델을 둔다.
 - `result`에는 유스케이스 결과 모델을 둔다.
 - Application 구현 클래스는 `application`에 둔다.
-- Application의 세부 규칙은 [`conventions/internal/application/application.md`](application.md)에서 확인한다.
+- Application의 세부 규칙은 [`convention/application/application.md`](../convention/application/application.md)에서 확인한다.
 
 ### `internal/domain`
 
 - 도메인 객체와 도메인 규칙을 둔다.
 - 도메인 불변식을 이 계층에서 보호한다.
 - 외부 기술에 대한 의존을 최소화한다.
-- Domain 객체의 세부 규칙은 [`conventions/internal/domain/domain.md`](domain.md)에서 확인한다.
+- Domain 객체의 세부 규칙은 [`convention/domain/domain.md`](../convention/domain/domain.md)에서 확인한다.
 
 ### `internal/config`
 
 - 모듈 내부 구성과 설정을 둔다.
-- Config의 세부 규칙은 [`conventions/internal/config/config.md`](config.md)에서 확인한다.
+- Config의 세부 규칙은 [`convention/config/config.md`](../convention/config/config.md)에서 확인한다.
 
 ### `internal/persist`
 
@@ -87,15 +87,15 @@ com.ecommerce.project/
 - Repository 인터페이스와 그 구현을 둔다.
 - 영속성 모델과 도메인 모델의 변환을 담당한다.
 - 영속성 구현이 도메인 규칙을 대신하지 않도록 한다.
-- Persist의 세부 규칙은 [`conventions/internal/persist/persist.md`](persist.md)에서 확인한다.
-- 데이터베이스 스키마와 Flyway 마이그레이션 규칙은 [`conventions/flyway.md`](flyway.md)에서 확인한다.
+- Persist의 세부 규칙은 [`convention/persist/persist.md`](../convention/persist/persist.md)에서 확인한다.
+- 데이터베이스 스키마와 Flyway 마이그레이션 규칙은 [`tool/flyway.md`](../tool/flyway.md)에서 확인한다.
 
 ### `internal/infra`
 
 - 외부 API, 메시지, 캐시, 파일 시스템 등 외부 시스템 연동을 둔다.
 - `request`와 `response`에는 외부 시스템 통신 모델을 둔다.
 - 외부 시스템의 기술적 세부사항이 다른 계층으로 유출되지 않도록 한다.
-- Infra의 세부 규칙은 [`conventions/internal/infra/infra.md`](infra.md)에서 확인한다.
+- Infra의 세부 규칙은 [`convention/infra/infra.md`](../convention/infra/infra.md)에서 확인한다.
 
 ### `internal/presentation`
 
@@ -103,7 +103,7 @@ com.ecommerce.project/
 - `request`와 `response`에는 HTTP 통신 모델을 둔다.
 - HTTP 입력과 애플리케이션 입력 사이의 변환을 담당한다.
 - 도메인 객체를 외부 응답으로 직접 노출하지 않는다.
-- Presentation의 세부 규칙은 [`conventions/internal/presentation/presentation.md`](presentation.md)에서 확인한다.
+- Presentation의 세부 규칙은 [`convention/presentation/presentation.md`](../convention/presentation/presentation.md)에서 확인한다.
 
 ### `global`
 
@@ -111,10 +111,10 @@ com.ecommerce.project/
 - 여러 모듈이 공유하는 전역 기반 기능을 둔다.
 - 모듈 간 공유 설정은 `global/config`에 둔다.
 - 공통 예외 처리는 `global/exception`에 둔다.
-- 전역 설정은 [`conventions/internal/config/config.md`](config.md)에서 확인한다.
-- 전역 예외는 [`conventions/global/exception.md`](exception.md)에서 확인한다.
+- 전역 설정은 [`convention/config/config.md`](../convention/config/config.md)에서 확인한다.
+- 전역 예외는 [`exception.md`](../exception.md)에서 확인한다.
 
 ## 관련 규칙
 
-- 모듈 경계와 모듈 간 의존성은 [`conventions/spring-modulith.md`](spring-modulith.md)에서 확인한다.
-- 공개 API의 구조와 계약은 [`conventions/api/api.md`](api.md)에서 확인한다.
+- 모듈 경계와 모듈 간 의존성은 [`spring-modulith.md`](spring-modulith.md)에서 확인한다.
+- 공개 API의 구조와 계약은 [`convention/api/api.md`](../convention/api/api.md)에서 확인한다.
