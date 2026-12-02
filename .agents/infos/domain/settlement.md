@@ -16,7 +16,7 @@ Aggregate와 불변식
 ├─ 객체 내부 불변식
 ├─ Root Aggregate 불변식
 └─ Application 외부 불변식
-   └─ Usecase별 규칙
+   └─ UseCase별 규칙
 상태
 주요 속성
 ```
