@@ -104,6 +104,13 @@ public class Product {
         this.description = validateDescription(description);
     }
 
+    public void changeInformation(final String name, final String description) {
+        String validatedName = validateName(name);
+        String validatedDescription = validateDescription(description);
+        this.name = validatedName;
+        this.description = validatedDescription;
+    }
+
     public void changeOptionName(final Option option, final String name) {
         ensureOptionBelongsToProduct(option);
         ensureOptionNameNotDuplicated(option, name);
