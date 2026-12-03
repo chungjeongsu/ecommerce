@@ -1,0 +1,145 @@
+package com.ecommerce.project.product.internal.presentation.controller;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.ecommerce.project.global.exception.BusinessException;
+import com.ecommerce.project.global.exception.ControllerAdvice;
+import com.ecommerce.project.product.internal.application.command.UpdateProductCommand;
+import com.ecommerce.project.product.internal.application.result.UpdateProductResult;
+import com.ecommerce.project.product.internal.application.usecase.UpdateProductUseCase;
+import com.ecommerce.project.product.internal.config.JacksonConfig;
+import com.ecommerce.project.product.internal.domain.ProductStatus;
+import com.ecommerce.project.product.internal.exception.ProductErrorCode;
+import com.ecommerce.project.product.internal.presentation.request.UpdateProductReq;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.web.servlet.MockMvc;
+
+@WebMvcTest(ProductController.class)
+@Import({ControllerAdvice.class, JacksonConfig.class})
+class ProductControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private UpdateProductUseCase updateProductUseCase;
+
+    @Test
+    @DisplayName("상품명만 수정하는 PATCH 요청을 UseCase에 전달하고 결과를 반환한다")
+    void updates_name_with_patch_request() throws Exception {
+        // given
+        when(updateProductUseCase.execute(any(UpdateProductCommand.class)))
+                .thenReturn(new UpdateProductResult(10L, "새 상품", "기존 설명", ProductStatus.STOPPED));
+
+        // when & then
+        mockMvc.perform(patch("/products/10")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "sellerId": 1,
+                                  "name": "새 상품"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.productId").value(10))
+                .andExpect(jsonPath("$.name").value("새 상품"))
+                .andExpect(jsonPath("$.description").value("기존 설명"))
+                .andExpect(jsonPath("$.status").value("STOPPED"));
+
+        ArgumentCaptor<UpdateProductCommand> captor = ArgumentCaptor.forClass(UpdateProductCommand.class);
+        verify(updateProductUseCase).execute(captor.capture());
+        assertTrue(captor.getValue().name().isPresent());
+        assertFalse(captor.getValue().description().isPresent());
+    }
+
+    @Test
+    @DisplayName("description null은 명시적 null로 UseCase에 전달한다")
+    void keeps_explicit_null_description() throws Exception {
+        // given
+        when(updateProductUseCase.execute(any(UpdateProductCommand.class)))
+                .thenReturn(new UpdateProductResult(10L, "기존 상품", null, ProductStatus.STOPPED));
+
+        // when & then
+        mockMvc.perform(patch("/products/10")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "sellerId": 1,
+                                  "description": null
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.description").value(nullValue()));
+
+        ArgumentCaptor<UpdateProductCommand> captor = ArgumentCaptor.forClass(UpdateProductCommand.class);
+        verify(updateProductUseCase).execute(captor.capture());
+        assertTrue(captor.getValue().description().isPresent());
+        assertTrue(captor.getValue().description().isNull());
+    }
+
+    @Test
+    @DisplayName("판매자 ID가 없으면 400을 반환한다")
+    void rejects_missing_seller_id() throws Exception {
+        // when & then
+        mockMvc.perform(patch("/products/10")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"새 상품\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("sellerId sellerId는 필수입니다."));
+    }
+
+    @Test
+    @DisplayName("UseCase의 상품 없음 오류를 404로 반환한다")
+    void maps_product_not_found_to_not_found() throws Exception {
+        // given
+        when(updateProductUseCase.execute(any(UpdateProductCommand.class)))
+                .thenThrow(new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND));
+
+        // when & then
+        mockMvc.perform(patch("/products/10")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1,\"name\":\"새 상품\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("상품을 찾을 수 없습니다."));
+    }
+
+    @Test
+    @DisplayName("도메인 입력 예외를 400으로 반환한다")
+    void maps_domain_validation_error_to_bad_request() throws Exception {
+        // given
+        when(updateProductUseCase.execute(any(UpdateProductCommand.class)))
+                .thenThrow(new IllegalArgumentException("상품명은 3자 이상 12자 이하이어야 합니다."));
+
+        // when & then
+        mockMvc.perform(patch("/products/10")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1,\"name\":\"a\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("상품명은 3자 이상 12자 이하이어야 합니다."));
+    }
+
+    @Test
+    @DisplayName("잘못된 상품 ID 형식은 400을 반환한다")
+    void rejects_invalid_product_id_format() throws Exception {
+        // when & then
+        mockMvc.perform(patch("/products/not-a-number")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1,\"name\":\"새 상품\"}"))
+                .andExpect(status().isBadRequest());
+    }
+}
