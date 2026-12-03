@@ -267,4 +267,44 @@ class ProductTest {
         assertEquals("Color", option.getName());
         assertEquals("Silver", optionValue.getName());
     }
+
+    @Test
+    @DisplayName("상품 기본 정보는 전달된 값만 변경하고 나머지 값은 유지한다")
+    void product_changes_information_atomically() {
+        // given
+        Product product = Product.of(1L, "기존 상품", "기존 설명");
+
+        // when
+        product.changeInformation("새 상품", product.getDescription());
+
+        // then
+        assertEquals("새 상품", product.getName());
+        assertEquals("기존 설명", product.getDescription());
+    }
+
+    @Test
+    @DisplayName("상품 설명은 null로 변경할 수 있다")
+    void product_can_clear_description() {
+        // given
+        Product product = Product.of(1L, "기존 상품", "기존 설명");
+
+        // when
+        product.changeInformation(product.getName(), null);
+
+        // then
+        assertEquals(null, product.getDescription());
+    }
+
+    @Test
+    @DisplayName("상품 기본 정보 검증에 실패하면 기존 상태를 유지한다")
+    void product_information_does_not_change_when_validation_fails() {
+        // given
+        Product product = Product.of(1L, "기존 상품", "기존 설명");
+
+        // when & then
+        assertThrows(IllegalArgumentException.class,
+                () -> product.changeInformation("새 상품", "   "));
+        assertEquals("기존 상품", product.getName());
+        assertEquals("기존 설명", product.getDescription());
+    }
 }
