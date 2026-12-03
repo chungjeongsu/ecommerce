@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface ProductRepository extends JpaRepository<Product, Long> {
     Optional<Product> findBySellerIdAndName(Long sellerId, String name);
 
+    boolean existsBySellerIdAndNameAndIdNot(Long sellerId, String name, Long productId);
+
     @Query("""
                select distinct product
                from Product product

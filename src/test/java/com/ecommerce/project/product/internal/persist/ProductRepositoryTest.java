@@ -2,6 +2,8 @@ package com.ecommerce.project.product.internal.persist;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.ecommerce.project.product.internal.domain.Product;
 import com.ecommerce.project.product.internal.domain.ProductStatus;
@@ -79,5 +81,51 @@ class ProductRepositoryTest {
         // then
         assertEquals(1, foundOptionValues.size());
         assertEquals(optionValue.getId(), foundOptionValues.getFirst().getId());
+    }
+
+    @Test
+    @DisplayName("같은 판매자의 다른 상품명은 중복으로 조회된다")
+    void duplicate_name_is_found_for_another_product_of_same_seller() {
+        // given
+        Product firstProduct = productRepository.saveAndFlush(Product.of(1L, "첫 번째 상품", null));
+        Product secondProduct = productRepository.saveAndFlush(Product.of(1L, "두 번째 상품", null));
+
+        // when
+        boolean duplicated = productRepository.existsBySellerIdAndNameAndIdNot(
+                firstProduct.getSellerId(),
+                secondProduct.getName(),
+                firstProduct.getId()
+        );
+
+        // then
+        assertTrue(duplicated);
+    }
+
+    @Test
+    @DisplayName("현재 상품 자신과 같은 상품명은 중복으로 조회되지 않는다")
+    void same_product_is_excluded_from_duplicate_check() {
+        // given
+        Product product = productRepository.saveAndFlush(Product.of(1L, "상품명", null));
+
+        // when
+        boolean duplicated = productRepository.existsBySellerIdAndNameAndIdNot(
+                product.getSellerId(), product.getName(), product.getId());
+
+        // then
+        assertFalse(duplicated);
+    }
+
+    @Test
+    @DisplayName("다른 판매자의 같은 상품명은 중복으로 조회되지 않는다")
+    void same_name_for_another_seller_is_not_duplicated() {
+        // given
+        Product product = productRepository.saveAndFlush(Product.of(1L, "상품명", null));
+
+        // when
+        boolean duplicated = productRepository.existsBySellerIdAndNameAndIdNot(
+                2L, product.getName(), product.getId());
+
+        // then
+        assertFalse(duplicated);
     }
 }
