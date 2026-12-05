@@ -1,99 +1,85 @@
 ## 위치 및 파일명
 
-.agents/output/{요구사항 요약(영어로)}/{yyyy-mm-dd hh:mm:ss}-{skill명}.md
+.agents/output/{요구사항 요약(영어로)}/{yyyy-MM-dd_HH-mm-ss}-{skill명}.md
+
+## 작성 규칙
+
+- 한국어로 작성한다.
+- 사용자가 명시적으로 승인한 경우에만 승인 여부를 체크한다.
+- 계획 변경 시 영향을 받는 Task의 승인을 해제한다.
+- 참고 문서는 Key로 매핑하여 중복 기록하지 않는다.
+- 수행 계획은 구현 내용, 방법 및 근거를 포함하여 평문으로 작성한다.
+- 의존 관계와 변경 대상의 충돌 여부를 고려하여 수행 순서를 결정한다.
 
 ## 예시
 
-**한국어로 작성한다!**
-
 ```markdown
-# 상품 수정 API 구현 계획
+# UpdateProduct API 구현 계획
 
-## 작업 범위 산출물
+## 사용자 요청
 
-- .agents/output/update-product/{파일명}-brainstorming.md
+- 상품 수정 API를 구현해 줘.
 
-## 작업 목록
+## 목적
 
-| ID | 작업명 | 선행 작업 |
-|---|---|---|
-| TASK-001 | 상품 정보 변경 도메인 구현 | 없음 |
-| TASK-002 | 상품 수정 Repository 구현 | TASK-001 |
-| TASK-003 | 상품 수정 UseCase 구현 | TASK-001, TASK-002 |
-| TASK-004 | 상품 수정 HTTP API 구현 | TASK-003 |
-| TASK-005 | 상품 수정 API 통합 테스트 | TASK-004 |
+- 판매자가 자신이 소유한 상품의 이름과 설명을 수정한다.
 
-## TASK-001. 상품 정보 변경 도메인 구현
+## 참고 문서
+
+- DOC-001: .agents/infos/domain/product/aggregate-root.md
+- DOC-002: .agents/infos/domain/product/usecase.md
+- DOC-003: .agents/infos/testing/test.md
+
+## Task 목록
+
+| ID | 작업 | 선행 Task | 사용자 승인 |
+|---|---|---|---|
+| TASK-001 | 상품 수정 Domain 행위 | 없음 | [ ] |
+| TASK-002 | 상품 조회 및 저장 | 없음 | [ ] |
+| TASK-003 | 상품 수정 UseCase | 001, 002 | [ ] |
+| TASK-004 | 상품 수정 HTTP API | 003 | [ ] |
+| TASK-005 | API 통합 테스트 | 004 | [ ] |
+
+## 수행 순서
+
+- Phase 1: TASK-001, TASK-002 (병렬)
+- Phase 2: TASK-003
+- Phase 3: TASK-004
+- Phase 4: TASK-005
+
+## TASK-001. 도메인 객체 Product 정보 수정 메서드 추가
 
 ### 목적
-
-- Product Aggregate의 상품명과 상품 설명을 변경할 수 있도록 한다.
-
-### 변경 파일
-
-| 파일 | 변경 유형 | 변경 내용 |
-|---|---|---|
-| Product.java | 수정 | 상품 정보 변경 행위 추가 |
-| ProductTest.java | 수정 | 상품 정보 변경 단위 테스트 추가 |
+- 상품의 도메인 불변식을 보존하며 이름과 설명을 수정할 수 있는 메서드를 Product 객체에 추가한다.
 
 ### 참고 문서
+- DOC-001: 상품 정보 변경 및 도메인 불변식
+- DOC-003: 도메인 테스트 규칙
 
-- .agents/infos/domain/product/aggregate-root.md
-- .agents/infos/architecture/convention/domain/domain.md
-- .agents/infos/testing/test.md
+### 변경 대상
 
-### 구현 계획
+#### Product.java
+- 상품명과 상품 설명을 수정할 수 있도록 `update(String name, String description)` 메서드를 추가한다.
+- 상품명은 공백일 수 없으며(PRD-AGG-001), 3~12자의 길이 제한을 준수해야 한다(PRD-AGG-002).
+- 상품 정보 변경을 Product Aggregate Root에서 수행하도록 하여 도메인 불변식과 내부 정합성을 보장한다.
 
-- Product Aggregate에 상품 정보 변경 행위를 추가한다.
-- 상품명과 상품 설명의 유효성을 검증한 후 변경한다.
-- 전달되지 않은 필드는 기존 값을 유지한다.
-- 모든 유효성 검증이 완료된 이후 상태를 변경한다.
-
-### 주요 의사결정 및 근거
-
-- 상품명과 설명의 변경 행위를 하나의 메서드로 구성한다.
-  - 일부 속성만 변경되는 상황을 방지하고 원자성을 보장하기 위함이다.
-- 유효성 검증은 Product Aggregate에서 수행한다.
-  - 도메인 불변식을 Aggregate 내부에서 보장하기 위함이다.
-
-### 인터페이스
-
-- Product.changeInformation(...)
-- 후속 TASK-003에서 해당 메서드를 사용한다.
-
-### 테스트 계획
-
-| 검증 대상 | 시나리오 | 기대 결과 |
-|---|---|---|
-| 상품명 변경 | 유효한 상품명 전달 | 상품명 변경 |
-| 상품명 검증 | 허용 길이를 벗어난 상품명 전달 | 예외 발생 |
-| 상품 설명 변경 | 유효한 설명 전달 | 상품 설명 변경 |
-| 부분 수정 | 상품명만 전달 | 기존 설명 유지 |
-| 원자성 | 유효한 상품명과 유효하지 않은 설명 전달 | 기존 상태 유지 |
-
-### 완료 조건
-
-- 상품명 및 상품 설명 변경 기능 구현
-- 기존 Product 도메인 불변식 보존
-- 상품 정보 변경 단위 테스트 통과
+#### ProductTest.java
+- 상품 정보 수정 시 도메인 불변식이 유지되는지 검증한다.
+- 정상적인 입력에서는 상품 정보가 변경되어야 하며, 상품명이 공백이거나 길이 제한을 위반하면 변경을 거부해야 한다.
+- 또한 수정 실패 시 기존 상품 정보가 유지되는지 검증한다.
 
 ### Commit
+- feat: 상품 정보 수정 도메인 행위 구현
 
-- feat: 상품 정보 변경 도메인 구현
-
-## TASK-002. 상품 수정 Repository 구현
-
+## TASK-002. Product 조회·저장 기능 및 Persist 테스트
 ...
 
-## TASK-003. 상품 수정 UseCase 구현
-
+## TASK-003. UpdateProduct UseCase, Command, Result 및 단위 테스트
 ...
 
-## TASK-004. 상품 수정 HTTP API 구현
-
+## TASK-004. UpdateProduct Controller, Request, Response 및 단위 테스트
 ...
 
-## TASK-005. 상품 수정 API 통합 테스트
-
+## TASK-005. UpdateProduct API 통합 테스트
 ...
 ```
