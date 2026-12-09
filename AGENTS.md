@@ -34,11 +34,6 @@
 
 - 사용자의 요청 시작 전 `brainstorming skill`을 고려한다.
 - 사용자가 명시적으로 다른 SKILL을 호출하거나, `brainstorming skill`의 생략을 요구하지 않는다면 반드시 수행한다.
-- `brainstorming skill`의 출력물 파일이 생성되면, 독립적인 Sub Agent를 매번 다시 생성한다.
-    - 해당 Sub Agent에는 sub-agent-review.md의 전체 내용을 프롬프트로 전달한다.
-    - `brainstorming skill`의 출력물 파일의 경로를 전달한다.
-- Sub Agent의 검증 결과를 기다린다.
-- 검증 실패 시 `brainstorming skill`을 계속해서 진행한다.
 
 ## 토큰 사용량 측정
 

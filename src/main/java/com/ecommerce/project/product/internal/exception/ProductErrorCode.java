@@ -10,7 +10,9 @@ import org.springframework.http.HttpStatus;
 public enum ProductErrorCode implements ErrorCode {
 
     INVALID_UPDATE_REQUEST(HttpStatus.BAD_REQUEST, "상품 수정 요청이 올바르지 않습니다."),
+    INVALID_VARIANT_PRICE_UPDATE_REQUEST(HttpStatus.BAD_REQUEST, "Variant 가격 변경 요청이 올바르지 않습니다."),
     PRODUCT_NOT_FOUND(HttpStatus.NOT_FOUND, "상품을 찾을 수 없습니다."),
+    VARIANT_NOT_FOUND(HttpStatus.NOT_FOUND, "Variant를 찾을 수 없습니다."),
     SELLER_NOT_AUTHORIZED(HttpStatus.CONFLICT, "활성 판매자만 상품을 수정할 수 있습니다."),
     PRODUCT_OWNER_MISMATCH(HttpStatus.CONFLICT, "상품 소유자만 상품을 수정할 수 있습니다."),
     PRODUCT_NAME_DUPLICATED(HttpStatus.CONFLICT, "같은 판매자는 동일한 상품명을 사용할 수 없습니다.");

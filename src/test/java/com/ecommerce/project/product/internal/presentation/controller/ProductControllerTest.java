@@ -1,6 +1,7 @@
 package com.ecommerce.project.product.internal.presentation.controller;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
@@ -13,8 +14,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.ecommerce.project.global.exception.BusinessException;
 import com.ecommerce.project.global.exception.ControllerAdvice;
 import com.ecommerce.project.product.internal.application.command.UpdateProductCommand;
+import com.ecommerce.project.product.internal.application.command.UpdateVariantPriceCommand;
 import com.ecommerce.project.product.internal.application.result.UpdateProductResult;
+import com.ecommerce.project.product.internal.application.result.UpdateVariantPriceResult;
 import com.ecommerce.project.product.internal.application.usecase.UpdateProductUseCase;
+import com.ecommerce.project.product.internal.application.usecase.UpdateVariantPriceUseCase;
 import com.ecommerce.project.product.internal.config.JacksonConfig;
 import com.ecommerce.project.product.internal.domain.ProductStatus;
 import com.ecommerce.project.product.internal.exception.ProductErrorCode;
@@ -38,6 +42,9 @@ class ProductControllerTest {
 
     @MockitoBean
     private UpdateProductUseCase updateProductUseCase;
+
+    @MockitoBean
+    private UpdateVariantPriceUseCase updateVariantPriceUseCase;
 
     @Test
     @DisplayName("상품명만 수정하는 PATCH 요청을 UseCase에 전달하고 결과를 반환한다")
@@ -141,5 +148,68 @@ class ProductControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"sellerId\":1,\"name\":\"새 상품\"}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("Variant 가격을 변경하고 변경 결과를 반환한다")
+    void updates_variant_price() throws Exception {
+        // given
+        when(updateVariantPriceUseCase.execute(any(UpdateVariantPriceCommand.class)))
+                .thenReturn(new UpdateVariantPriceResult(20L, 12000, com.ecommerce.project.product.internal.domain.VariantStatus.STOPPED));
+
+        // when & then
+        mockMvc.perform(patch("/variants/20/price")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "sellerId": 1,
+                                  "price": 12000
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.variantId").value(20))
+                .andExpect(jsonPath("$.price").value(12000))
+                .andExpect(jsonPath("$.status").value("STOPPED"));
+
+        ArgumentCaptor<UpdateVariantPriceCommand> captor = ArgumentCaptor.forClass(UpdateVariantPriceCommand.class);
+        verify(updateVariantPriceUseCase).execute(captor.capture());
+        assertEquals(1L, captor.getValue().sellerId());
+        assertEquals(20L, captor.getValue().variantId());
+        assertEquals(12000, captor.getValue().price());
+    }
+
+    @Test
+    @DisplayName("Variant 가격 변경 요청의 판매자 ID가 없으면 400을 반환한다")
+    void rejects_missing_variant_price_seller_id() throws Exception {
+        // when & then
+        mockMvc.perform(patch("/variants/20/price")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"price\":12000}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("Variant 가격이 음수이면 400을 반환한다")
+    void rejects_negative_variant_price() throws Exception {
+        // when & then
+        mockMvc.perform(patch("/variants/20/price")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1,\"price\":-1}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("Variant가 없으면 404를 반환한다")
+    void maps_variant_not_found_to_not_found() throws Exception {
+        // given
+        when(updateVariantPriceUseCase.execute(any(UpdateVariantPriceCommand.class)))
+                .thenThrow(new BusinessException(ProductErrorCode.VARIANT_NOT_FOUND));
+
+        // when & then
+        mockMvc.perform(patch("/variants/20/price")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1,\"price\":12000}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Variant를 찾을 수 없습니다."));
     }
 }

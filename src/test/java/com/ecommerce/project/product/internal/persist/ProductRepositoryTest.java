@@ -84,6 +84,22 @@ class ProductRepositoryTest {
     }
 
     @Test
+    @DisplayName("Variant ID로 가격 변경용 Product를 조회할 수 있다")
+    void product_can_be_found_for_variant_price_change() {
+        // given
+        Product product = Product.of(1L, "가격변경상품", null);
+        var variant = product.addVariant(10000, List.of());
+        Product savedProduct = productRepository.saveAndFlush(product);
+
+        // when
+        Product foundProduct = productRepository.findByVariantIdForChange(variant.getId()).orElseThrow();
+
+        // then
+        assertEquals(savedProduct.getId(), foundProduct.getId());
+        assertEquals(variant.getId(), foundProduct.getVariants().getFirst().getId());
+    }
+
+    @Test
     @DisplayName("같은 판매자의 다른 상품명은 중복으로 조회된다")
     void duplicate_name_is_found_for_another_product_of_same_seller() {
         // given

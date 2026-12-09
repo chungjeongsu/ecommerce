@@ -67,4 +67,30 @@ class VariantTest {
         // when & then
         assertThrows(IllegalArgumentException.class, () -> product.addVariant(-1, List.of(optionValue)));
     }
+
+    @Test
+    @DisplayName("Variant 가격을 변경할 수 있다")
+    void variant_price_can_be_changed() {
+        // given
+        Product product = Product.of(1L, "노트북 거치대", null);
+        Variant variant = product.addVariant(10000, List.of());
+
+        // when
+        product.changeVariantPrice(variant, 12000);
+
+        // then
+        assertEquals(12000, variant.getPrice());
+    }
+
+    @Test
+    @DisplayName("Variant 가격 변경 중 음수가 입력되면 기존 가격을 유지한다")
+    void variant_price_change_rejects_negative_price_without_mutation() {
+        // given
+        Product product = Product.of(1L, "노트북 거치대", null);
+        Variant variant = product.addVariant(10000, List.of());
+
+        // when & then
+        assertThrows(IllegalArgumentException.class, () -> product.changeVariantPrice(variant, -1));
+        assertEquals(10000, variant.getPrice());
+    }
 }
