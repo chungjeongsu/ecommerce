@@ -38,3 +38,6 @@ out/
 
 ### Agent workflow session logs ###
 .agents/log/
+.agents/output/**/approval-*.json
+.agents/output/**/approval.lock
+.agents/output/**/approval.??????
