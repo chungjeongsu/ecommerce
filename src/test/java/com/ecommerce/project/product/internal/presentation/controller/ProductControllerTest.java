@@ -13,14 +13,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.ecommerce.project.global.exception.BusinessException;
 import com.ecommerce.project.global.exception.ControllerAdvice;
+import com.ecommerce.project.product.internal.application.command.ChangeVariantStatusCommand;
 import com.ecommerce.project.product.internal.application.command.UpdateProductCommand;
 import com.ecommerce.project.product.internal.application.command.UpdateVariantPriceCommand;
+import com.ecommerce.project.product.internal.application.result.ChangeVariantStatusResult;
 import com.ecommerce.project.product.internal.application.result.UpdateProductResult;
 import com.ecommerce.project.product.internal.application.result.UpdateVariantPriceResult;
+import com.ecommerce.project.product.internal.application.usecase.ChangeVariantStatusUseCase;
 import com.ecommerce.project.product.internal.application.usecase.UpdateProductUseCase;
 import com.ecommerce.project.product.internal.application.usecase.UpdateVariantPriceUseCase;
 import com.ecommerce.project.product.internal.config.JacksonConfig;
 import com.ecommerce.project.product.internal.domain.ProductStatus;
+import com.ecommerce.project.product.internal.domain.VariantStatus;
 import com.ecommerce.project.product.internal.exception.ProductErrorCode;
 import com.ecommerce.project.product.internal.presentation.request.UpdateProductReq;
 import org.junit.jupiter.api.DisplayName;
@@ -45,6 +49,9 @@ class ProductControllerTest {
 
     @MockitoBean
     private UpdateVariantPriceUseCase updateVariantPriceUseCase;
+
+    @MockitoBean
+    private ChangeVariantStatusUseCase changeVariantStatusUseCase;
 
     @Test
     @DisplayName("상품명만 수정하는 PATCH 요청을 UseCase에 전달하고 결과를 반환한다")
@@ -196,6 +203,82 @@ class ProductControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"sellerId\":1,\"price\":-1}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("Variant 상태를 변경하고 변경 결과를 반환한다")
+    void changes_variant_status() throws Exception {
+        // given
+        when(changeVariantStatusUseCase.execute(any(ChangeVariantStatusCommand.class)))
+                .thenReturn(new ChangeVariantStatusResult(20L, VariantStatus.ACTIVE));
+
+        // when & then
+        mockMvc.perform(patch("/variants/20/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "sellerId": 1,
+                                  "status": "ACTIVE"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.variantId").value(20))
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        ArgumentCaptor<ChangeVariantStatusCommand> captor =
+                ArgumentCaptor.forClass(ChangeVariantStatusCommand.class);
+        verify(changeVariantStatusUseCase).execute(captor.capture());
+        assertEquals(1L, captor.getValue().sellerId());
+        assertEquals(20L, captor.getValue().variantId());
+        assertEquals(VariantStatus.ACTIVE, captor.getValue().status());
+    }
+
+    @Test
+    @DisplayName("Variant 상태 변경 요청에 status가 없으면 400을 반환한다")
+    void rejects_missing_variant_status() throws Exception {
+        // when & then
+        mockMvc.perform(patch("/variants/20/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("Variant 상태 변경 요청의 ID 형식이 잘못되면 400을 반환한다")
+    void rejects_invalid_variant_status_id_format() throws Exception {
+        // when & then
+        mockMvc.perform(patch("/variants/not-a-number/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1,\"status\":\"ACTIVE\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("Variant 상태를 변경할 수 없으면 400을 반환한다")
+    void maps_invalid_variant_status_change_to_bad_request() throws Exception {
+        // given
+        when(changeVariantStatusUseCase.execute(any(ChangeVariantStatusCommand.class)))
+                .thenThrow(new BusinessException(ProductErrorCode.INVALID_VARIANT_STATUS_CHANGE_REQUEST));
+
+        // when & then
+        mockMvc.perform(patch("/variants/20/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1,\"status\":\"ACTIVE\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("Variant가 없으면 상태 변경 API가 404를 반환한다")
+    void maps_variant_status_not_found_to_not_found() throws Exception {
+        // given
+        when(changeVariantStatusUseCase.execute(any(ChangeVariantStatusCommand.class)))
+                .thenThrow(new BusinessException(ProductErrorCode.VARIANT_NOT_FOUND));
+
+        // when & then
+        mockMvc.perform(patch("/variants/20/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1,\"status\":\"ACTIVE\"}"))
+                .andExpect(status().isNotFound());
     }
 
     @Test
