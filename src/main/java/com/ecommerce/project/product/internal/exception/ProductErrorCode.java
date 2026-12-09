@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 @RequiredArgsConstructor
 public enum ProductErrorCode implements ErrorCode {
 
+    INVALID_VARIANT_STATUS_CHANGE_REQUEST(HttpStatus.BAD_REQUEST, "Variant 상태 변경 요청이 올바르지 않습니다."),
     INVALID_UPDATE_REQUEST(HttpStatus.BAD_REQUEST, "상품 수정 요청이 올바르지 않습니다."),
     INVALID_VARIANT_PRICE_UPDATE_REQUEST(HttpStatus.BAD_REQUEST, "Variant 가격 변경 요청이 올바르지 않습니다."),
     PRODUCT_NOT_FOUND(HttpStatus.NOT_FOUND, "상품을 찾을 수 없습니다."),

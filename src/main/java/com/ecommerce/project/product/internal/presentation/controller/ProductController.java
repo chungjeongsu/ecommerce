@@ -1,11 +1,15 @@
 package com.ecommerce.project.product.internal.presentation.controller;
 
+import com.ecommerce.project.product.internal.application.result.ChangeVariantStatusResult;
 import com.ecommerce.project.product.internal.application.result.UpdateProductResult;
 import com.ecommerce.project.product.internal.application.result.UpdateVariantPriceResult;
+import com.ecommerce.project.product.internal.application.usecase.ChangeVariantStatusUseCase;
 import com.ecommerce.project.product.internal.application.usecase.UpdateProductUseCase;
 import com.ecommerce.project.product.internal.application.usecase.UpdateVariantPriceUseCase;
+import com.ecommerce.project.product.internal.presentation.request.ChangeVariantStatusReq;
 import com.ecommerce.project.product.internal.presentation.request.UpdateProductReq;
 import com.ecommerce.project.product.internal.presentation.request.UpdateVariantPriceReq;
+import com.ecommerce.project.product.internal.presentation.response.ChangeVariantStatusRes;
 import com.ecommerce.project.product.internal.presentation.response.UpdateProductRes;
 import com.ecommerce.project.product.internal.presentation.response.UpdateVariantPriceRes;
 import jakarta.validation.Valid;
@@ -23,6 +27,8 @@ public class ProductController {
 
     private final UpdateVariantPriceUseCase updateVariantPriceUseCase;
 
+    private final ChangeVariantStatusUseCase changeVariantStatusUseCase;
+
     @PatchMapping("/products/{productId}")
     public UpdateProductRes update(
             @PathVariable final Long productId,
@@ -39,5 +45,14 @@ public class ProductController {
     ) {
         UpdateVariantPriceResult result = updateVariantPriceUseCase.execute(request.toCommand(variantId));
         return UpdateVariantPriceRes.from(result);
+    }
+
+    @PatchMapping("/variants/{variantId}/status")
+    public ChangeVariantStatusRes changeVariantStatus(
+            @PathVariable final Long variantId,
+            @Valid @RequestBody final ChangeVariantStatusReq request
+    ) {
+        ChangeVariantStatusResult result = changeVariantStatusUseCase.execute(request.toCommand(variantId));
+        return ChangeVariantStatusRes.from(result);
     }
 }
