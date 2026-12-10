@@ -3,95 +3,106 @@
 set -euo pipefail
 
 fail() {
-  echo "$1" >&2
-  exit 2
+    echo "$1" >&2
+    exit 2
 }
 
-# 아래와 같은 JSON을 Codex Harness에게서 stdin으로 받아온다.
-#{
-#  "session_id": "session-001",
-#  "turn_id": "turn-001",
-#  "hook_event_name": "UserPromptSubmit",
-#  "prompt": "TASK-001 승인",
-#  "cwd": "/mnt/c/ecommerce"
-#}
+# 1. Hook Input 수신 및 필드 추출
 input=$(cat) || fail "Hook Input 수신 실패"
+session_id=$(jq -er '.session_id | strings' <<< "$input") || fail "session_id 추출 실패"
+prompt=$(jq -er '.prompt | strings' <<< "$input") || fail "prompt 추출 실패"
+cwd=$(jq -er '.cwd | strings' <<< "$input") || fail "cwd 추출 실패"
 
-# JSON Parser jq를 이용하여 각 필드 변수에 저장
-session_id=$(echo "$input" | jq -er '.session_id') || fail "jq session_id 추출 실패"
-turn_id=$(echo "$input" | jq -er '.turn_id') || fail "jq turn_id 추출 실패"
-hook_event_name=$(echo "$input" | jq -er '.hook_event_name') || fail "jq hook_event_name 추출 실패"
-prompt=$(echo "$input" | jq -er '.prompt') || fail "jq prompt 사용자 메시지 추출 실패"
-cwd=$(echo "$input" | jq -er '.cwd') || fail "jq cwd 추출 실패"
+[[ "$session_id" =~ ^[a-zA-Z0-9_-]+$ ]] || fail "잘못된 Session ID"
 
-# 현재 작업의 최신 계획을 승인 대상으로 사용한다.
-task_pattern='^(TASK-[0-9]{3}) 승인$'
-all_pattern='^전체 Task 승인$'
+# 2. 사용자 승인 명령 분석
+task_pattern='^\[([a-zA-Z0-9_-]+) (TASK-[0-9]{3}) 승인\]$'
+all_pattern='^\[([a-zA-Z0-9_-]+) 전체 승인\]$'
+
 if [[ "$prompt" =~ $task_pattern ]]; then
     action=task
-    task_id="${BASH_REMATCH[1]}"
+    work_dir="${BASH_REMATCH[1]}"
+    task_id="${BASH_REMATCH[2]}"
 elif [[ "$prompt" =~ $all_pattern ]]; then
     action=all
+    work_dir="${BASH_REMATCH[1]}"
 else
     exit 0
 fi
 
-# 파일 및 디렉터리 경로 정의 및 공용 스크립트 로딩
+# 3. 파일 경로 정의 및 공용 Script 로딩
+output_dir="$cwd/.agents/output"
+state_file="$output_dir/approval-$session_id.json"
+lock_file="$output_dir/approval-$session_id.lock"
 utils_file="$cwd/.codex/hooks/lib/plan-utils.sh"
 
-# 공용 script 로딩
 source "$utils_file" || fail "공용 Script 로딩 실패"
-output_dir="$cwd/.agents/output"
-plan_file=$(find_latest_plan "$output_dir")
+[[ -d "$output_dir" ]] || fail "Output 디렉터리가 없습니다."
+
+# ================= 임계 영역 시작 =================
+
+exec 9>>"$lock_file" || fail "Lock 파일 열기 실패"
+flock -x -w 5 9 || fail "Lock 획득 실패"
+
+# 4. 해당 작업의 계획 조회
+plan_dir="$output_dir/$work_dir"
+[[ -d "$plan_dir" ]] || fail "작업 디렉터리가 없습니다."
+plan_file=$(find_latest_plan "$plan_dir") || fail "계획 조회 실패"
 [[ -n "$plan_file" && -f "$plan_file" ]] || fail "구현 계획 파일이 없습니다."
 filename=$(basename "$plan_file")
-[[ "$filename" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}-separate-plans\.md$ ]] || fail "구현 계획 파일명이 잘못되었습니다."
-state_dir=$(dirname "$plan_file")
-work_dir=$(basename "$state_dir")
-[[ "$work_dir" =~ ^[a-zA-Z0-9_-]+$ ]] || fail "작업 디렉터리 이름이 잘못되었습니다."
-state_file="$state_dir/approval.json"
-task_ids=$(list_task_ids "$plan_file") || fail "Task ID 추출 실패"
 
-# 승인 상태 저장 디렉터리 생성
-mkdir -p "$state_dir" || fail "승인 상태 디렉터리 생성 실패: $state_dir"
-
-# 동시성 제어 - 락잡기 - 임계 영역=============================
-lock_file="$state_dir/approval.lock"
-exec 9>"$lock_file" || fail "Lock 파일 열기 실패"
-flock -x -w 5 9 || fail "승인 상태 Lock 획득 실패"
-
-# 승인 상태 저장 디렉터리 초기화
-if [[ ! -f "$state_file" ]]; then
-    echo '{"tasks":{}}' > "$state_file" || fail "승인 상태 파일 생성 실패"
+# 5. 같은 계획에 대한 기존 승인만 사용
+approval_json=$(jq -cn --arg session_id "$session_id" --arg work_dir "$work_dir" \
+    --arg filename "$filename" '{session_id:$session_id,work_dir:$work_dir,filename:$filename,tasks:{}}')
+if [[ -f "$state_file" ]]; then
+    saved_json=$(jq -ces 'select(length == 1 and (.[0] | type == "object")) | .[0]' "$state_file") || fail "승인 기록 파싱 실패"
+    if jq -e --arg dir "$work_dir" --arg file "$filename" \
+        '.work_dir == $dir and .filename == $file and (.tasks | type == "object")' <<< "$saved_json" > /dev/null; then
+        approval_json="$saved_json"
+    fi
 fi
 
-approval_json=$(jq -ces 'select(length == 1 and (.[0] | type == "object")) | .[0]' "$state_file") || fail "승인 기록 파싱 실패"
+# 7. 모든 Task ID 및 Plan Hash 추출
+task_ids=$(list_task_ids "$plan_file") || fail "Task ID 추출 실패"
+[[ -n "$task_ids" ]] || fail "구현 계획에 Task가 없습니다."
 
-if [[ "$action" == task ]]; then
-    task_hash=$(get_task_hash "$plan_file" "$task_id") || fail "Task가 존재하지 않거나 Hash 계산에 실패했습니다.: $task_id"
-    updated_json=$(jq -cn --argjson state "$approval_json" --arg id "$task_id" --arg hash "$task_hash" '$state | .tasks[$id] = {hash: $hash} | del(.plan_hash)') || fail "Task 승인 기록 생성 실패"
+plan_hash=$(sha256sum "$plan_file" | cut -d ' ' -f 1) || fail "계획 Hash 계산 실패"
+
+# 8. 개별 Task 또는 전체 Task 승인
+if [[ "$action" == "task" ]]; then
+
+    # 개별 Task 승인
+    task_hash=$(get_task_hash "$plan_file" "$task_id") || fail "Task Hash 계산 실패: $task_id"
+
+    updated_json=$(jq -cn --argjson state "$approval_json" --arg id "$task_id" --arg hash "$task_hash" \
+        '$state | .tasks[$id] = {hash: $hash} | del(.plan_hash)') || fail "Task 승인 기록 생성 실패"
+
 else
+
+    # 전체 Task 승인
     while IFS= read -r task_id; do
         task_hash=$(get_task_hash "$plan_file" "$task_id") || fail "Task Hash 계산 실패: $task_id"
         approved_hash=$(jq -er --arg id "$task_id" '.tasks[$id].hash | strings' <<< "$approval_json") || fail "미승인 Task: $task_id"
+
         [[ "$task_hash" == "$approved_hash" ]] || fail "승인 이후 Task 변경: $task_id"
     done <<< "$task_ids"
-    plan_hash=$(sha256sum "$plan_file" | cut -d ' ' -f 1)
-    updated_json=$(jq -cn --argjson state "$approval_json" --arg hash "$plan_hash" '$state | .plan_hash = $hash') || fail "전체 승인 기록 생성 실패"
+
+    updated_json=$(jq -cn --argjson state "$approval_json" --arg hash "$plan_hash" \
+        '$state | .plan_hash = $hash') || fail "전체 승인 기록 생성 실패"
+
 fi
 
-temp_file=$(mktemp "$state_dir/approval.XXXXXX") || fail "임시 파일 생성 실패"
+# 9. 승인 처리 도중 계획 변경 여부 확인
+current_plan_hash=$(sha256sum "$plan_file" | cut -d ' ' -f 1) || fail "계획 Hash 재계산 실패"
+[[ "$plan_hash" == "$current_plan_hash" ]] || fail "승인 처리 도중 구현 계획이 변경되었습니다."
+
+# 10. 승인 상태 저장
+temp_file=$(mktemp "$output_dir/approval.XXXXXX") || fail "임시 파일 생성 실패"
+trap 'rm -f -- "$temp_file"' EXIT
+
 printf '%s\n' "$updated_json" > "$temp_file" || fail "승인 상태 갱신 실패"
-mv -f "$temp_file" "$state_file" || fail "승인 상태 파일 교체 실패"
+mv -f -- "$temp_file" "$state_file" || fail "승인 상태 파일 교체 실패"
 
-if [[ "$action" == all ]]; then
-    active_file="$output_dir/active-plan.json"
-    temp_file=$(mktemp "$output_dir/active-plan.XXXXXX") || fail "활성 계획 임시 파일 생성 실패"
-    jq -n --arg work_dir "$work_dir" --arg filename "$filename" '{work_dir: $work_dir, filename: $filename}' > "$temp_file" || fail "활성 계획 기록 실패"
-    mv -f "$temp_file" "$active_file" || fail "활성 계획 파일 교체 실패"
-fi
-
-# 락 풀기 임계 영역=============================
-flock -u 9 || fail "Lock 해제 실패"
+# ================= 임계 영역 종료 =================
 
 exit 0

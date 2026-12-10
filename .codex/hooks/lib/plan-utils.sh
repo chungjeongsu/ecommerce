@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 
 find_latest_plan() {
-    local output_dir="$1"
+    local plan_dir="$1"
 
-    find "$output_dir" -mindepth 2 -maxdepth 2 -type f \
-        -name '????-??-??_??-??-??-separate-plans.md' -printf '%T@ %p\n' |
-        sort -nr |
-        head -n 1 |
-        cut -d ' ' -f 2-
+    find "$plan_dir" -maxdepth 1 -type f \
+        -name '????-??-??_??-??-??-separate-plans.md' |
+        sort -r |
+        head -n 1
 }
 
 list_task_ids() {
