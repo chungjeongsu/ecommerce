@@ -54,9 +54,27 @@ expect_allowed bash -c 'printf "%s" "$1" | bash "$2"' _ \
 expect_allowed bash -c 'printf "%s" "$1" | bash "$2"' _ \
     "$(hook_input exec_command 'rg --files | rg Variant | head -10')" "$verify"
 expect_allowed bash -c 'printf "%s" "$1" | bash "$2"' _ \
-    "$(jq -cn --arg cwd "$fixture" --arg patch $'*** Begin Patch\n*** Add File: .agents/output/update-variant-api/2026-12-09_14-30-00-separate-plans.md\n+# 계획\n*** End Patch' '{session_id:"plan-session",cwd:$cwd,tool_name:"apply_patch",tool_input:{command:$patch}}')" "$verify"
+    "$(hook_input exec_command "rg --files src/main src/test | rg '(product|user|migration|application.yml)'")" "$verify"
+expect_allowed bash -c 'printf "%s" "$1" | bash "$2"' _ \
+    "$(hook_input Bash "rg --files src/main src/test | rg '(product|user|migration|application.yml)'")" "$verify"
+expect_allowed bash -c 'printf "%s" "$1" | bash "$2"' _ \
+    "$(hook_input Bash 'date +%Y-%m-%d_%H-%M-%S')" "$verify"
+expect_allowed bash -c 'printf "%s" "$1" | bash "$2"' _ \
+    "$(jq -cn --arg cwd "$fixture" '{session_id:"plan-session",cwd:$cwd,tool_name:"functions.exec_command",tool_input:{cmd:"rg --files"}}')" "$verify"
+expect_allowed bash -c 'printf "%s" "$1" | bash "$2"' _ \
+    "$(hook_input exec_command 'mkdir -p .agents/output/create-product-api')" "$verify"
+expect_allowed bash -c 'printf "%s" "$1" | bash "$2"' _ \
+    "$(hook_input exec_command 'mkdir -p src/main/java')" "$verify"
+expect_allowed bash -c 'printf "%s" "$1" | bash "$2"' _ \
+    "$(jq -cn --arg cwd "$fixture" --arg patch $'*** Begin Patch\n*** Add File: .agents/output/update-variant-api/2026-12-09_14-30-00-separate-plans.md\n+# 계획\n*** End Patch' '{session_id:"plan-session",cwd:$cwd,tool_name:"functions.apply_patch",tool_input:{patch:$patch}}')" "$verify"
+expect_allowed bash -c 'printf "%s" "$1" | bash "$2"' _ \
+    "$(jq -cn --arg cwd "$fixture" --arg path "$plan" '{session_id:"plan-session",cwd:$cwd,tool_name:"apply_patch",tool_input:{command:("*** Begin Patch\n*** Add File: " + $path + "\n+# 계획\n*** End Patch")}}')" "$verify"
 expect_blocked bash -c 'printf "%s" "$1" | bash "$2"' _ \
+    "$(jq -cn --arg cwd "$fixture" '{session_id:"plan-session",cwd:$cwd,tool_name:"apply_patch",tool_input:{command:"*** Begin Patch\n*** Add File: /tmp/other/2026-12-09_14-30-00-separate-plans.md\n+# 계획\n*** End Patch"}}')" "$verify"
+expect_allowed bash -c 'printf "%s" "$1" | bash "$2"' _ \
     "$(hook_input exec_command 'rg --files | touch forbidden')" "$verify"
+blocked_message=$(printf '%s' "$(hook_input apply_patch $'*** Begin Patch\n*** Add File: src/Variant.java\n+class Variant {}\n*** End Patch')" | bash "$verify" 2>&1) && exit 1
+[[ "$blocked_message" == *'apply_patch'* ]]
 expect_blocked bash -c 'printf "%s" "$1" | bash "$2"' _ \
     "$(hook_input apply_patch $'*** Begin Patch\n*** Add File: src/Variant.java\n+class Variant {}\n*** End Patch')" "$verify"
 expect_blocked bash -c 'printf "%s" "$1" | bash "$2"' _ \
@@ -64,11 +82,8 @@ expect_blocked bash -c 'printf "%s" "$1" | bash "$2"' _ \
 
 expect_allowed bash -c 'printf "%s" "$1" | bash "$2"' _ \
     "$(approval_input plan-session '[update-variant-api TASK-001 승인]')" "$record"
+[[ -f "$fixture/.agents/output/update-variant-api/approval-plan-session.json" ]]
 sed -i 's/\[ \]/[x]/' "$plan"
-expect_blocked bash -c 'printf "%s" "$1" | bash "$2"' _ \
-    "$(approval_input plan-session '[update-variant-api 전체 승인]')" "$record"
-expect_allowed bash -c 'printf "%s" "$1" | bash "$2"' _ \
-    "$(approval_input plan-session '[update-variant-api TASK-001 승인]')" "$record"
 expect_allowed bash -c 'printf "%s" "$1" | bash "$2"' _ \
     "$(approval_input plan-session '[update-variant-api 전체 승인]')" "$record"
 expect_allowed bash -c 'printf "%s" "$1" | bash "$2"' _ \

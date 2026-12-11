@@ -38,8 +38,13 @@ source "$utils_file" || fail "공용 Script 로딩 실패"
 
 # 2. 세션의 승인 기록 조회
 output_dir="$cwd/.agents/output"
-state_file="$output_dir/approval-$session_id.json"
-[[ -f "$state_file" ]] || fail "승인 기록이 없습니다."
+state_file=$(find "$output_dir" -mindepth 2 -maxdepth 2 -type f -name "approval-$session_id.json") || fail "승인 기록 조회 실패"
+if [[ -z "$state_file" ]]; then
+    attempted_command=$(jq -r '(.tool_input.command // .tool_input.cmd // "") | strings' <<< "$input")
+    attempted_command="${attempted_command//$'\n'/ }"
+    fail "승인 전 허용되지 않은 호출: $tool_name ${attempted_command:0:160}"
+fi
+[[ "$state_file" != *$'\n'* ]] || fail "같은 Session의 승인 기록이 여러 개입니다."
 approval_json=$(jq -ces 'select(length == 1 and (.[0] | type == "object")) | .[0]' "$state_file") || fail "승인 기록 파싱 실패"
 work_dir=$(jq -er '.work_dir | strings' <<< "$approval_json") || fail "작업 디렉터리 추출 실패"
 filename=$(jq -er '.filename | strings' <<< "$approval_json") || fail "계획 파일명 추출 실패"
@@ -50,6 +55,7 @@ owner_session_id=$(jq -er '.session_id | strings' <<< "$approval_json") || fail 
 work_dir_pattern='^[a-zA-Z0-9_-]+$'
 filename_pattern='^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}-separate-plans\.md$'
 [[ "$work_dir" =~ $work_dir_pattern && "$filename" =~ $filename_pattern ]] || fail "활성 계획 경로가 잘못되었습니다."
+[[ "$state_file" == "$output_dir/$work_dir/approval-$session_id.json" ]] || fail "승인 기록 경로가 잘못되었습니다."
 plan_file="$output_dir/$work_dir/$filename"
 [[ -f "$plan_file" ]] || fail "승인된 구현 계획 파일이 없습니다."
 

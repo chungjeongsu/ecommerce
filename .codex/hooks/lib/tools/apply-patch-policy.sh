@@ -19,9 +19,11 @@ is_apply_patch_allowed() {
     local input="$1"
     local patch
     local path
+    local cwd
 
     # 1. tool_input의 command 추출
-    patch=$(jq -er '.tool_input.command | strings' <<< "$input") || return 1
+    patch=$(jq -er '(.tool_input.patch // .tool_input.command) | strings' <<< "$input") || return 1
+    cwd=$(jq -er '.cwd | strings' <<< "$input") || return 1
 
     # 2.  command의 형식 검사
     [[ "$patch" == $'*** Begin Patch\n'*$'\n*** End Patch' ]] || return 1
@@ -39,7 +41,7 @@ is_apply_patch_allowed() {
 
     # 5. 파일 경로 검증
     while IFS= read -r path; do
-      is_allowed_file_path "$path" ||
+      is_allowed_file_path "$path" "$cwd" ||
         return 1
       done <<< "$paths"
 
@@ -48,6 +50,17 @@ is_apply_patch_allowed() {
 
 is_allowed_file_path() {
     local path="$1"
+    local cwd="$2"
+    local root resolved
+
+    root=$(realpath -m -- "$cwd") || return 1
+    if [[ "$path" == /* ]]; then
+        resolved=$(realpath -m -- "$path") || return 1
+    else
+        resolved=$(realpath -m -- "$cwd/$path") || return 1
+    fi
+    [[ "$resolved" == "$root/"* ]] || return 1
+    path="${resolved#"$root/"}"
 
     local directory='\.agents/output/[a-zA-Z0-9_-]+'
     local date='[0-9]{4}-[0-9]{2}-[0-9]{2}'
