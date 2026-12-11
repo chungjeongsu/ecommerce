@@ -32,7 +32,6 @@ fi
 
 # 3. 파일 경로 정의 및 공용 Script 로딩
 output_dir="$cwd/.agents/output"
-state_file="$output_dir/approval-$session_id.json"
 lock_file="$output_dir/approval-$session_id.lock"
 utils_file="$cwd/.codex/hooks/lib/plan-utils.sh"
 
@@ -47,6 +46,7 @@ flock -x -w 5 9 || fail "Lock 획득 실패"
 # 4. 해당 작업의 계획 조회
 plan_dir="$output_dir/$work_dir"
 [[ -d "$plan_dir" ]] || fail "작업 디렉터리가 없습니다."
+state_file="$plan_dir/approval-$session_id.json"
 plan_file=$(find_latest_plan "$plan_dir") || fail "계획 조회 실패"
 [[ -n "$plan_file" && -f "$plan_file" ]] || fail "구현 계획 파일이 없습니다."
 filename=$(basename "$plan_file")

@@ -15,7 +15,7 @@ is_bash_allowed() {
     local command
 
     # 1. tool_input의 command 추출
-    command=$(jq -er '.tool_input.command | strings' <<< "$input") || return 1
+    command=$(jq -er '(.tool_input.command // .tool_input.cmd) | strings' <<< "$input") || return 1
 
     # 2. command 문법 검증
     is_allowed_bash_syntax "$command" || return 1
@@ -33,9 +33,7 @@ is_bash_allowed() {
 is_allowed_bash_syntax() {
     local command="$1"
     local forbidden='[;&<>`$\\]'
-    local empty_segment='(^|[|])[[:space:]]*([|]|$)'
-
-    [[ "$command" != *$'\n'* && ! "$command" =~ $forbidden && ! "$command" =~ $empty_segment ]]
+    [[ "$command" != *$'\n'* && ! "$command" =~ $forbidden ]]
 }
 
 # 허용되지 않은 명령어 옵션 검사
@@ -64,16 +62,24 @@ is_allowed_bash_options() {
 # 파이프라인을 개별 명령어로 분리하여 검증
 is_allowed_bash_pipeline() {
     local command="$1"
-    local -a parts
-    local part
+    local part='' quote='' char
+    local i
 
-    IFS='|' read -r -a parts <<< "$command" || return 1
-
-    for part in "${parts[@]}"; do
-        is_allowed_bash_command "$part" || return 1
+    for ((i = 0; i < ${#command}; i++)); do
+        char="${command:i:1}"
+        if [[ "$char" == "'" && "$quote" != '"' ]]; then
+            [[ -z "$quote" ]] && quote="'" || quote=''
+        elif [[ "$char" == '"' && "$quote" != "'" ]]; then
+            [[ -z "$quote" ]] && quote='"' || quote=''
+        elif [[ "$char" == '|' && -z "$quote" ]]; then
+            is_allowed_bash_command "$part" || return 1
+            part=''
+            continue
+        fi
+        part+="$char"
     done
 
-    return 0
+    [[ -z "$quote" ]] && is_allowed_bash_command "$part"
 }
 
 # 허용된 명령어인지 검증
@@ -81,6 +87,8 @@ is_allowed_bash_command() {
     local part="$1"
     local pattern='^[[:space:]]*(pwd|ls|git status|git ls-files|git diff|git show)[[:space:]]*$'
     local args_pattern='^[[:space:]]*(ls|rg|git status|git ls-files|git diff|git show|find|head|sed -n|wc|cat|nl)[[:space:]]+[^[:space:]].*$'
+    local plan_dir_pattern='^[[:space:]]*mkdir[[:space:]]+-p[[:space:]]+\.agents/output/[a-zA-Z0-9_-]+[[:space:]]*$'
+    local plan_time_pattern='^[[:space:]]*date[[:space:]]+\+%Y-%m-%d_%H-%M-%S[[:space:]]*$'
 
-    [[ "$part" =~ $pattern || "$part" =~ $args_pattern ]]
+    [[ "$part" =~ $pattern || "$part" =~ $args_pattern || "$part" =~ $plan_dir_pattern || "$part" =~ $plan_time_pattern ]]
 }
