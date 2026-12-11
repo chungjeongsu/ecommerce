@@ -1,33 +1,49 @@
 package com.ecommerce.project.product.internal.presentation.controller;
 
 import com.ecommerce.project.product.internal.application.result.ChangeVariantStatusResult;
+import com.ecommerce.project.product.internal.application.result.CreateProductResult;
 import com.ecommerce.project.product.internal.application.result.UpdateProductResult;
 import com.ecommerce.project.product.internal.application.result.UpdateVariantPriceResult;
 import com.ecommerce.project.product.internal.application.usecase.ChangeVariantStatusUseCase;
+import com.ecommerce.project.product.internal.application.usecase.CreateProductUseCase;
 import com.ecommerce.project.product.internal.application.usecase.UpdateProductUseCase;
 import com.ecommerce.project.product.internal.application.usecase.UpdateVariantPriceUseCase;
 import com.ecommerce.project.product.internal.presentation.request.ChangeVariantStatusReq;
+import com.ecommerce.project.product.internal.presentation.request.CreateProductReq;
 import com.ecommerce.project.product.internal.presentation.request.UpdateProductReq;
 import com.ecommerce.project.product.internal.presentation.request.UpdateVariantPriceReq;
 import com.ecommerce.project.product.internal.presentation.response.ChangeVariantStatusRes;
+import com.ecommerce.project.product.internal.presentation.response.CreateProductRes;
 import com.ecommerce.project.product.internal.presentation.response.UpdateProductRes;
 import com.ecommerce.project.product.internal.presentation.response.UpdateVariantPriceRes;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequiredArgsConstructor
 public class ProductController {
 
+    private final CreateProductUseCase createProductUseCase;
+
     private final UpdateProductUseCase updateProductUseCase;
 
     private final UpdateVariantPriceUseCase updateVariantPriceUseCase;
 
     private final ChangeVariantStatusUseCase changeVariantStatusUseCase;
+
+    @PostMapping("/products")
+    @ResponseStatus(HttpStatus.CREATED)
+    public CreateProductRes create(@Valid @RequestBody final CreateProductReq request) {
+        CreateProductResult result = createProductUseCase.execute(request.toCommand());
+        return CreateProductRes.from(result);
+    }
 
     @PatchMapping("/products/{productId}")
     public UpdateProductRes update(
