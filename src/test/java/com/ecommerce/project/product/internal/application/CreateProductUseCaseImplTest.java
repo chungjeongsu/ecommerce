@@ -12,7 +12,9 @@ import com.ecommerce.project.product.internal.application.command.CreateProductC
 import com.ecommerce.project.product.internal.application.result.CreateProductResult;
 import com.ecommerce.project.product.internal.domain.Product;
 import com.ecommerce.project.product.internal.domain.ProductStatus;
+import com.ecommerce.project.product.internal.exception.ProductErrorCode;
 import com.ecommerce.project.product.internal.persist.ProductRepository;
+import com.ecommerce.project.global.exception.BusinessException;
 import com.ecommerce.project.user.api.UserApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
@@ -74,7 +76,8 @@ class CreateProductUseCaseImplTest {
                 .thenReturn(new AuthorizeSellerRes(false));
 
         // when & then
-        assertThrows(IllegalStateException.class, () -> useCase.execute(command));
+        BusinessException exception = assertThrows(BusinessException.class, () -> useCase.execute(command));
+        assertEquals(ProductErrorCode.SELLER_NOT_AUTHORIZED_TO_CREATE, exception.getErrorCode());
         verify(productRepository, never()).findBySellerIdAndName(any(), any());
         verify(productRepository, never()).save(any(Product.class));
     }
@@ -96,7 +99,8 @@ class CreateProductUseCaseImplTest {
         when(userApi.authorizeSeller(any(AuthorizeSellerReq.class))).thenReturn(null);
 
         // when & then
-        assertThrows(IllegalStateException.class, () -> useCase.execute(command));
+        BusinessException exception = assertThrows(BusinessException.class, () -> useCase.execute(command));
+        assertEquals(ProductErrorCode.SELLER_NOT_AUTHORIZED_TO_CREATE, exception.getErrorCode());
         verify(productRepository, never()).findBySellerIdAndName(any(), any());
         verify(productRepository, never()).save(any(Product.class));
     }
@@ -112,7 +116,8 @@ class CreateProductUseCaseImplTest {
                 .thenReturn(Optional.of(Product.of(1L, command.name(), null)));
 
         // when & then
-        assertThrows(IllegalStateException.class, () -> useCase.execute(command));
+        BusinessException exception = assertThrows(BusinessException.class, () -> useCase.execute(command));
+        assertEquals(ProductErrorCode.PRODUCT_NAME_DUPLICATED, exception.getErrorCode());
         verify(productRepository, never()).save(any(Product.class));
     }
 
@@ -127,7 +132,8 @@ class CreateProductUseCaseImplTest {
                 .thenReturn(Optional.of(Product.of(1L, "노트북 거치대", null)));
 
         // when & then
-        assertThrows(IllegalStateException.class, () -> useCase.execute(command));
+        BusinessException exception = assertThrows(BusinessException.class, () -> useCase.execute(command));
+        assertEquals(ProductErrorCode.PRODUCT_NAME_DUPLICATED, exception.getErrorCode());
         verify(productRepository, never()).save(any(Product.class));
     }
 }

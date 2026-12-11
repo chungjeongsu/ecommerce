@@ -1,9 +1,11 @@
 package com.ecommerce.project.product.internal.application;
 
+import com.ecommerce.project.global.exception.BusinessException;
 import com.ecommerce.project.product.internal.application.command.CreateProductCommand;
 import com.ecommerce.project.product.internal.application.result.CreateProductResult;
 import com.ecommerce.project.product.internal.application.usecase.CreateProductUseCase;
 import com.ecommerce.project.product.internal.domain.Product;
+import com.ecommerce.project.product.internal.exception.ProductErrorCode;
 import com.ecommerce.project.product.internal.persist.ProductRepository;
 import com.ecommerce.project.user.api.UserApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
@@ -39,13 +41,13 @@ public class CreateProductUseCaseImpl implements CreateProductUseCase {
 
     private void ensureAuthorized(final AuthorizeSellerRes authorization) {
         if (authorization == null || !authorization.authorized()) {
-            throw new IllegalStateException("상품 등록 권한이 없는 판매자입니다.");
+            throw new BusinessException(ProductErrorCode.SELLER_NOT_AUTHORIZED_TO_CREATE);
         }
     }
 
     private void ensureProductNameNotDuplicated(final Product product) {
         if (productRepository.findBySellerIdAndName(product.getSellerId(), product.getName()).isPresent()) {
-            throw new IllegalStateException("같은 판매자는 동일한 상품명을 사용할 수 없습니다.");
+            throw new BusinessException(ProductErrorCode.PRODUCT_NAME_DUPLICATED);
         }
     }
 
