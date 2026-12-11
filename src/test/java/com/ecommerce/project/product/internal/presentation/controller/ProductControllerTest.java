@@ -8,18 +8,22 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.ecommerce.project.global.exception.BusinessException;
 import com.ecommerce.project.global.exception.ControllerAdvice;
 import com.ecommerce.project.product.internal.application.command.ChangeVariantStatusCommand;
+import com.ecommerce.project.product.internal.application.command.CreateProductCommand;
 import com.ecommerce.project.product.internal.application.command.UpdateProductCommand;
 import com.ecommerce.project.product.internal.application.command.UpdateVariantPriceCommand;
 import com.ecommerce.project.product.internal.application.result.ChangeVariantStatusResult;
+import com.ecommerce.project.product.internal.application.result.CreateProductResult;
 import com.ecommerce.project.product.internal.application.result.UpdateProductResult;
 import com.ecommerce.project.product.internal.application.result.UpdateVariantPriceResult;
 import com.ecommerce.project.product.internal.application.usecase.ChangeVariantStatusUseCase;
+import com.ecommerce.project.product.internal.application.usecase.CreateProductUseCase;
 import com.ecommerce.project.product.internal.application.usecase.UpdateProductUseCase;
 import com.ecommerce.project.product.internal.application.usecase.UpdateVariantPriceUseCase;
 import com.ecommerce.project.product.internal.config.JacksonConfig;
@@ -45,6 +49,9 @@ class ProductControllerTest {
     private MockMvc mockMvc;
 
     @MockitoBean
+    private CreateProductUseCase createProductUseCase;
+
+    @MockitoBean
     private UpdateProductUseCase updateProductUseCase;
 
     @MockitoBean
@@ -52,6 +59,44 @@ class ProductControllerTest {
 
     @MockitoBean
     private ChangeVariantStatusUseCase changeVariantStatusUseCase;
+
+    @Test
+    @DisplayName("상품 등록 요청을 UseCase에 전달하고 생성된 상품을 반환한다")
+    void creates_product() throws Exception {
+        // given
+        when(createProductUseCase.execute(any(CreateProductCommand.class)))
+                .thenReturn(new CreateProductResult(10L, 1L, "노트북 거치대", null, ProductStatus.STOPPED));
+
+        // when & then
+        mockMvc.perform(post("/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1,\"name\":\"노트북 거치대\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.productId").value(10))
+                .andExpect(jsonPath("$.sellerId").value(1))
+                .andExpect(jsonPath("$.name").value("노트북 거치대"))
+                .andExpect(jsonPath("$.status").value("STOPPED"));
+
+        ArgumentCaptor<CreateProductCommand> captor = ArgumentCaptor.forClass(CreateProductCommand.class);
+        verify(createProductUseCase).execute(captor.capture());
+        assertEquals(1L, captor.getValue().sellerId());
+        assertEquals("노트북 거치대", captor.getValue().name());
+    }
+
+    @Test
+    @DisplayName("상품 등록에 판매자 ID나 상품명이 없으면 400을 반환한다")
+    void rejects_missing_create_fields() throws Exception {
+        // when & then
+        mockMvc.perform(post("/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1}"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"노트북 거치대\"}"))
+                .andExpect(status().isBadRequest());
+    }
 
     @Test
     @DisplayName("상품명만 수정하는 PATCH 요청을 UseCase에 전달하고 결과를 반환한다")
