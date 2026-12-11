@@ -32,16 +32,10 @@ fi
 
 # 3. 파일 경로 정의 및 공용 Script 로딩
 output_dir="$cwd/.agents/output"
-lock_file="$output_dir/approval-$session_id.lock"
 utils_file="$cwd/.codex/hooks/lib/plan-utils.sh"
 
 source "$utils_file" || fail "공용 Script 로딩 실패"
 [[ -d "$output_dir" ]] || fail "Output 디렉터리가 없습니다."
-
-# ================= 임계 영역 시작 =================
-
-exec 9>>"$lock_file" || fail "Lock 파일 열기 실패"
-flock -x -w 5 9 || fail "Lock 획득 실패"
 
 # 4. 해당 작업의 계획 조회
 plan_dir="$output_dir/$work_dir"
@@ -102,7 +96,5 @@ trap 'rm -f -- "$temp_file"' EXIT
 
 printf '%s\n' "$updated_json" > "$temp_file" || fail "승인 상태 갱신 실패"
 mv -f -- "$temp_file" "$state_file" || fail "승인 상태 파일 교체 실패"
-
-# ================= 임계 영역 종료 =================
 
 exit 0
