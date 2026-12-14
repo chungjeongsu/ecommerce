@@ -41,3 +41,4 @@ out/
 .agents/output/**/approval-*.json
 .agents/output/**/approval.lock
 .agents/output/**/approval.??????
+.codex/state/
