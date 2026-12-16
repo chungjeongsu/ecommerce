@@ -1,5 +1,5 @@
-from domain.session import Session
-from infrastructure.persistence.sqlite_session_repository import (SQLiteSessionRepository)
+from harness.domain.session import Session
+from harness.persist.sqlite_session_repository import SQLiteSessionRepository
 
 class RegisterSessionUseCase:
     def __init__(self, database):
