@@ -1,8 +1,8 @@
 import re
 from pathlib import Path
 
-from application.model.task_plan import TaskPlan
-from infrastructure.persistence.sqlite_session_repository import (SQLiteSessionRepository)
+from harness.domain.task_plan import TaskPlan
+from harness.persist.sqlite_session_repository import SQLiteSessionRepository
 
 class StartImplementationUseCase:
     def __init__(self, database):
