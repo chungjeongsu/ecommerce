@@ -1,0 +1,14 @@
+# WSL: install as ~/.codex/planning.config.toml
+# Start the parent with: codex --profile planning -C /mnt/c/ecommerce
+default_permissions = "planning"
+approval_policy = "on-request"
+
+[permissions.planning.filesystem]
+":minimal" = "read"
+":slash_tmp" = "write"
+"/mnt/c/ecommerce" = "read"
+"/mnt/c/ecommerce/.agents/output" = "write"
+"/mnt/c/ecommerce/.codex/state" = "write"
+
+[permissions.planning.network]
+enabled = false
