@@ -1,5 +1,5 @@
 from graphlib import TopologicalSorter, CycleError
-from domain.task import Task, TaskStatus
+from harness.domain.task import Task, TaskStatus
 
 
 class TaskDependencyPolicy:
