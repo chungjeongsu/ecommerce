@@ -1,6 +1,6 @@
-from domain.session import Session
-from domain.task import Task
-from domain.repository.session_repository import SessionRepository
+from harness.domain.session import Session
+from harness.domain.task import Task
+from harness.persist.session_repository import SessionRepository
 
 
 class SQLiteSessionRepository(SessionRepository):
@@ -60,15 +60,17 @@ class SQLiteSessionRepository(SessionRepository):
     def _save_tasks(self, tasks):
         self._connection.executemany("""
             INSERT INTO task
-                (id, session_id, title, status, plan_hash)
-            VALUES (?, ?, ?, ?, ?)
+                (id, session_id, title, status, plan_hash, pr_number, branch)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
         """, [
             (
                 task.id,
                 task.session_id,
                 task.title,
                 task.status.value,
-                task.plan_hash
+                task.plan_hash,
+                task.pr_number,
+                task.branch
             )
             for task in tasks
         ])
@@ -102,7 +104,9 @@ class SQLiteSessionRepository(SessionRepository):
                 row["title"],
                 row["status"],
                 row["plan_hash"],
-                dependencies.get(row["id"], ())
+                dependencies.get(row["id"], ()),
+                row["pr_number"],
+                row["branch"],
             )
             for row in rows
         ]
