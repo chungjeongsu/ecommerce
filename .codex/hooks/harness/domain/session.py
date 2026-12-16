@@ -1,7 +1,7 @@
 from enum import Enum
 from copy import deepcopy
-from domain.task import Task, TaskStatus
-from domain.service.task_dependency_service import TaskDependencyService
+from harness.domain.task import Task, TaskStatus
+from harness.domain.TaskDependencyPolicy import TaskDependencyPolicy
 
 class SessionStatus(str, Enum):
     PLANNING = "PLANNING"
@@ -13,7 +13,7 @@ class Session:
         self.id = id
         self.title = title
         self._status = status
-        self._dependency_service = TaskDependencyService()
+        self._dependency_service = TaskDependencyPolicy()
         self._tasks = self._validate_tasks(tasks)
 
     @classmethod
@@ -43,17 +43,33 @@ class Session:
         task = self._validate_task(task_id)
         task.change_status_to_approved(plan_hash)
 
-    def start_task(self, task_id, plan_hash):
+    def start_task(self, task_id, plan_hash, branch):
         self._ensure_implementation()
         task = self._validate_task(task_id)
         self._ensure_plan_unchanged(task, plan_hash)
         self._dependency_service.ensure_executable(task, list(self._tasks.values()))
-        task.change_status_to_in_progress()
+        task.change_status_to_in_progress(branch)
+
+    def ensure_task_running(self, task_id, plan_hash, branch):
+        self._ensure_implementation()
+        task = self._validate_task(task_id)
+        self._ensure_plan_unchanged(task, plan_hash)
+        if task.status != TaskStatus.IN_PROGRESS:
+            raise ValueError("실행 중인 Task가 아닙니다.")
+        if task.branch != branch:
+            raise ValueError("등록된 Task Branch가 아닙니다.")
 
     def complete_task(self, task_id):
         self._ensure_implementation()
         task = self._validate_task(task_id)
         task.change_status_to_completed()
+
+    def register_pr(self, task_id, pr_number):
+        self._ensure_implementation()
+        task = self._validate_task(task_id)
+        if any(other.id != task_id and other.pr_number == pr_number for other in self._tasks.values()):
+            raise ValueError("다른 Task에 등록된 PR입니다.")
+        task.register_pr(pr_number)
 
     def change_status_to_implementation(self):
         self._ensure_implementable()
