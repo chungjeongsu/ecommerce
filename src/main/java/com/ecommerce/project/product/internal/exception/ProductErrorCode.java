@@ -15,6 +15,7 @@ public enum ProductErrorCode implements ErrorCode {
     PRODUCT_NOT_FOUND(HttpStatus.NOT_FOUND, "상품을 찾을 수 없습니다."),
     VARIANT_NOT_FOUND(HttpStatus.NOT_FOUND, "Variant를 찾을 수 없습니다."),
     SELLER_NOT_AUTHORIZED(HttpStatus.CONFLICT, "활성 판매자만 상품을 수정할 수 있습니다."),
+    SELLER_NOT_AUTHORIZED_TO_CREATE(HttpStatus.CONFLICT, "활성 판매자만 상품을 등록할 수 있습니다."),
     PRODUCT_OWNER_MISMATCH(HttpStatus.CONFLICT, "상품 소유자만 상품을 수정할 수 있습니다."),
     PRODUCT_NAME_DUPLICATED(HttpStatus.CONFLICT, "같은 판매자는 동일한 상품명을 사용할 수 없습니다.");
 
