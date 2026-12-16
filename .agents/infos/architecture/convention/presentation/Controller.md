@@ -1,5 +1,5 @@
 ---
-name: presentation-controller-convention
+name: presentation-controller.py-convention
 description: HTTP Controller의 명명, 입력 변환과 UseCase 연결 규칙을 정의한다.
 ---
 
