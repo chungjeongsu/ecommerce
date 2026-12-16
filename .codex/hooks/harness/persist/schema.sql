@@ -10,6 +10,8 @@ CREATE TABLE IF NOT EXISTS task (
     title TEXT NOT NULL,
     status TEXT NOT NULL,
     plan_hash TEXT,
+    pr_number INTEGER,
+    branch TEXT,
 
     PRIMARY KEY (session_id, id),
     FOREIGN KEY (session_id) REFERENCES session(id)
