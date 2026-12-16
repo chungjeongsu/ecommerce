@@ -1,4 +1,4 @@
-﻿---
+---
 name: implementation
 description: 전체 승인된 계획의 Task를 WSL에서 별도 Codex 프로세스와 Git worktree로 실행한다. Task 병렬 구현을 시작하거나 이어갈 때 사용한다.
 ---
@@ -19,10 +19,10 @@ CODEX_PARENT_SESSION_ID="$parent_session_id" CODEX_TASK_ID="$task_id" CODEX_TASK
   "계획 파일 $plan_path를 읽고 $task_id만 구현하세요. 계획과 AGENTS.md의 규칙을 따르고 변경 사항을 검증하세요. 완료한 작업을 커밋·푸시하고 PR을 생성하세요. 필수 CI가 통과하면 PR을 병합하세요."
 ```
 
-- 계획 파일은 메인 저장소에서 읽고 수정하지 않는다. 
+- 계획 파일은 메인 저장소에서 읽고 수정하지 않는다.
 - 자식은 자신의 worktree에서만 구현하며 DB 상태를 직접 수정하지 않는다.
 - PR의 병합 대상은 저장소의 기본 브랜치다.
-- `git fetch`, `git worktree add`, `codex exec --profile task`가 부모의 `planning` 샌드박스에서 거부되면 해당 명령만 일회성 실행 승인을 요청한다. 
+- `git fetch`, `git worktree add`, `codex exec --profile task`가 부모의 `planning` 샌드박스에서 거부되면 해당 명령만 일회성 실행 승인을 요청한다.
 
 ## 완료 확인과 다음 Task
 
@@ -38,6 +38,3 @@ PYTHONPATH=/mnt/c/ecommerce/.codex/hooks \
 - 종료 코드와 DB의 Task 상태를 모두 확인한다. 종료 코드만으로 완료 처리하지 않는다.
 - PR이 없거나 병합되지 않았다면 실패 이유와 worktree·PR 상태를 확인하고 같은 Task ID로 이어서 수행한다.
 - `COMPLETED`가 된 Task에 의존하는 다음 Task를 시작한다. 모든 Task가 완료되면 부모 Session의 `COMPLETED` 상태를 확인하고 결과를 보고한다.
-
-
-
