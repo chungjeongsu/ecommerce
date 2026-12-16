@@ -1,5 +1,7 @@
+import re
 from pathlib import Path
-from persist.sqlite_session_repository import SQLiteSessionRepository
+from harness.domain.task import TaskStatus
+from harness.persist.sqlite_session_repository import SQLiteSessionRepository
 
 class StartTaskUseCase:
     def __init__(self, database, git_client, plan_hash_usecase):
@@ -7,16 +9,25 @@ class StartTaskUseCase:
         self._git_client = git_client
         self._plan_hash_usecase = plan_hash_usecase
 
-    def execute(self, session_id, task_id, output_path, cwd, expected_branch, expected_worktree, repository_path):
+    def execute(self, session_id, task_id, branch, cwd, repository_path):
+        if not session_id or not task_id or not re.fullmatch(r"TASK-[0-9]{3}", task_id) or not branch:
+            raise ValueError("Task 프로세스의 부모 Session ID, Task ID, Branch가 필요합니다.")
+
+        task_number = str(int(task_id.removeprefix("TASK-")))
         self._ensure_repository(cwd, repository_path)
-        self._ensure_branch(cwd, expected_branch)
-        self._ensure_worktree(cwd, expected_worktree)
-        plan_hash = self._plan_hash_usecase.execute(session_id, task_id, output_path)
+        self._ensure_branch(cwd, branch)
+        self._ensure_worktree(cwd, Path(repository_path) / task_number)
+        plan_hash = self._plan_hash_usecase.execute(
+            session_id, task_id, Path(repository_path) / ".agents" / "output",
+        )
 
         with self._database.transaction() as connection:
             repository = SQLiteSessionRepository(connection)
             session = self._validate_session(repository.find_by_id(session_id))
-            session.start_task(task_id, plan_hash)
+            if any(task.id == task_id and task.status == TaskStatus.IN_PROGRESS for task in session.tasks):
+                session.ensure_task_running(task_id, plan_hash, branch)
+                return
+            session.start_task(task_id, plan_hash, branch)
             repository.save(session)
 
 
