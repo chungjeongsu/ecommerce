@@ -9,6 +9,7 @@ import com.ecommerce.project.product.internal.application.result.CreateProductRe
 import com.ecommerce.project.product.internal.application.result.DeleteOptionValueResult;
 import com.ecommerce.project.product.internal.application.result.DeleteOptionResult;
 import com.ecommerce.project.product.internal.application.result.DeleteVariantResult;
+import com.ecommerce.project.product.internal.application.result.DeleteProductResult;
 import com.ecommerce.project.product.internal.application.result.RenameOptionResult;
 import com.ecommerce.project.product.internal.application.result.RenameOptionValueResult;
 import com.ecommerce.project.product.internal.application.result.UpdateProductResult;
@@ -22,6 +23,7 @@ import com.ecommerce.project.product.internal.application.usecase.CreateProductU
 import com.ecommerce.project.product.internal.application.usecase.DeleteOptionValueUseCase;
 import com.ecommerce.project.product.internal.application.usecase.DeleteOptionUseCase;
 import com.ecommerce.project.product.internal.application.usecase.DeleteVariantUseCase;
+import com.ecommerce.project.product.internal.application.usecase.DeleteProductUseCase;
 import com.ecommerce.project.product.internal.application.usecase.RenameOptionUseCase;
 import com.ecommerce.project.product.internal.application.usecase.RenameOptionValueUseCase;
 import com.ecommerce.project.product.internal.application.usecase.UpdateProductUseCase;
@@ -35,6 +37,7 @@ import com.ecommerce.project.product.internal.presentation.request.CreateProduct
 import com.ecommerce.project.product.internal.presentation.request.DeleteOptionValueReq;
 import com.ecommerce.project.product.internal.presentation.request.DeleteOptionReq;
 import com.ecommerce.project.product.internal.presentation.request.DeleteVariantReq;
+import com.ecommerce.project.product.internal.presentation.request.DeleteProductReq;
 import com.ecommerce.project.product.internal.presentation.request.RenameOptionReq;
 import com.ecommerce.project.product.internal.presentation.request.RenameOptionValueReq;
 import com.ecommerce.project.product.internal.presentation.request.UpdateProductReq;
@@ -48,6 +51,7 @@ import com.ecommerce.project.product.internal.presentation.response.CreateProduc
 import com.ecommerce.project.product.internal.presentation.response.DeleteOptionValueRes;
 import com.ecommerce.project.product.internal.presentation.response.DeleteOptionRes;
 import com.ecommerce.project.product.internal.presentation.response.DeleteVariantRes;
+import com.ecommerce.project.product.internal.presentation.response.DeleteProductRes;
 import com.ecommerce.project.product.internal.presentation.response.RenameOptionRes;
 import com.ecommerce.project.product.internal.presentation.response.RenameOptionValueRes;
 import com.ecommerce.project.product.internal.presentation.response.UpdateProductRes;
@@ -78,6 +82,8 @@ public class ProductController {
     private final DeleteOptionUseCase deleteOptionUseCase;
 
     private final DeleteVariantUseCase deleteVariantUseCase;
+
+    private final DeleteProductUseCase deleteProductUseCase;
 
     private final RenameOptionUseCase renameOptionUseCase;
 
@@ -160,6 +166,15 @@ public class ProductController {
     ) {
         DeleteVariantResult result = deleteVariantUseCase.execute(request.toCommand(variantId));
         return DeleteVariantRes.from(result);
+    }
+
+    @DeleteMapping("/products/{productId}")
+    public DeleteProductRes deleteProduct(
+            @PathVariable final Long productId,
+            @Valid @RequestBody final DeleteProductReq request
+    ) {
+        DeleteProductResult result = deleteProductUseCase.execute(request.toCommand(productId));
+        return DeleteProductRes.from(result);
     }
 
     @PatchMapping("/products/{productId}/options/{optionId}")
