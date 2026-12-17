@@ -172,6 +172,38 @@ class ProductTest {
     }
 
     @Test
+    @DisplayName("상품 판매를 중지해도 Variant 조합과 가격은 유지된다")
+    void stopping_product_preserves_variant() {
+        // given
+        Product product = Product.of(1L, "노트북 거치대", null);
+        Option color = product.addOption("Color", "Silver");
+        OptionValue silver = color.getOptionValues().get(0);
+        Variant variant = product.addVariant(10000, List.of(silver));
+        product.activateVariant(variant);
+        product.changeStatus(ProductStatus.ON_SALE);
+
+        // when
+        product.changeStatus(ProductStatus.STOPPED);
+
+        // then
+        assertEquals(ProductStatus.STOPPED, product.getStatus());
+        assertEquals(VariantStatus.ACTIVE, variant.getStatus());
+        assertEquals(10000, variant.getPrice());
+        assertEquals(List.of(silver), variant.getOptionValues());
+    }
+
+    @Test
+    @DisplayName("같은 상품 상태로 다시 전환할 수 없다")
+    void rejects_same_product_status() {
+        // given
+        Product product = Product.of(1L, "노트북 거치대", null);
+
+        // when & then
+        assertThrows(IllegalStateException.class, () -> product.changeStatus(ProductStatus.STOPPED));
+        assertEquals(ProductStatus.STOPPED, product.getStatus());
+    }
+
+    @Test
     @DisplayName("상품은 빈 Option을 생성할 수 없다")
     void product_cannot_create_empty_option() {
         Product product = Product.of(1L, "노트북 거치대", null);
