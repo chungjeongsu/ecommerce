@@ -19,6 +19,7 @@ import com.ecommerce.project.product.internal.application.command.AddOptionComma
 import com.ecommerce.project.product.internal.application.command.AddOptionValueCommand;
 import com.ecommerce.project.product.internal.application.command.CreateProductCommand;
 import com.ecommerce.project.product.internal.application.command.RenameOptionCommand;
+import com.ecommerce.project.product.internal.application.command.RenameOptionValueCommand;
 import com.ecommerce.project.product.internal.application.command.UpdateProductCommand;
 import com.ecommerce.project.product.internal.application.command.UpdateVariantPriceCommand;
 import com.ecommerce.project.product.internal.application.result.ChangeVariantStatusResult;
@@ -26,6 +27,7 @@ import com.ecommerce.project.product.internal.application.result.AddOptionResult
 import com.ecommerce.project.product.internal.application.result.AddOptionValueResult;
 import com.ecommerce.project.product.internal.application.result.CreateProductResult;
 import com.ecommerce.project.product.internal.application.result.RenameOptionResult;
+import com.ecommerce.project.product.internal.application.result.RenameOptionValueResult;
 import com.ecommerce.project.product.internal.application.result.UpdateProductResult;
 import com.ecommerce.project.product.internal.application.result.UpdateVariantPriceResult;
 import com.ecommerce.project.product.internal.application.usecase.ChangeVariantStatusUseCase;
@@ -33,6 +35,7 @@ import com.ecommerce.project.product.internal.application.usecase.AddOptionUseCa
 import com.ecommerce.project.product.internal.application.usecase.AddOptionValueUseCase;
 import com.ecommerce.project.product.internal.application.usecase.CreateProductUseCase;
 import com.ecommerce.project.product.internal.application.usecase.RenameOptionUseCase;
+import com.ecommerce.project.product.internal.application.usecase.RenameOptionValueUseCase;
 import com.ecommerce.project.product.internal.application.usecase.UpdateProductUseCase;
 import com.ecommerce.project.product.internal.application.usecase.UpdateVariantPriceUseCase;
 import com.ecommerce.project.product.internal.config.JacksonConfig;
@@ -133,6 +136,44 @@ class ProductControllerTest {
 
     @MockitoBean
     private RenameOptionUseCase renameOptionUseCase;
+
+    @MockitoBean
+    private RenameOptionValueUseCase renameOptionValueUseCase;
+
+    @Test
+    @DisplayName("옵션값 이름 변경 요청을 전달하고 결과를 반환한다")
+    void renames_option_value() throws Exception {
+        // given
+        when(renameOptionValueUseCase.execute(any(RenameOptionValueCommand.class)))
+                .thenReturn(new RenameOptionValueResult(30L, "Blue"));
+
+        // when & then
+        mockMvc.perform(patch("/products/10/options/20/values/30")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1,\"name\":\"Blue\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.optionValueId").value(30))
+                .andExpect(jsonPath("$.name").value("Blue"));
+        ArgumentCaptor<RenameOptionValueCommand> captor = ArgumentCaptor.forClass(RenameOptionValueCommand.class);
+        verify(renameOptionValueUseCase).execute(captor.capture());
+        assertEquals(10L, captor.getValue().productId());
+        assertEquals(20L, captor.getValue().optionId());
+        assertEquals(30L, captor.getValue().valueId());
+    }
+
+    @Test
+    @DisplayName("사용 중인 옵션값은 409를 반환한다")
+    void maps_used_value() throws Exception {
+        // given
+        when(renameOptionValueUseCase.execute(any(RenameOptionValueCommand.class)))
+                .thenThrow(new BusinessException(ProductErrorCode.OPTION_VALUE_IN_USE));
+
+        // when & then
+        mockMvc.perform(patch("/products/10/options/20/values/30")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1,\"name\":\"Blue\"}"))
+                .andExpect(status().isConflict());
+    }
 
     @Test
     @DisplayName("옵션 이름 변경 요청의 경로와 본문을 전달하고 변경 결과를 반환한다")
