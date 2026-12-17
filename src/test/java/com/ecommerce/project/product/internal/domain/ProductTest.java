@@ -3,6 +3,8 @@ package com.ecommerce.project.product.internal.domain;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -201,6 +203,25 @@ class ProductTest {
         // when & then
         assertThrows(IllegalStateException.class, () -> product.changeStatus(ProductStatus.STOPPED));
         assertEquals(ProductStatus.STOPPED, product.getStatus());
+    }
+
+    @Test
+    @DisplayName("ON_SALE 상품의 ACTIVE Variant만 주문 가능하다")
+    void only_active_variant_of_on_sale_product_is_orderable() {
+        // given
+        Product product = Product.of(1L, "노트북 거치대", null);
+        Option color = product.addOption("Color", "Silver", "Black");
+        Variant active = product.addVariant(10000, List.of(color.getOptionValues().get(0)));
+        Variant stopped = product.addVariant(12000, List.of(color.getOptionValues().get(1)));
+        product.activateVariant(active);
+
+        // when & then
+        assertFalse(product.isOrderableVariant(active));
+        product.changeStatus(ProductStatus.ON_SALE);
+        assertTrue(product.isOrderableVariant(active));
+        assertFalse(product.isOrderableVariant(stopped));
+        product.changeStatus(ProductStatus.STOPPED);
+        assertFalse(product.isOrderableVariant(active));
     }
 
     @Test
