@@ -72,6 +72,14 @@ public class Product {
         return option.addValue(name);
     }
 
+    public void removeOption(final Option option) {
+        ensureOptionBelongsToProduct(option);
+        if (!variants.isEmpty()) {
+            throw new IllegalStateException("Variant가 있는 Product에서는 Option을 삭제할 수 없습니다.");
+        }
+        options.remove(option);
+    }
+
     public void removeOptionValue(final OptionValue value) {
         Option option = value == null ? null : value.getOption();
         ensureOptionBelongsToProduct(option);

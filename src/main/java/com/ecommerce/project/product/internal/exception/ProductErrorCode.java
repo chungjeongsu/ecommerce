@@ -21,6 +21,8 @@ public enum ProductErrorCode implements ErrorCode {
     OPTION_VALUE_IN_USE(HttpStatus.CONFLICT, "Variant가 사용하는 옵션값은 변경할 수 없습니다."),
     INVALID_DELETE_OPTION_VALUE_REQUEST(HttpStatus.BAD_REQUEST, "옵션값 삭제 요청이 올바르지 않습니다."),
     LAST_OPTION_VALUE(HttpStatus.CONFLICT, "마지막 옵션값은 삭제할 수 없습니다."),
+    INVALID_DELETE_OPTION_REQUEST(HttpStatus.BAD_REQUEST, "옵션 삭제 요청이 올바르지 않습니다."),
+    OPTION_IN_USE(HttpStatus.CONFLICT, "Variant가 있는 상품의 옵션은 삭제할 수 없습니다."),
     INVALID_VARIANT_STATUS_CHANGE_REQUEST(HttpStatus.BAD_REQUEST, "Variant 상태 변경 요청이 올바르지 않습니다."),
     INVALID_UPDATE_REQUEST(HttpStatus.BAD_REQUEST, "상품 수정 요청이 올바르지 않습니다."),
     INVALID_VARIANT_PRICE_UPDATE_REQUEST(HttpStatus.BAD_REQUEST, "Variant 가격 변경 요청이 올바르지 않습니다."),
