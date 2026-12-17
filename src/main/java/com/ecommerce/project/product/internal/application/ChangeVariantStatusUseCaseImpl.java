@@ -13,10 +13,8 @@ import com.ecommerce.project.user.api.UserApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-@Service
 @RequiredArgsConstructor
 public class ChangeVariantStatusUseCaseImpl implements ChangeVariantStatusUseCase {
 
@@ -37,6 +35,17 @@ public class ChangeVariantStatusUseCaseImpl implements ChangeVariantStatusUseCas
         productRepository.saveAndFlush(product);
 
         return new ChangeVariantStatusResult(variant.getId(), variant.getStatus());
+    }
+
+    void validateForChange(final ChangeVariantStatusCommand command) {
+        ensureCommand(command);
+        ensureAuthorized(command.sellerId());
+        Product product = findProduct(command.variantId());
+        ensureProductOwner(product, command.sellerId());
+        Variant variant = findVariant(product, command.variantId());
+        if (variant.getStatus() == command.status()) {
+            throw new BusinessException(ProductErrorCode.INVALID_VARIANT_STATUS_CHANGE_REQUEST);
+        }
     }
 
     private void ensureCommand(final ChangeVariantStatusCommand command) {
