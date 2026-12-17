@@ -17,16 +17,19 @@ import com.ecommerce.project.global.exception.ControllerAdvice;
 import com.ecommerce.project.product.internal.application.command.ChangeVariantStatusCommand;
 import com.ecommerce.project.product.internal.application.command.AddOptionCommand;
 import com.ecommerce.project.product.internal.application.command.CreateProductCommand;
+import com.ecommerce.project.product.internal.application.command.RenameOptionCommand;
 import com.ecommerce.project.product.internal.application.command.UpdateProductCommand;
 import com.ecommerce.project.product.internal.application.command.UpdateVariantPriceCommand;
 import com.ecommerce.project.product.internal.application.result.ChangeVariantStatusResult;
 import com.ecommerce.project.product.internal.application.result.AddOptionResult;
 import com.ecommerce.project.product.internal.application.result.CreateProductResult;
+import com.ecommerce.project.product.internal.application.result.RenameOptionResult;
 import com.ecommerce.project.product.internal.application.result.UpdateProductResult;
 import com.ecommerce.project.product.internal.application.result.UpdateVariantPriceResult;
 import com.ecommerce.project.product.internal.application.usecase.ChangeVariantStatusUseCase;
 import com.ecommerce.project.product.internal.application.usecase.AddOptionUseCase;
 import com.ecommerce.project.product.internal.application.usecase.CreateProductUseCase;
+import com.ecommerce.project.product.internal.application.usecase.RenameOptionUseCase;
 import com.ecommerce.project.product.internal.application.usecase.UpdateProductUseCase;
 import com.ecommerce.project.product.internal.application.usecase.UpdateVariantPriceUseCase;
 import com.ecommerce.project.product.internal.config.JacksonConfig;
@@ -57,6 +60,60 @@ class ProductControllerTest {
 
     @MockitoBean
     private AddOptionUseCase addOptionUseCase;
+
+    @MockitoBean
+    private RenameOptionUseCase renameOptionUseCase;
+
+    @Test
+    @DisplayName("옵션 이름 변경 요청의 경로와 본문을 전달하고 변경 결과를 반환한다")
+    void renames_option() throws Exception {
+        // given
+        when(renameOptionUseCase.execute(any(RenameOptionCommand.class)))
+                .thenReturn(new RenameOptionResult(20L, "Color"));
+
+        // when & then
+        mockMvc.perform(patch("/products/10/options/20")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1,\"name\":\"Color\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.optionId").value(20))
+                .andExpect(jsonPath("$.name").value("Color"));
+
+        ArgumentCaptor<RenameOptionCommand> captor = ArgumentCaptor.forClass(RenameOptionCommand.class);
+        verify(renameOptionUseCase).execute(captor.capture());
+        assertEquals(1L, captor.getValue().sellerId());
+        assertEquals(10L, captor.getValue().productId());
+        assertEquals(20L, captor.getValue().optionId());
+        assertEquals("Color", captor.getValue().name());
+    }
+
+    @Test
+    @DisplayName("옵션 이름 변경 요청에 이름이나 판매자 ID가 없으면 400을 반환한다")
+    void rejects_invalid_rename_option_request() throws Exception {
+        // when & then
+        mockMvc.perform(patch("/products/10/options/20")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1,\"name\":\"\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(patch("/products/10/options/20")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Color\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("상품에 속하지 않은 옵션 ID는 404를 반환한다")
+    void maps_foreign_option_to_not_found() throws Exception {
+        // given
+        when(renameOptionUseCase.execute(any(RenameOptionCommand.class)))
+                .thenThrow(new BusinessException(ProductErrorCode.OPTION_NOT_FOUND));
+
+        // when & then
+        mockMvc.perform(patch("/products/10/options/99")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1,\"name\":\"Color\"}"))
+                .andExpect(status().isNotFound());
+    }
 
     @Test
     @DisplayName("옵션 추가 요청을 전달하고 생성된 옵션과 값을 반환한다")
