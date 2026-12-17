@@ -16,18 +16,21 @@ import com.ecommerce.project.global.exception.BusinessException;
 import com.ecommerce.project.global.exception.ControllerAdvice;
 import com.ecommerce.project.product.internal.application.command.ChangeVariantStatusCommand;
 import com.ecommerce.project.product.internal.application.command.AddOptionCommand;
+import com.ecommerce.project.product.internal.application.command.AddOptionValueCommand;
 import com.ecommerce.project.product.internal.application.command.CreateProductCommand;
 import com.ecommerce.project.product.internal.application.command.RenameOptionCommand;
 import com.ecommerce.project.product.internal.application.command.UpdateProductCommand;
 import com.ecommerce.project.product.internal.application.command.UpdateVariantPriceCommand;
 import com.ecommerce.project.product.internal.application.result.ChangeVariantStatusResult;
 import com.ecommerce.project.product.internal.application.result.AddOptionResult;
+import com.ecommerce.project.product.internal.application.result.AddOptionValueResult;
 import com.ecommerce.project.product.internal.application.result.CreateProductResult;
 import com.ecommerce.project.product.internal.application.result.RenameOptionResult;
 import com.ecommerce.project.product.internal.application.result.UpdateProductResult;
 import com.ecommerce.project.product.internal.application.result.UpdateVariantPriceResult;
 import com.ecommerce.project.product.internal.application.usecase.ChangeVariantStatusUseCase;
 import com.ecommerce.project.product.internal.application.usecase.AddOptionUseCase;
+import com.ecommerce.project.product.internal.application.usecase.AddOptionValueUseCase;
 import com.ecommerce.project.product.internal.application.usecase.CreateProductUseCase;
 import com.ecommerce.project.product.internal.application.usecase.RenameOptionUseCase;
 import com.ecommerce.project.product.internal.application.usecase.UpdateProductUseCase;
@@ -60,6 +63,73 @@ class ProductControllerTest {
 
     @MockitoBean
     private AddOptionUseCase addOptionUseCase;
+
+    @MockitoBean
+    private AddOptionValueUseCase addOptionValueUseCase;
+
+    @Test
+    @DisplayName("옵션값 추가 요청을 전달하고 생성된 ID를 반환한다")
+    void adds_option_value() throws Exception {
+        // given
+        when(addOptionValueUseCase.execute(any(AddOptionValueCommand.class)))
+                .thenReturn(new AddOptionValueResult(30L, "검정"));
+
+        // when & then
+        mockMvc.perform(post("/products/10/options/20/values")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1,\"name\":\"검정\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.optionValueId").value(30))
+                .andExpect(jsonPath("$.name").value("검정"));
+
+        ArgumentCaptor<AddOptionValueCommand> captor = ArgumentCaptor.forClass(AddOptionValueCommand.class);
+        verify(addOptionValueUseCase).execute(captor.capture());
+        assertEquals(1L, captor.getValue().sellerId());
+        assertEquals(10L, captor.getValue().productId());
+        assertEquals(20L, captor.getValue().optionId());
+    }
+
+    @Test
+    @DisplayName("옵션값 이름이 없거나 너무 길면 400을 반환한다")
+    void rejects_invalid_option_value() throws Exception {
+        // when & then
+        mockMvc.perform(post("/products/10/options/20/values")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1,\"name\":\"\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/products/10/options/20/values")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1,\"name\":\"12345678901\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("중복된 옵션값은 409를 반환한다")
+    void maps_duplicate_option_value() throws Exception {
+        // given
+        when(addOptionValueUseCase.execute(any(AddOptionValueCommand.class)))
+                .thenThrow(new BusinessException(ProductErrorCode.OPTION_VALUE_NAME_DUPLICATED));
+
+        // when & then
+        mockMvc.perform(post("/products/10/options/20/values")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1,\"name\":\"Silver\"}"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    @DisplayName("다른 상품의 옵션은 404를 반환한다")
+    void maps_foreign_option_value() throws Exception {
+        // given
+        when(addOptionValueUseCase.execute(any(AddOptionValueCommand.class)))
+                .thenThrow(new BusinessException(ProductErrorCode.OPTION_NOT_FOUND));
+
+        // when & then
+        mockMvc.perform(post("/products/10/options/99/values")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1,\"name\":\"검정\"}"))
+                .andExpect(status().isNotFound());
+    }
 
     @MockitoBean
     private RenameOptionUseCase renameOptionUseCase;
