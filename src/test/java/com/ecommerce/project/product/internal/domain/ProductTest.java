@@ -427,6 +427,40 @@ class ProductTest {
     }
 
     @Test
+    @DisplayName("사용하지 않는 옵션값을 삭제하면 다른 값은 유지된다")
+    void removes_unused_option_value() {
+        // given
+        Product product = Product.of(1L, "노트북 거치대", null);
+        Option color = product.addOption("Color", "Silver", "Black");
+        OptionValue silver = color.getOptionValues().get(0);
+        OptionValue black = color.getOptionValues().get(1);
+
+        // when
+        product.removeOptionValue(black);
+
+        // then
+        assertEquals(List.of(silver), color.getOptionValues());
+    }
+
+    @Test
+    @DisplayName("Variant가 사용하는 옵션값과 마지막 값은 삭제할 수 없다")
+    void rejects_used_or_last_option_value_removal() {
+        // given
+        Product product = Product.of(1L, "노트북 거치대", null);
+        Option color = product.addOption("Color", "Silver", "Black");
+        OptionValue silver = color.getOptionValues().get(0);
+        OptionValue black = color.getOptionValues().get(1);
+        product.addVariant(10000, List.of(silver));
+
+        // when & then
+        assertThrows(IllegalStateException.class, () -> product.removeOptionValue(silver));
+        assertEquals(List.of(silver, black), color.getOptionValues());
+        product.removeOptionValue(black);
+        assertThrows(IllegalStateException.class, () -> product.removeOptionValue(silver));
+        assertEquals(List.of(silver), color.getOptionValues());
+    }
+
+    @Test
     @DisplayName("상품 기본 정보는 전달된 값만 변경하고 나머지 값은 유지한다")
     void product_changes_information_atomically() {
         // given
