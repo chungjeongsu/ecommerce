@@ -371,6 +371,62 @@ class ProductTest {
     }
 
     @Test
+    @DisplayName("Variant가 사용하지 않는 옵션값의 이름은 변경할 수 있다")
+    void renames_unused_option_value() {
+        // given
+        Product product = Product.of(1L, "노트북 거치대", null);
+        Option color = product.addOption("Color", "Silver", "Black");
+        OptionValue silver = color.getOptionValues().get(0);
+        OptionValue black = color.getOptionValues().get(1);
+        product.addVariant(10000, List.of(silver));
+
+        // when
+        product.changeOptionValueName(black, "Blue");
+
+        // then
+        assertEquals("Blue", black.getName());
+        assertEquals("Silver", silver.getName());
+    }
+
+    @Test
+    @DisplayName("활성 또는 중지된 Variant가 사용하는 옵션값은 이름을 변경할 수 없다")
+    void rejects_used_option_value_rename() {
+        // given
+        Product product = Product.of(1L, "노트북 거치대", null);
+        Option color = product.addOption("Color", "Silver", "Black");
+        OptionValue silver = color.getOptionValues().get(0);
+        OptionValue black = color.getOptionValues().get(1);
+        Variant active = product.addVariant(10000, List.of(silver));
+        Variant stopped = product.addVariant(12000, List.of(black));
+        product.activateVariant(active);
+
+        // when & then
+        assertThrows(IllegalStateException.class, () -> product.changeOptionValueName(silver, "Gray"));
+        assertThrows(IllegalStateException.class, () -> product.changeOptionValueName(black, "Blue"));
+        assertEquals("Silver", silver.getName());
+        assertEquals("Black", black.getName());
+    }
+
+    @Test
+    @DisplayName("옵션값 이름 변경 시 대소문자 중복과 다른 상품의 값을 거부한다")
+    void rejects_invalid_option_value_rename() {
+        // given
+        Product product = Product.of(1L, "노트북 거치대", null);
+        Option color = product.addOption("Color", "Silver", "Black");
+        OptionValue black = color.getOptionValues().get(1);
+        OptionValue foreign = Product.of(2L, "무선 마우스", null)
+                .addOption("Color", "Blue").getOptionValues().get(0);
+
+        // when & then
+        assertThrows(IllegalStateException.class, () -> product.changeOptionValueName(black, "silver"));
+        assertThrows(IllegalArgumentException.class, () -> product.changeOptionValueName(black, ""));
+        assertThrows(IllegalArgumentException.class, () -> product.changeOptionValueName(black, "12345678901"));
+        assertThrows(IllegalArgumentException.class, () -> product.changeOptionValueName(foreign, "Green"));
+        assertEquals("Black", black.getName());
+        assertEquals("Blue", foreign.getName());
+    }
+
+    @Test
     @DisplayName("상품 기본 정보는 전달된 값만 변경하고 나머지 값은 유지한다")
     void product_changes_information_atomically() {
         // given

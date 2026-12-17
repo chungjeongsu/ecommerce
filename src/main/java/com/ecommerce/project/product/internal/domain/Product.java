@@ -120,6 +120,12 @@ public class Product {
     public void changeOptionValueName(final OptionValue optionValue, final String name) {
         Option option = optionValue == null ? null : optionValue.getOption();
         ensureOptionBelongsToProduct(option);
+        if (!option.getOptionValues().contains(optionValue)) {
+            throw new IllegalArgumentException("OptionValue는 Product에 속해야 합니다.");
+        }
+        if (variants.stream().anyMatch(variant -> variant.getOptionValues().contains(optionValue))) {
+            throw new IllegalStateException("Variant가 사용하는 옵션값의 이름은 변경할 수 없습니다.");
+        }
         ensureOptionValueNameNotDuplicated(optionValue, name);
         optionValue.changeName(name);
     }
