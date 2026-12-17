@@ -219,8 +219,11 @@ class ProductTest {
     void product_cannot_add_option_after_variant_exists() {
         Product product = Product.of(1L, "노트북 거치대", null);
         Option color = product.addOption("색상", "실버");
-        product.addVariant(10000, List.of(color.getOptionValues().get(0)));
+        Variant variant = product.addVariant(10000, List.of(color.getOptionValues().get(0)));
 
+        assertThrows(IllegalStateException.class, () -> product.addOption("사이즈", "중간"));
+
+        product.activateVariant(variant);
         assertThrows(IllegalStateException.class, () -> product.addOption("사이즈", "중간"));
     }
 
