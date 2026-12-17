@@ -98,4 +98,23 @@ class AddOptionUseCaseImplTest {
         assertEquals(0, product.getOptions().size());
         verify(productRepository, never()).saveAndFlush(any());
     }
+
+    @Test
+    @DisplayName("Variant가 있으면 새 옵션을 저장하지 않는다")
+    void rejects_option_after_variant_exists() {
+        // given
+        Product product = Product.of(1L, "노트북 거치대", null);
+        var color = product.addOption("색상", "실버");
+        product.addVariant(10000, List.of(color.getOptionValues().get(0)));
+        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L)))
+                .thenReturn(new AuthorizeSellerRes(true));
+        when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
+
+        // when & then
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> useCase.execute(new AddOptionCommand(1L, 10L, "사이즈", List.of("중간"))));
+        assertEquals(ProductErrorCode.OPTION_CONFLICT, error.getErrorCode());
+        assertEquals(1, product.getOptions().size());
+        verify(productRepository, never()).saveAndFlush(any());
+    }
 }
