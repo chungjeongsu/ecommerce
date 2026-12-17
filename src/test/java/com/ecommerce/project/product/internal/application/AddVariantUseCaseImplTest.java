@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import com.ecommerce.project.product.internal.application.command.AddVariantCommand;
 import com.ecommerce.project.product.internal.application.result.AddVariantResult;
+import com.ecommerce.project.global.exception.BusinessException;
 import com.ecommerce.project.product.internal.domain.OptionValue;
 import com.ecommerce.project.product.internal.domain.Product;
 import com.ecommerce.project.product.internal.domain.Variant;
@@ -89,7 +90,7 @@ class AddVariantUseCaseImplTest {
         when(userApi.authorizeSeller(any(AuthorizeSellerReq.class))).thenReturn(null);
 
         // when & then
-        assertThrows(IllegalStateException.class, () -> useCase.execute(command));
+        assertThrows(BusinessException.class, () -> useCase.execute(command));
         verify(productRepository, never()).findForChange(any());
     }
 
@@ -102,7 +103,7 @@ class AddVariantUseCaseImplTest {
                 .thenReturn(new AuthorizeSellerRes(false));
 
         // when & then
-        assertThrows(IllegalStateException.class, () -> useCase.execute(command));
+        assertThrows(BusinessException.class, () -> useCase.execute(command));
         verify(productRepository, never()).findForChange(any());
     }
 
@@ -153,6 +154,9 @@ class AddVariantUseCaseImplTest {
         when(product.getId()).thenReturn(10L);
         when(product.findOptionValues(List.of(1L))).thenReturn(List.of(optionValue));
         when(product.addVariant(10_000, List.of(optionValue))).thenReturn(variant);
+        when(productRepository.saveAndFlush(product)).thenReturn(product);
+        when(product.getVariants()).thenReturn(List.of(variant));
+        when(variant.getId()).thenReturn(20L);
         when(variant.getPrice()).thenReturn(10_000);
         when(variant.getStatus()).thenReturn(VariantStatus.STOPPED);
 
@@ -162,6 +166,7 @@ class AddVariantUseCaseImplTest {
         // then
         verify(product).addVariant(eq(10_000), eq(List.of(optionValue)));
         assertEquals(10L, result.productId());
+        assertEquals(20L, result.variantId());
         assertEquals(10_000, result.price());
         assertEquals(VariantStatus.STOPPED, result.status());
     }
@@ -190,13 +195,14 @@ class AddVariantUseCaseImplTest {
         when(userApi.authorizeSeller(any(AuthorizeSellerReq.class)))
                 .thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
+        when(productRepository.saveAndFlush(product)).thenReturn(product);
 
         // when
         AddVariantResult result = useCase.execute(command);
 
         // then
         assertEquals(10_000, result.price());
-        verify(productRepository, never()).save(any(Product.class));
+        verify(productRepository).saveAndFlush(product);
         assertEquals(1, product.getVariants().size());
     }
 
@@ -211,7 +217,7 @@ class AddVariantUseCaseImplTest {
         when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
 
         // when & then
-        assertThrows(IllegalStateException.class, () -> useCase.execute(command));
+        assertThrows(BusinessException.class, () -> useCase.execute(command));
         assertEquals(0, product.getVariants().size());
     }
 
@@ -221,9 +227,6 @@ class AddVariantUseCaseImplTest {
         // given
         Product product = Product.of(1L, "노트북 거치대", null);
         AddVariantCommand command = new AddVariantCommand(1L, 10L, -1, List.of());
-        when(userApi.authorizeSeller(any(AuthorizeSellerReq.class)))
-                .thenReturn(new AuthorizeSellerRes(true));
-        when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
 
         // when & then
         assertThrows(IllegalArgumentException.class, () -> useCase.execute(command));

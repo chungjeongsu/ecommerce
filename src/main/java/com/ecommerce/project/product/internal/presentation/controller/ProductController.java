@@ -2,6 +2,7 @@ package com.ecommerce.project.product.internal.presentation.controller;
 
 import com.ecommerce.project.product.internal.application.result.AddOptionResult;
 import com.ecommerce.project.product.internal.application.result.AddOptionValueResult;
+import com.ecommerce.project.product.internal.application.result.AddVariantResult;
 import com.ecommerce.project.product.internal.application.result.ChangeVariantStatusResult;
 import com.ecommerce.project.product.internal.application.result.CreateProductResult;
 import com.ecommerce.project.product.internal.application.result.DeleteOptionValueResult;
@@ -13,6 +14,7 @@ import com.ecommerce.project.product.internal.application.result.UpdateVariantPr
 import com.ecommerce.project.product.internal.application.usecase.ChangeVariantStatusUseCase;
 import com.ecommerce.project.product.internal.application.usecase.AddOptionUseCase;
 import com.ecommerce.project.product.internal.application.usecase.AddOptionValueUseCase;
+import com.ecommerce.project.product.internal.application.usecase.AddVariantUseCase;
 import com.ecommerce.project.product.internal.application.usecase.CreateProductUseCase;
 import com.ecommerce.project.product.internal.application.usecase.DeleteOptionValueUseCase;
 import com.ecommerce.project.product.internal.application.usecase.DeleteOptionUseCase;
@@ -23,6 +25,7 @@ import com.ecommerce.project.product.internal.application.usecase.UpdateVariantP
 import com.ecommerce.project.product.internal.presentation.request.ChangeVariantStatusReq;
 import com.ecommerce.project.product.internal.presentation.request.AddOptionReq;
 import com.ecommerce.project.product.internal.presentation.request.AddOptionValueReq;
+import com.ecommerce.project.product.internal.presentation.request.AddVariantReq;
 import com.ecommerce.project.product.internal.presentation.request.CreateProductReq;
 import com.ecommerce.project.product.internal.presentation.request.DeleteOptionValueReq;
 import com.ecommerce.project.product.internal.presentation.request.DeleteOptionReq;
@@ -33,6 +36,7 @@ import com.ecommerce.project.product.internal.presentation.request.UpdateVariant
 import com.ecommerce.project.product.internal.presentation.response.ChangeVariantStatusRes;
 import com.ecommerce.project.product.internal.presentation.response.AddOptionRes;
 import com.ecommerce.project.product.internal.presentation.response.AddOptionValueRes;
+import com.ecommerce.project.product.internal.presentation.response.AddVariantRes;
 import com.ecommerce.project.product.internal.presentation.response.CreateProductRes;
 import com.ecommerce.project.product.internal.presentation.response.DeleteOptionValueRes;
 import com.ecommerce.project.product.internal.presentation.response.DeleteOptionRes;
@@ -58,6 +62,8 @@ public class ProductController {
     private final AddOptionUseCase addOptionUseCase;
 
     private final AddOptionValueUseCase addOptionValueUseCase;
+
+    private final AddVariantUseCase addVariantUseCase;
 
     private final DeleteOptionValueUseCase deleteOptionValueUseCase;
 
@@ -101,6 +107,16 @@ public class ProductController {
     ) {
         AddOptionValueResult result = addOptionValueUseCase.execute(request.toCommand(productId, optionId));
         return AddOptionValueRes.from(result);
+    }
+
+    @PostMapping("/products/{productId}/variants")
+    @ResponseStatus(HttpStatus.CREATED)
+    public AddVariantRes addVariant(
+            @PathVariable final Long productId,
+            @Valid @RequestBody final AddVariantReq request
+    ) {
+        AddVariantResult result = addVariantUseCase.execute(request.toCommand(productId));
+        return AddVariantRes.from(result);
     }
 
     @DeleteMapping("/products/{productId}/options/{optionId}/values/{valueId}")

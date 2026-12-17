@@ -18,6 +18,7 @@ import com.ecommerce.project.global.exception.ControllerAdvice;
 import com.ecommerce.project.product.internal.application.command.ChangeVariantStatusCommand;
 import com.ecommerce.project.product.internal.application.command.AddOptionCommand;
 import com.ecommerce.project.product.internal.application.command.AddOptionValueCommand;
+import com.ecommerce.project.product.internal.application.command.AddVariantCommand;
 import com.ecommerce.project.product.internal.application.command.CreateProductCommand;
 import com.ecommerce.project.product.internal.application.command.DeleteOptionValueCommand;
 import com.ecommerce.project.product.internal.application.command.DeleteOptionCommand;
@@ -28,6 +29,7 @@ import com.ecommerce.project.product.internal.application.command.UpdateVariantP
 import com.ecommerce.project.product.internal.application.result.ChangeVariantStatusResult;
 import com.ecommerce.project.product.internal.application.result.AddOptionResult;
 import com.ecommerce.project.product.internal.application.result.AddOptionValueResult;
+import com.ecommerce.project.product.internal.application.result.AddVariantResult;
 import com.ecommerce.project.product.internal.application.result.CreateProductResult;
 import com.ecommerce.project.product.internal.application.result.DeleteOptionValueResult;
 import com.ecommerce.project.product.internal.application.result.DeleteOptionResult;
@@ -38,6 +40,7 @@ import com.ecommerce.project.product.internal.application.result.UpdateVariantPr
 import com.ecommerce.project.product.internal.application.usecase.ChangeVariantStatusUseCase;
 import com.ecommerce.project.product.internal.application.usecase.AddOptionUseCase;
 import com.ecommerce.project.product.internal.application.usecase.AddOptionValueUseCase;
+import com.ecommerce.project.product.internal.application.usecase.AddVariantUseCase;
 import com.ecommerce.project.product.internal.application.usecase.CreateProductUseCase;
 import com.ecommerce.project.product.internal.application.usecase.DeleteOptionValueUseCase;
 import com.ecommerce.project.product.internal.application.usecase.DeleteOptionUseCase;
@@ -76,6 +79,53 @@ class ProductControllerTest {
 
     @MockitoBean
     private AddOptionValueUseCase addOptionValueUseCase;
+
+    @MockitoBean
+    private AddVariantUseCase addVariantUseCase;
+
+    @Test
+    @DisplayName("옵션값 조합과 가격으로 Variant를 추가한다")
+    void adds_variant() throws Exception {
+        // given
+        when(addVariantUseCase.execute(any(AddVariantCommand.class)))
+                .thenReturn(new AddVariantResult(30L, 10L, 10000, VariantStatus.STOPPED));
+
+        // when & then
+        mockMvc.perform(post("/products/10/variants")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1,\"price\":10000,\"optionValueIds\":[11,12]}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.variantId").value(30))
+                .andExpect(jsonPath("$.status").value("STOPPED"));
+        ArgumentCaptor<AddVariantCommand> captor = ArgumentCaptor.forClass(AddVariantCommand.class);
+        verify(addVariantUseCase).execute(captor.capture());
+        assertEquals(10L, captor.getValue().productId());
+        assertEquals(List.of(11L, 12L), captor.getValue().optionValueIds());
+    }
+
+    @Test
+    @DisplayName("음수 가격은 400을 반환한다")
+    void rejects_negative_variant_price_on_create() throws Exception {
+        // when & then
+        mockMvc.perform(post("/products/10/variants")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1,\"price\":-1,\"optionValueIds\":[]}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("중복 조합은 409를 반환한다")
+    void maps_duplicate_variant_combination() throws Exception {
+        // given
+        when(addVariantUseCase.execute(any(AddVariantCommand.class)))
+                .thenThrow(new BusinessException(ProductErrorCode.VARIANT_COMBINATION_DUPLICATED));
+
+        // when & then
+        mockMvc.perform(post("/products/10/variants")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1,\"price\":10000,\"optionValueIds\":[]}"))
+                .andExpect(status().isConflict());
+    }
 
     @MockitoBean
     private DeleteOptionValueUseCase deleteOptionValueUseCase;
