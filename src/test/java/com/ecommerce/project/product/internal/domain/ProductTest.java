@@ -461,6 +461,35 @@ class ProductTest {
     }
 
     @Test
+    @DisplayName("Variant가 없으면 옵션과 그 값을 함께 삭제한다")
+    void removes_option_without_variant() {
+        // given
+        Product product = Product.of(1L, "노트북 거치대", null);
+        Option color = product.addOption("Color", "Silver", "Black");
+        Option size = product.addOption("Size", "Medium");
+
+        // when
+        product.removeOption(color);
+
+        // then
+        assertEquals(List.of(size), product.getOptions());
+        assertEquals(2, color.getOptionValues().size());
+    }
+
+    @Test
+    @DisplayName("Variant가 있으면 옵션을 삭제하지 않는다")
+    void rejects_option_removal_with_variant() {
+        // given
+        Product product = Product.of(1L, "노트북 거치대", null);
+        Option color = product.addOption("Color", "Silver");
+        product.addVariant(10000, List.of(color.getOptionValues().get(0)));
+
+        // when & then
+        assertThrows(IllegalStateException.class, () -> product.removeOption(color));
+        assertEquals(List.of(color), product.getOptions());
+    }
+
+    @Test
     @DisplayName("상품 기본 정보는 전달된 값만 변경하고 나머지 값은 유지한다")
     void product_changes_information_atomically() {
         // given
