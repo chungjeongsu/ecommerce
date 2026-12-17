@@ -1,0 +1,70 @@
+package com.ecommerce.project.inventory.internal.application;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.ecommerce.project.inventory.api.request.StartClosingInventoryReq;
+import com.ecommerce.project.inventory.internal.domain.Inventory;
+import com.ecommerce.project.inventory.internal.domain.InventoryStatus;
+import com.ecommerce.project.inventory.internal.persist.InventoryRepository;
+import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+@ExtendWith(MockitoExtension.class)
+class StartClosingInventoryApiImplTest {
+    @Mock private InventoryRepository inventoryRepository;
+    @InjectMocks private StartClosingInventoryApiImpl api;
+
+    @Test
+    @DisplayName("Inventory가 없으면 없음 결과를 반환한다")
+    void returns_absent_when_inventory_missing() {
+        // given
+        when(inventoryRepository.findByVariantId(10L)).thenReturn(Optional.empty());
+
+        // when
+        var result = api.execute(new StartClosingInventoryReq(10L));
+
+        // then
+        assertFalse(result.found());
+        verify(inventoryRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("ACTIVE Inventory를 CLOSING으로 저장한다")
+    void starts_closing_inventory() {
+        // given
+        Inventory inventory = Inventory.of(10L, 5);
+        when(inventoryRepository.findByVariantId(10L)).thenReturn(Optional.of(inventory));
+
+        // when
+        var result = api.execute(new StartClosingInventoryReq(10L));
+
+        // then
+        assertTrue(result.found());
+        assertTrue(inventory.getStatus() == InventoryStatus.CLOSING);
+        verify(inventoryRepository).saveAndFlush(inventory);
+    }
+
+    @Test
+    @DisplayName("마감할 수 없는 Inventory는 실패하고 저장하지 않는다")
+    void rejects_inventory_that_cannot_close() {
+        // given
+        Inventory inventory = Inventory.of(10L, 5);
+        inventory.startClosing();
+        when(inventoryRepository.findByVariantId(10L)).thenReturn(Optional.of(inventory));
+
+        // when & then
+        assertThrows(IllegalStateException.class, () -> api.execute(new StartClosingInventoryReq(10L)));
+        verify(inventoryRepository, never()).saveAndFlush(any());
+    }
+}

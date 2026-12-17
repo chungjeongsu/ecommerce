@@ -8,6 +8,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.ecommerce.project.product.internal.domain.Product;
 import com.ecommerce.project.product.internal.domain.VariantStatus;
 import com.ecommerce.project.product.internal.persist.ProductRepository;
+import com.ecommerce.project.inventory.internal.domain.Inventory;
+import com.ecommerce.project.inventory.internal.domain.InventoryStatus;
+import com.ecommerce.project.inventory.internal.persist.InventoryRepository;
 import com.ecommerce.project.support.MySqlSpringBootTest;
 import com.ecommerce.project.user.internal.domain.User;
 import com.ecommerce.project.user.internal.domain.UserRole;
@@ -35,6 +38,53 @@ class ChangeVariantStatusApiIntegrationTest {
 
     @Autowired
     private ProductRepository productRepository;
+
+    @Autowired
+    private InventoryRepository inventoryRepository;
+
+    @Test
+    @DisplayName("Variant 중지는 연결된 Inventory를 먼저 CLOSING으로 바꾼다")
+    void stops_variant_and_starts_inventory_closing() throws Exception {
+        // given
+        User seller = saveSeller("variant-inventory-closing@example.com");
+        Product product = Product.of(seller.getId(), "Status Item", null);
+        var variant = product.addVariant(10000, java.util.List.of());
+        product.activateVariant(variant);
+        productRepository.saveAndFlush(product);
+        Inventory inventory = inventoryRepository.saveAndFlush(Inventory.of(variant.getId(), 5));
+
+        // when & then
+        mockMvc.perform(patch("/variants/{variantId}/status", variant.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":%d,\"status\":\"STOPPED\"}".formatted(seller.getId())))
+                .andExpect(status().isOk());
+        assertEquals(VariantStatus.STOPPED, productRepository.findById(product.getId())
+                .orElseThrow().getVariants().getFirst().getStatus());
+        assertEquals(InventoryStatus.CLOSING, inventoryRepository.findById(inventory.getId())
+                .orElseThrow().getStatus());
+    }
+
+    @Test
+    @DisplayName("Inventory가 CLOSING으로 전환될 수 없으면 Variant도 ACTIVE로 남는다")
+    void keeps_variant_active_when_inventory_cannot_close() throws Exception {
+        // given
+        User seller = saveSeller("variant-inventory-failure@example.com");
+        Product product = Product.of(seller.getId(), "Status Item", null);
+        var variant = product.addVariant(10000, java.util.List.of());
+        product.activateVariant(variant);
+        productRepository.saveAndFlush(product);
+        Inventory inventory = Inventory.of(variant.getId(), 5);
+        inventory.startClosing();
+        inventoryRepository.saveAndFlush(inventory);
+
+        // when & then
+        mockMvc.perform(patch("/variants/{variantId}/status", variant.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":%d,\"status\":\"STOPPED\"}".formatted(seller.getId())))
+                .andExpect(status().isConflict());
+        assertEquals(VariantStatus.ACTIVE, productRepository.findById(product.getId())
+                .orElseThrow().getVariants().getFirst().getStatus());
+    }
 
     @Test
     @DisplayName("실제 Spring 환경에서 STOPPED Variant를 ACTIVE로 변경하고 저장한다")
