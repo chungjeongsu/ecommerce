@@ -16,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.ecommerce.project.global.exception.BusinessException;
 import com.ecommerce.project.global.exception.ControllerAdvice;
 import com.ecommerce.project.product.internal.application.command.ChangeVariantStatusCommand;
+import com.ecommerce.project.product.internal.application.command.ChangeProductStatusCommand;
 import com.ecommerce.project.product.internal.application.command.AddOptionCommand;
 import com.ecommerce.project.product.internal.application.command.AddOptionValueCommand;
 import com.ecommerce.project.product.internal.application.command.AddVariantCommand;
@@ -28,6 +29,7 @@ import com.ecommerce.project.product.internal.application.command.RenameOptionVa
 import com.ecommerce.project.product.internal.application.command.UpdateProductCommand;
 import com.ecommerce.project.product.internal.application.command.UpdateVariantPriceCommand;
 import com.ecommerce.project.product.internal.application.result.ChangeVariantStatusResult;
+import com.ecommerce.project.product.internal.application.result.ChangeProductStatusResult;
 import com.ecommerce.project.product.internal.application.result.AddOptionResult;
 import com.ecommerce.project.product.internal.application.result.AddOptionValueResult;
 import com.ecommerce.project.product.internal.application.result.AddVariantResult;
@@ -40,6 +42,7 @@ import com.ecommerce.project.product.internal.application.result.RenameOptionVal
 import com.ecommerce.project.product.internal.application.result.UpdateProductResult;
 import com.ecommerce.project.product.internal.application.result.UpdateVariantPriceResult;
 import com.ecommerce.project.product.internal.application.usecase.ChangeVariantStatusUseCase;
+import com.ecommerce.project.product.internal.application.usecase.ChangeProductStatusUseCase;
 import com.ecommerce.project.product.internal.application.usecase.AddOptionUseCase;
 import com.ecommerce.project.product.internal.application.usecase.AddOptionValueUseCase;
 import com.ecommerce.project.product.internal.application.usecase.AddVariantUseCase;
@@ -435,6 +438,44 @@ class ProductControllerTest {
 
     @MockitoBean
     private ChangeVariantStatusUseCase changeVariantStatusUseCase;
+
+    @MockitoBean
+    private ChangeProductStatusUseCase changeProductStatusUseCase;
+
+    @Test
+    @DisplayName("상품 상태 변경 요청을 전달하고 변경된 상태를 반환한다")
+    void changes_product_status() throws Exception {
+        // given
+        when(changeProductStatusUseCase.execute(any(ChangeProductStatusCommand.class)))
+                .thenReturn(new ChangeProductStatusResult(10L, ProductStatus.ON_SALE));
+
+        // when & then
+        mockMvc.perform(patch("/products/10/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1,\"status\":\"ON_SALE\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.productId").value(10))
+                .andExpect(jsonPath("$.status").value("ON_SALE"));
+        ArgumentCaptor<ChangeProductStatusCommand> captor =
+                ArgumentCaptor.forClass(ChangeProductStatusCommand.class);
+        verify(changeProductStatusUseCase).execute(captor.capture());
+        assertEquals(1L, captor.getValue().sellerId());
+        assertEquals(10L, captor.getValue().productId());
+    }
+
+    @Test
+    @DisplayName("재개 조건이 부족하면 409를 반환한다")
+    void maps_product_status_conflict() throws Exception {
+        // given
+        when(changeProductStatusUseCase.execute(any(ChangeProductStatusCommand.class)))
+                .thenThrow(new BusinessException(ProductErrorCode.PRODUCT_STATUS_CHANGE_CONFLICT));
+
+        // when & then
+        mockMvc.perform(patch("/products/10/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1,\"status\":\"ON_SALE\"}"))
+                .andExpect(status().isConflict());
+    }
 
     @Test
     @DisplayName("상품 등록 요청을 UseCase에 전달하고 생성된 상품을 반환한다")
