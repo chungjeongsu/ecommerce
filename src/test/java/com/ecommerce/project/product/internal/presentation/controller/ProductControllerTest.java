@@ -15,14 +15,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.ecommerce.project.global.exception.BusinessException;
 import com.ecommerce.project.global.exception.ControllerAdvice;
 import com.ecommerce.project.product.internal.application.command.ChangeVariantStatusCommand;
+import com.ecommerce.project.product.internal.application.command.AddOptionCommand;
 import com.ecommerce.project.product.internal.application.command.CreateProductCommand;
 import com.ecommerce.project.product.internal.application.command.UpdateProductCommand;
 import com.ecommerce.project.product.internal.application.command.UpdateVariantPriceCommand;
 import com.ecommerce.project.product.internal.application.result.ChangeVariantStatusResult;
+import com.ecommerce.project.product.internal.application.result.AddOptionResult;
 import com.ecommerce.project.product.internal.application.result.CreateProductResult;
 import com.ecommerce.project.product.internal.application.result.UpdateProductResult;
 import com.ecommerce.project.product.internal.application.result.UpdateVariantPriceResult;
 import com.ecommerce.project.product.internal.application.usecase.ChangeVariantStatusUseCase;
+import com.ecommerce.project.product.internal.application.usecase.AddOptionUseCase;
 import com.ecommerce.project.product.internal.application.usecase.CreateProductUseCase;
 import com.ecommerce.project.product.internal.application.usecase.UpdateProductUseCase;
 import com.ecommerce.project.product.internal.application.usecase.UpdateVariantPriceUseCase;
@@ -31,6 +34,7 @@ import com.ecommerce.project.product.internal.domain.ProductStatus;
 import com.ecommerce.project.product.internal.domain.VariantStatus;
 import com.ecommerce.project.product.internal.exception.ProductErrorCode;
 import com.ecommerce.project.product.internal.presentation.request.UpdateProductReq;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -50,6 +54,41 @@ class ProductControllerTest {
 
     @MockitoBean
     private CreateProductUseCase createProductUseCase;
+
+    @MockitoBean
+    private AddOptionUseCase addOptionUseCase;
+
+    @Test
+    @DisplayName("옵션 추가 요청을 전달하고 생성된 옵션과 값을 반환한다")
+    void adds_option() throws Exception {
+        // given
+        when(addOptionUseCase.execute(any(AddOptionCommand.class)))
+                .thenReturn(new AddOptionResult(30L, "색상", List.of(
+                        new AddOptionResult.Value(31L, "실버"), new AddOptionResult.Value(32L, "검정"))));
+
+        // when & then
+        mockMvc.perform(post("/products/10/options")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1,\"name\":\"색상\",\"values\":[\"실버\",\"검정\"]}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.optionId").value(30))
+                .andExpect(jsonPath("$.values[0].optionValueId").value(31));
+
+        ArgumentCaptor<AddOptionCommand> captor = ArgumentCaptor.forClass(AddOptionCommand.class);
+        verify(addOptionUseCase).execute(captor.capture());
+        assertEquals(10L, captor.getValue().productId());
+        assertEquals(List.of("실버", "검정"), captor.getValue().values());
+    }
+
+    @Test
+    @DisplayName("값이 없는 옵션 추가 요청은 400을 반환한다")
+    void rejects_option_without_values() throws Exception {
+        // when & then
+        mockMvc.perform(post("/products/10/options")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1,\"name\":\"색상\",\"values\":[]}"))
+                .andExpect(status().isBadRequest());
+    }
 
     @MockitoBean
     private UpdateProductUseCase updateProductUseCase;

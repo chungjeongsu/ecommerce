@@ -180,6 +180,20 @@ class ProductTest {
     }
 
     @Test
+    @DisplayName("옵션값 생성에 실패하면 옵션을 상품에 남기지 않는다")
+    void product_does_not_keep_partially_created_option() {
+        // given
+        Product product = Product.of(1L, "노트북 거치대", null);
+
+        // when & then
+        assertThrows(IllegalStateException.class, () -> product.addOption("색상", "Silver", "SILVER"));
+        assertEquals(0, product.getOptions().size());
+
+        assertThrows(IllegalArgumentException.class, () -> product.addOption("색상", "실버", ""));
+        assertEquals(0, product.getOptions().size());
+    }
+
+    @Test
     @DisplayName("상품의 옵션 컬렉션은 외부에서 변경할 수 없다")
     void product_options_are_unmodifiable() {
         // given
@@ -205,8 +219,11 @@ class ProductTest {
     void product_cannot_add_option_after_variant_exists() {
         Product product = Product.of(1L, "노트북 거치대", null);
         Option color = product.addOption("색상", "실버");
-        product.addVariant(10000, List.of(color.getOptionValues().get(0)));
+        Variant variant = product.addVariant(10000, List.of(color.getOptionValues().get(0)));
 
+        assertThrows(IllegalStateException.class, () -> product.addOption("사이즈", "중간"));
+
+        product.activateVariant(variant);
         assertThrows(IllegalStateException.class, () -> product.addOption("사이즈", "중간"));
     }
 
