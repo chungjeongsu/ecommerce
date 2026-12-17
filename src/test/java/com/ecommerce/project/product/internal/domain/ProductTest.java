@@ -286,6 +286,48 @@ class ProductTest {
     }
 
     @Test
+    @DisplayName("다른 상품의 옵션 이름은 변경할 수 없다")
+    void product_cannot_rename_foreign_option() {
+        // given
+        Product product = Product.of(1L, "노트북 거치대", null);
+        Option foreign = Product.of(2L, "무선 마우스", null).addOption("색상", "검정");
+
+        // when & then
+        assertThrows(IllegalArgumentException.class, () -> product.changeOptionName(foreign, "Color"));
+        assertEquals("색상", foreign.getName());
+    }
+
+    @Test
+    @DisplayName("옵션 이름 변경은 길이와 중복 규칙을 지키며 실패 시 기존 이름을 유지한다")
+    void product_rename_option_preserves_name_on_invalid_request() {
+        // given
+        Product product = Product.of(1L, "노트북 거치대", null);
+        Option color = product.addOption("Color", "Silver");
+        product.addOption("Size", "Medium");
+
+        // when & then
+        assertThrows(IllegalArgumentException.class, () -> product.changeOptionName(color, ""));
+        assertThrows(IllegalArgumentException.class, () -> product.changeOptionName(color, "12345678901"));
+        assertThrows(IllegalStateException.class, () -> product.changeOptionName(color, "size"));
+        assertEquals("Color", color.getName());
+    }
+
+    @Test
+    @DisplayName("Variant가 있어도 옵션 표시 이름은 변경할 수 있다")
+    void product_can_rename_option_with_variant() {
+        // given
+        Product product = Product.of(1L, "노트북 거치대", null);
+        Option color = product.addOption("색상", "실버");
+        product.addVariant(10000, List.of(color.getOptionValues().get(0)));
+
+        // when
+        product.changeOptionName(color, "Color");
+
+        // then
+        assertEquals("Color", color.getName());
+    }
+
+    @Test
     @DisplayName("상품 기본 정보는 전달된 값만 변경하고 나머지 값은 유지한다")
     void product_changes_information_atomically() {
         // given
