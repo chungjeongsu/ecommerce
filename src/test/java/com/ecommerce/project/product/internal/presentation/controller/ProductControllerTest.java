@@ -20,6 +20,7 @@ import com.ecommerce.project.product.internal.application.command.AddOptionComma
 import com.ecommerce.project.product.internal.application.command.AddOptionValueCommand;
 import com.ecommerce.project.product.internal.application.command.CreateProductCommand;
 import com.ecommerce.project.product.internal.application.command.DeleteOptionValueCommand;
+import com.ecommerce.project.product.internal.application.command.DeleteOptionCommand;
 import com.ecommerce.project.product.internal.application.command.RenameOptionCommand;
 import com.ecommerce.project.product.internal.application.command.RenameOptionValueCommand;
 import com.ecommerce.project.product.internal.application.command.UpdateProductCommand;
@@ -29,6 +30,7 @@ import com.ecommerce.project.product.internal.application.result.AddOptionResult
 import com.ecommerce.project.product.internal.application.result.AddOptionValueResult;
 import com.ecommerce.project.product.internal.application.result.CreateProductResult;
 import com.ecommerce.project.product.internal.application.result.DeleteOptionValueResult;
+import com.ecommerce.project.product.internal.application.result.DeleteOptionResult;
 import com.ecommerce.project.product.internal.application.result.RenameOptionResult;
 import com.ecommerce.project.product.internal.application.result.RenameOptionValueResult;
 import com.ecommerce.project.product.internal.application.result.UpdateProductResult;
@@ -38,6 +40,7 @@ import com.ecommerce.project.product.internal.application.usecase.AddOptionUseCa
 import com.ecommerce.project.product.internal.application.usecase.AddOptionValueUseCase;
 import com.ecommerce.project.product.internal.application.usecase.CreateProductUseCase;
 import com.ecommerce.project.product.internal.application.usecase.DeleteOptionValueUseCase;
+import com.ecommerce.project.product.internal.application.usecase.DeleteOptionUseCase;
 import com.ecommerce.project.product.internal.application.usecase.RenameOptionUseCase;
 import com.ecommerce.project.product.internal.application.usecase.RenameOptionValueUseCase;
 import com.ecommerce.project.product.internal.application.usecase.UpdateProductUseCase;
@@ -76,6 +79,41 @@ class ProductControllerTest {
 
     @MockitoBean
     private DeleteOptionValueUseCase deleteOptionValueUseCase;
+
+    @MockitoBean
+    private DeleteOptionUseCase deleteOptionUseCase;
+
+    @Test
+    @DisplayName("옵션 삭제 요청을 전달하고 삭제한 ID를 반환한다")
+    void deletes_option() throws Exception {
+        // given
+        when(deleteOptionUseCase.execute(any(DeleteOptionCommand.class))).thenReturn(new DeleteOptionResult(20L));
+
+        // when & then
+        mockMvc.perform(delete("/products/10/options/20")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.optionId").value(20));
+        ArgumentCaptor<DeleteOptionCommand> captor = ArgumentCaptor.forClass(DeleteOptionCommand.class);
+        verify(deleteOptionUseCase).execute(captor.capture());
+        assertEquals(10L, captor.getValue().productId());
+        assertEquals(20L, captor.getValue().optionId());
+    }
+
+    @Test
+    @DisplayName("Variant가 있으면 옵션 삭제 API는 409를 반환한다")
+    void maps_option_in_use() throws Exception {
+        // given
+        when(deleteOptionUseCase.execute(any(DeleteOptionCommand.class)))
+                .thenThrow(new BusinessException(ProductErrorCode.OPTION_IN_USE));
+
+        // when & then
+        mockMvc.perform(delete("/products/10/options/20")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1}"))
+                .andExpect(status().isConflict());
+    }
 
     @Test
     @DisplayName("옵션값 삭제 요청을 전달하고 삭제한 ID를 반환한다")
