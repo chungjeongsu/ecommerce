@@ -328,6 +328,49 @@ class ProductTest {
     }
 
     @Test
+    @DisplayName("Variant가 있어도 옵션값을 추가하며 기존 Variant의 조합은 유지된다")
+    void adds_option_value_without_changing_variant() {
+        // given
+        Product product = Product.of(1L, "노트북 거치대", null);
+        Option color = product.addOption("색상", "실버");
+        OptionValue silver = color.getOptionValues().get(0);
+        Variant variant = product.addVariant(10000, List.of(silver));
+
+        // when
+        OptionValue black = product.addOptionValue(color, "검정");
+
+        // then
+        assertEquals(List.of(silver, black), color.getOptionValues());
+        assertEquals(List.of(silver), variant.getOptionValues());
+    }
+
+    @Test
+    @DisplayName("옵션값 추가 시 대소문자 무시 중복과 잘못된 이름을 거부한다")
+    void rejects_invalid_option_value_without_changing_option() {
+        // given
+        Product product = Product.of(1L, "노트북 거치대", null);
+        Option color = product.addOption("Color", "Silver");
+
+        // when & then
+        assertThrows(IllegalStateException.class, () -> product.addOptionValue(color, "silver"));
+        assertThrows(IllegalArgumentException.class, () -> product.addOptionValue(color, ""));
+        assertThrows(IllegalArgumentException.class, () -> product.addOptionValue(color, "12345678901"));
+        assertEquals(1, color.getOptionValues().size());
+    }
+
+    @Test
+    @DisplayName("다른 상품의 옵션에는 값을 추가할 수 없다")
+    void rejects_foreign_option_value_addition() {
+        // given
+        Product product = Product.of(1L, "노트북 거치대", null);
+        Option foreign = Product.of(2L, "무선 마우스", null).addOption("색상", "검정");
+
+        // when & then
+        assertThrows(IllegalArgumentException.class, () -> product.addOptionValue(foreign, "실버"));
+        assertEquals(1, foreign.getOptionValues().size());
+    }
+
+    @Test
     @DisplayName("상품 기본 정보는 전달된 값만 변경하고 나머지 값은 유지한다")
     void product_changes_information_atomically() {
         // given
