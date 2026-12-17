@@ -46,8 +46,12 @@ public class AddOptionUseCaseImpl implements AddOptionUseCase {
         } catch (IllegalStateException exception) {
             throw new BusinessException(ProductErrorCode.OPTION_CONFLICT);
         }
-        productRepository.saveAndFlush(product);
-        return new AddOptionResult(option.getId(), option.getName(), option.getOptionValues().stream()
+        Product saved = productRepository.saveAndFlush(product);
+        Option savedOption = saved.getOptions().stream()
+                .filter(candidate -> candidate.getName().equals(option.getName()))
+                .findFirst()
+                .orElseThrow();
+        return new AddOptionResult(savedOption.getId(), savedOption.getName(), savedOption.getOptionValues().stream()
                 .map(value -> new AddOptionResult.Value(value.getId(), value.getName())).toList());
     }
 }

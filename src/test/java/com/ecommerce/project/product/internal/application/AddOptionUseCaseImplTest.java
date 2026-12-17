@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.ecommerce.project.global.exception.BusinessException;
 import com.ecommerce.project.product.internal.application.command.AddOptionCommand;
+import com.ecommerce.project.product.internal.domain.Option;
 import com.ecommerce.project.product.internal.domain.Product;
 import com.ecommerce.project.product.internal.exception.ProductErrorCode;
 import com.ecommerce.project.product.internal.persist.ProductRepository;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class AddOptionUseCaseImplTest {
@@ -36,17 +38,24 @@ class AddOptionUseCaseImplTest {
     void adds_option_and_values() {
         // given
         Product product = Product.of(1L, "노트북 거치대", null);
+        Product persisted = Product.of(1L, "노트북 거치대", null);
+        Option persistedOption = persisted.addOption("색상", "실버", "검정");
+        ReflectionTestUtils.setField(persistedOption, "id", 30L);
+        ReflectionTestUtils.setField(persistedOption.getOptionValues().get(0), "id", 31L);
+        ReflectionTestUtils.setField(persistedOption.getOptionValues().get(1), "id", 32L);
         when(userApi.authorizeSeller(new AuthorizeSellerReq(1L)))
                 .thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
-        when(productRepository.saveAndFlush(product)).thenReturn(product);
+        when(productRepository.saveAndFlush(product)).thenReturn(persisted);
 
         // when
         var result = useCase.execute(new AddOptionCommand(1L, 10L, "색상", List.of("실버", "검정")));
 
         // then
         assertEquals("색상", result.name());
+        assertEquals(30L, result.optionId());
         assertEquals(List.of("실버", "검정"), result.values().stream().map(v -> v.name()).toList());
+        assertEquals(List.of(31L, 32L), result.values().stream().map(v -> v.optionValueId()).toList());
         assertEquals(1, product.getOptions().size());
         verify(productRepository).saveAndFlush(product);
     }
