@@ -100,6 +100,11 @@ public class Product {
         return variant;
     }
 
+    public boolean isOrderableVariant(final Variant variant) {
+        ensureVariantBelongsToProduct(variant);
+        return status == ProductStatus.ON_SALE && variant.isActive();
+    }
+
     public List<OptionValue> findOptionValues(final List<Long> optionValueIds) {
         ensureOptionValueIdsNotDuplicated(optionValueIds);
         List<OptionValue> optionValues = options.stream()
