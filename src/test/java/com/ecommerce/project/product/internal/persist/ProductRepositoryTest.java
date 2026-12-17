@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.ecommerce.project.product.internal.domain.Product;
 import com.ecommerce.project.product.internal.domain.ProductStatus;
 import com.ecommerce.project.product.internal.domain.OptionValue;
+import jakarta.persistence.EntityManager;
 import com.ecommerce.project.support.MySqlDataJpaTest;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -19,6 +20,35 @@ class ProductRepositoryTest {
 
     @Autowired
     private ProductRepository productRepository;
+
+    @Autowired
+    private EntityManager entityManager;
+
+    @Test
+    @DisplayName("삭제한 미사용 옵션값은 다시 조회해도 나타나지 않는다")
+    void removed_option_value_disappears_after_reload() {
+        // given
+        Product product = Product.of(1L, "노트북 거치대", null);
+        product.addOption("Color", "Silver", "Black");
+        Product saved = productRepository.saveAndFlush(product);
+        Long productId = saved.getId();
+        Long blackId = saved.getOptions().get(0).getOptionValues().get(1).getId();
+        entityManager.clear();
+
+        // when
+        Product loaded = productRepository.findForChange(productId).orElseThrow();
+        OptionValue black = loaded.getOptions().get(0).getOptionValues().stream()
+                .filter(value -> blackId.equals(value.getId())).findFirst().orElseThrow();
+        loaded.removeOptionValue(black);
+        productRepository.saveAndFlush(loaded);
+        entityManager.clear();
+
+        // then
+        Product reloaded = productRepository.findForChange(productId).orElseThrow();
+        assertEquals(1, reloaded.getOptions().get(0).getOptionValues().size());
+        assertFalse(reloaded.getOptions().get(0).getOptionValues().stream()
+                .anyMatch(value -> blackId.equals(value.getId())));
+    }
 
     @Test
     @DisplayName("상품을 저장하고 판매자와 상품명으로 조회할 수 있다")

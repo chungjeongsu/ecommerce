@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -18,6 +19,7 @@ import com.ecommerce.project.product.internal.application.command.ChangeVariantS
 import com.ecommerce.project.product.internal.application.command.AddOptionCommand;
 import com.ecommerce.project.product.internal.application.command.AddOptionValueCommand;
 import com.ecommerce.project.product.internal.application.command.CreateProductCommand;
+import com.ecommerce.project.product.internal.application.command.DeleteOptionValueCommand;
 import com.ecommerce.project.product.internal.application.command.RenameOptionCommand;
 import com.ecommerce.project.product.internal.application.command.RenameOptionValueCommand;
 import com.ecommerce.project.product.internal.application.command.UpdateProductCommand;
@@ -26,6 +28,7 @@ import com.ecommerce.project.product.internal.application.result.ChangeVariantSt
 import com.ecommerce.project.product.internal.application.result.AddOptionResult;
 import com.ecommerce.project.product.internal.application.result.AddOptionValueResult;
 import com.ecommerce.project.product.internal.application.result.CreateProductResult;
+import com.ecommerce.project.product.internal.application.result.DeleteOptionValueResult;
 import com.ecommerce.project.product.internal.application.result.RenameOptionResult;
 import com.ecommerce.project.product.internal.application.result.RenameOptionValueResult;
 import com.ecommerce.project.product.internal.application.result.UpdateProductResult;
@@ -34,6 +37,7 @@ import com.ecommerce.project.product.internal.application.usecase.ChangeVariantS
 import com.ecommerce.project.product.internal.application.usecase.AddOptionUseCase;
 import com.ecommerce.project.product.internal.application.usecase.AddOptionValueUseCase;
 import com.ecommerce.project.product.internal.application.usecase.CreateProductUseCase;
+import com.ecommerce.project.product.internal.application.usecase.DeleteOptionValueUseCase;
 import com.ecommerce.project.product.internal.application.usecase.RenameOptionUseCase;
 import com.ecommerce.project.product.internal.application.usecase.RenameOptionValueUseCase;
 import com.ecommerce.project.product.internal.application.usecase.UpdateProductUseCase;
@@ -69,6 +73,43 @@ class ProductControllerTest {
 
     @MockitoBean
     private AddOptionValueUseCase addOptionValueUseCase;
+
+    @MockitoBean
+    private DeleteOptionValueUseCase deleteOptionValueUseCase;
+
+    @Test
+    @DisplayName("옵션값 삭제 요청을 전달하고 삭제한 ID를 반환한다")
+    void deletes_option_value() throws Exception {
+        // given
+        when(deleteOptionValueUseCase.execute(any(DeleteOptionValueCommand.class)))
+                .thenReturn(new DeleteOptionValueResult(30L));
+
+        // when & then
+        mockMvc.perform(delete("/products/10/options/20/values/30")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.optionValueId").value(30));
+        ArgumentCaptor<DeleteOptionValueCommand> captor = ArgumentCaptor.forClass(DeleteOptionValueCommand.class);
+        verify(deleteOptionValueUseCase).execute(captor.capture());
+        assertEquals(10L, captor.getValue().productId());
+        assertEquals(20L, captor.getValue().optionId());
+        assertEquals(30L, captor.getValue().valueId());
+    }
+
+    @Test
+    @DisplayName("마지막 옵션값 삭제는 409를 반환한다")
+    void maps_last_option_value() throws Exception {
+        // given
+        when(deleteOptionValueUseCase.execute(any(DeleteOptionValueCommand.class)))
+                .thenThrow(new BusinessException(ProductErrorCode.LAST_OPTION_VALUE));
+
+        // when & then
+        mockMvc.perform(delete("/products/10/options/20/values/30")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":1}"))
+                .andExpect(status().isConflict());
+    }
 
     @Test
     @DisplayName("옵션값 추가 요청을 전달하고 생성된 ID를 반환한다")

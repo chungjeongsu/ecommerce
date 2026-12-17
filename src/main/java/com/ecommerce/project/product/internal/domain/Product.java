@@ -72,6 +72,18 @@ public class Product {
         return option.addValue(name);
     }
 
+    public void removeOptionValue(final OptionValue value) {
+        Option option = value == null ? null : value.getOption();
+        ensureOptionBelongsToProduct(option);
+        if (!option.getOptionValues().contains(value)) {
+            throw new IllegalArgumentException("OptionValue는 Product에 속해야 합니다.");
+        }
+        if (variants.stream().anyMatch(variant -> variant.getOptionValues().contains(value))) {
+            throw new IllegalStateException("Variant가 사용하는 옵션값은 삭제할 수 없습니다.");
+        }
+        option.removeValue(value);
+    }
+
     public Variant addVariant(final int price, final List<OptionValue> optionValues) {
         ensureVariantOptionValuesValid(optionValues);
         ensureVariantOptionCombinationNotDuplicated(optionValues);
