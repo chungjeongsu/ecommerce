@@ -5,6 +5,7 @@ import com.ecommerce.project.product.internal.application.result.AddOptionValueR
 import com.ecommerce.project.product.internal.application.result.ChangeVariantStatusResult;
 import com.ecommerce.project.product.internal.application.result.CreateProductResult;
 import com.ecommerce.project.product.internal.application.result.RenameOptionResult;
+import com.ecommerce.project.product.internal.application.result.RenameOptionValueResult;
 import com.ecommerce.project.product.internal.application.result.UpdateProductResult;
 import com.ecommerce.project.product.internal.application.result.UpdateVariantPriceResult;
 import com.ecommerce.project.product.internal.application.usecase.ChangeVariantStatusUseCase;
@@ -12,6 +13,7 @@ import com.ecommerce.project.product.internal.application.usecase.AddOptionUseCa
 import com.ecommerce.project.product.internal.application.usecase.AddOptionValueUseCase;
 import com.ecommerce.project.product.internal.application.usecase.CreateProductUseCase;
 import com.ecommerce.project.product.internal.application.usecase.RenameOptionUseCase;
+import com.ecommerce.project.product.internal.application.usecase.RenameOptionValueUseCase;
 import com.ecommerce.project.product.internal.application.usecase.UpdateProductUseCase;
 import com.ecommerce.project.product.internal.application.usecase.UpdateVariantPriceUseCase;
 import com.ecommerce.project.product.internal.presentation.request.ChangeVariantStatusReq;
@@ -19,6 +21,7 @@ import com.ecommerce.project.product.internal.presentation.request.AddOptionReq;
 import com.ecommerce.project.product.internal.presentation.request.AddOptionValueReq;
 import com.ecommerce.project.product.internal.presentation.request.CreateProductReq;
 import com.ecommerce.project.product.internal.presentation.request.RenameOptionReq;
+import com.ecommerce.project.product.internal.presentation.request.RenameOptionValueReq;
 import com.ecommerce.project.product.internal.presentation.request.UpdateProductReq;
 import com.ecommerce.project.product.internal.presentation.request.UpdateVariantPriceReq;
 import com.ecommerce.project.product.internal.presentation.response.ChangeVariantStatusRes;
@@ -26,6 +29,7 @@ import com.ecommerce.project.product.internal.presentation.response.AddOptionRes
 import com.ecommerce.project.product.internal.presentation.response.AddOptionValueRes;
 import com.ecommerce.project.product.internal.presentation.response.CreateProductRes;
 import com.ecommerce.project.product.internal.presentation.response.RenameOptionRes;
+import com.ecommerce.project.product.internal.presentation.response.RenameOptionValueRes;
 import com.ecommerce.project.product.internal.presentation.response.UpdateProductRes;
 import com.ecommerce.project.product.internal.presentation.response.UpdateVariantPriceRes;
 import jakarta.validation.Valid;
@@ -47,6 +51,8 @@ public class ProductController {
     private final AddOptionValueUseCase addOptionValueUseCase;
 
     private final RenameOptionUseCase renameOptionUseCase;
+
+    private final RenameOptionValueUseCase renameOptionValueUseCase;
 
     private final CreateProductUseCase createProductUseCase;
 
@@ -92,6 +98,18 @@ public class ProductController {
     ) {
         RenameOptionResult result = renameOptionUseCase.execute(request.toCommand(productId, optionId));
         return RenameOptionRes.from(result);
+    }
+
+    @PatchMapping("/products/{productId}/options/{optionId}/values/{valueId}")
+    public RenameOptionValueRes renameOptionValue(
+            @PathVariable final Long productId,
+            @PathVariable final Long optionId,
+            @PathVariable final Long valueId,
+            @Valid @RequestBody final RenameOptionValueReq request
+    ) {
+        RenameOptionValueResult result = renameOptionValueUseCase.execute(
+                request.toCommand(productId, optionId, valueId));
+        return RenameOptionValueRes.from(result);
     }
 
     @PatchMapping("/products/{productId}")
