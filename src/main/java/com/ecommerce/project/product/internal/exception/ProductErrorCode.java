@@ -27,6 +27,7 @@ public enum ProductErrorCode implements ErrorCode {
     INVENTORY_CLOSING_FAILED(HttpStatus.CONFLICT, "Inventory를 마감할 수 없어 Variant를 중지할 수 없습니다."),
     INVALID_PRODUCT_STATUS_CHANGE_REQUEST(HttpStatus.BAD_REQUEST, "상품 상태 변경 요청이 올바르지 않습니다."),
     PRODUCT_STATUS_CHANGE_CONFLICT(HttpStatus.CONFLICT, "상품을 요청한 상태로 변경할 수 없습니다."),
+    VARIANT_NOT_ORDERABLE(HttpStatus.CONFLICT, "판매 중인 상품의 활성 Variant만 주문할 수 있습니다."),
     INVALID_VARIANT_STATUS_CHANGE_REQUEST(HttpStatus.BAD_REQUEST, "Variant 상태 변경 요청이 올바르지 않습니다."),
     INVALID_UPDATE_REQUEST(HttpStatus.BAD_REQUEST, "상품 수정 요청이 올바르지 않습니다."),
     INVALID_VARIANT_PRICE_UPDATE_REQUEST(HttpStatus.BAD_REQUEST, "Variant 가격 변경 요청이 올바르지 않습니다."),
