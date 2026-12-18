@@ -42,6 +42,15 @@ description: 사용자의 의도를 기반으로 문서와 코드베이스를 �
 - `[전체 승인]` 이후에는 계획 파일을 수정하지 않는다.
 - 승인 요청 후 반드시 현재 턴을 종료한다.
 
+### 전체 승인 후 실행
+
+- `[전체 승인]`은 `UserPromptSubmit` 훅이 검증하고 기록한다. 그 응답이 도착하면 같은 계획 세션에서 구현을 시작한다.
+- 저장소 루트에서 `python3 -I .agents/skills/github/start_git_session.py SESSION_ID`로 현재 실행 가능한 Task ID를 조회한다.
+- 반환된 Task마다 `python3 -I .agents/skills/github/start_git_session.py SESSION_ID TASK_ID`를 호출한다. 서로 독립적인 Task의 호출은 병렬로 진행한다.
+- Git 세션 하나가 끝날 때마다 다시 실행 가능한 Task를 조회한다. 이미 `진행 중`이거나 `완료`인 Task는 재시작하지 않는다.
+- Git 세션이 실패하면 새 Task 시작을 멈추고 이미 실행 중인 Git 세션의 종료를 기다린다. 원인과 미완료 Task를 보고하며 자동 재시작하지 않는다.
+- 실행 중인 Git 세션이 모두 끝나고 모든 Task가 `완료`면 계획 실행을 마친다. 계획 브랜치에서 `main`으로 향하는 PR은 사람이 진행한다.
+
 ## Break
 - 최초 사용자 목적이나 의도의 변경이 필요한 경우 brainstorming을 다시 수행한다.
 - 국소적인 요구사항 및 계획 변경은 해당 SKILL에서 해결한다.
