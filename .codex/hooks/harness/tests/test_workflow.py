@@ -57,7 +57,7 @@ class WorkflowTest(unittest.TestCase):
             repository.save(session)
 
         repository_path = Path(__file__).resolve().parents[4]
-        worktree = repository_path / "1"
+        worktree = repository_path / ".worktree" / "TASK-001"
 
         class FakeGitClient:
             def get_repository_path(self, cwd):
@@ -92,7 +92,7 @@ class WorkflowTest(unittest.TestCase):
                 return 42
 
             def get_pr(self, number):
-                return {"number": number, "state": "MERGED", "headRefName": branch, "baseRefName": "main", "headRefOid": "commit-001"}
+                return {"number": number, "state": "MERGED", "headRefName": branch, "baseRefName": "v1/feat/product-api", "headRefOid": "commit-001"}
 
             def is_ci_passed(self, number):
                 return True
@@ -102,8 +102,8 @@ class WorkflowTest(unittest.TestCase):
              patch("harness.application.register_pr_usecase.GitHubClient", FakeGitHubClient), \
              patch("harness.application.complete_task_usecase.GitClient", FakeGitClient), \
              patch("harness.application.complete_task_usecase.GitHubClient", FakeGitHubClient):
-            reconcile_task.main("session-001", "TASK-001", str(worktree))
-            reconcile_task.main("session-001", "TASK-001", str(worktree))
+            reconcile_task.main("session-001", "TASK-001", str(worktree), "v1/feat/product-api")
+            reconcile_task.main("session-001", "TASK-001", str(worktree), "v1/feat/product-api")
 
         with self.database.transaction() as connection:
             session = SQLiteSessionRepository(connection).find_by_id("session-001")
@@ -133,7 +133,7 @@ class WorkflowTest(unittest.TestCase):
                 return self.current_branch
 
             def get_worktree_path(self, cwd):
-                return repository_path / "1"
+                return repository_path / ".worktree" / "TASK-001"
 
         class FakePlanHash:
             def execute(self, session_id, task_id, output_path):
@@ -141,11 +141,11 @@ class WorkflowTest(unittest.TestCase):
 
         git_client = FakeGitClient()
         usecase = StartTaskUseCase(self.database, git_client, FakePlanHash())
-        usecase.execute("session-001", "TASK-001", branch, str(repository_path / "1"), repository_path)
+        usecase.execute("session-001", "TASK-001", branch, str(repository_path / ".worktree" / "TASK-001"), repository_path)
 
         git_client.current_branch = "v1/feat/task-001-other-name"
         with self.assertRaisesRegex(ValueError, "등록된 Task Branch"):
-            usecase.execute("session-001", "TASK-001", git_client.current_branch, str(repository_path / "1"), repository_path)
+            usecase.execute("session-001", "TASK-001", git_client.current_branch, str(repository_path / ".worktree" / "TASK-001"), repository_path)
 
         with self.database.transaction() as connection:
             session = SQLiteSessionRepository(connection).find_by_id("session-001")

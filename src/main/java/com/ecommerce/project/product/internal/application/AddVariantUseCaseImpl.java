@@ -3,6 +3,8 @@ package com.ecommerce.project.product.internal.application;
 import com.ecommerce.project.product.internal.application.command.AddVariantCommand;
 import com.ecommerce.project.product.internal.application.result.AddVariantResult;
 import com.ecommerce.project.product.internal.application.usecase.AddVariantUseCase;
+import com.ecommerce.project.global.exception.BusinessException;
+import com.ecommerce.project.product.internal.exception.ProductErrorCode;
 import com.ecommerce.project.product.internal.domain.OptionValue;
 import com.ecommerce.project.product.internal.domain.Product;
 import com.ecommerce.project.product.internal.domain.Variant;
@@ -33,12 +35,19 @@ public class AddVariantUseCaseImpl implements AddVariantUseCase {
         ensureProductOwner(product, command.sellerId());
 
         List<OptionValue> optionValues = product.findOptionValues(command.optionValueIds());
-        Variant variant = product.addVariant(command.price(), optionValues);
-        return new AddVariantResult(product.getId(), variant.getPrice(), variant.getStatus());
+        try {
+            product.addVariant(command.price(), optionValues);
+        } catch (IllegalStateException exception) {
+            throw new BusinessException(ProductErrorCode.VARIANT_COMBINATION_DUPLICATED);
+        }
+        Product saved = productRepository.saveAndFlush(product);
+        Variant savedVariant = saved.getVariants().getLast();
+        return new AddVariantResult(savedVariant.getId(), saved.getId(), savedVariant.getPrice(), savedVariant.getStatus());
     }
 
     private void ensureCommand(final AddVariantCommand command) {
-        if (command == null || command.sellerId() == null || command.productId() == null
+        if (command == null || command.sellerId() == null || command.sellerId() <= 0
+                || command.productId() == null || command.productId() <= 0 || command.price() < 0
                 || command.optionValueIds() == null) {
             throw new IllegalArgumentException("Variant 생성 요청이 올바르지 않습니다.");
         }
@@ -46,13 +55,13 @@ public class AddVariantUseCaseImpl implements AddVariantUseCase {
 
     private void ensureAuthorized(final AuthorizeSellerRes authorization) {
         if (authorization == null || !authorization.authorized()) {
-            throw new IllegalStateException("상품 관리 권한이 없는 판매자입니다.");
+            throw new BusinessException(ProductErrorCode.SELLER_NOT_AUTHORIZED);
         }
     }
 
     private void ensureProductOwner(final Product product, final Long sellerId) {
         if (!product.getSellerId().equals(sellerId)) {
-            throw new IllegalStateException("상품 소유자만 Variant를 추가할 수 있습니다.");
+            throw new BusinessException(ProductErrorCode.PRODUCT_OWNER_MISMATCH);
         }
     }
 }

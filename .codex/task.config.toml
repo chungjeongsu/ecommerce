@@ -1,0 +1,27 @@
+default_permissions = "task"
+approval_policy = "never"
+
+[permissions.task.filesystem]
+":minimal" = "read"
+":slash_tmp" = "write"
+
+"~/.codex/packages/app-server-daemon/releases" = "read"
+
+"/mnt/c/ecommerce" = "write"
+"/mnt/c/ecommerce/src" = "write"
+"/mnt/c/ecommerce/gradle" = "write"
+"/mnt/c/ecommerce/.agents" = "read"
+"/mnt/c/ecommerce/.agents/output" = "read"
+"/mnt/c/ecommerce/.codex" = "read"
+"/mnt/c/ecommerce/.codex/state" = "write"
+"/mnt/c/ecommerce/.git" = "write"
+"/mnt/c/ecommerce/.worktree" = "write"
+
+[permissions.task.filesystem.":workspace_roots"]
+"." = "write"
+".agents" = "read"
+".codex" = "read"
+".git" = "read"
+
+[permissions.task.network]
+enabled = true

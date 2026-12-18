@@ -13,10 +13,9 @@ class StartTaskUseCase:
         if not session_id or not task_id or not re.fullmatch(r"TASK-[0-9]{3}", task_id) or not branch:
             raise ValueError("Task 프로세스의 부모 Session ID, Task ID, Branch가 필요합니다.")
 
-        task_number = str(int(task_id.removeprefix("TASK-")))
         self._ensure_repository(cwd, repository_path)
         self._ensure_branch(cwd, branch)
-        self._ensure_worktree(cwd, Path(repository_path) / task_number)
+        self._ensure_worktree(cwd, Path(repository_path) / ".worktree" / task_id)
         plan_hash = self._plan_hash_usecase.execute(
             session_id, task_id, Path(repository_path) / ".agents" / "output",
         )

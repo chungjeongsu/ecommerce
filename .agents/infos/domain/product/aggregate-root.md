@@ -53,6 +53,8 @@ description: Product의 구조와 행위별 규칙을 정의한다.
 - [PRD-AGG-024] Variant를 `STOPPED`로 변경해도 기존 재고 예약의 확정과 해제를 방해하지 않는다.
 - [PRD-AGG-025] `STOPPED`에서 `ACTIVE`로 전환할 때 Variant의 옵션 조합과 가격 불변식을 확인한다.
 - [PRD-AGG-026] `STOPPED` Product는 `ACTIVE` Variant가 하나 이상이고 Product 불변식을 만족할 때만 `ON_SALE`로 전환할 수 있다.
+- [PRD-AGG-027] ACTIVE·STOPPED와 관계없이 Variant가 참조하는 OptionValue의 이름은 변경할 수 없다
+- [PRD-AGG-028] 사용 중인 OptionValue가 뜻하는 선택값을 바꾸려면 새 OptionValue와 새 Variant를 생성하고 기존 Variant를 STOPPED로 전환한다.
 
 ## 행위
 

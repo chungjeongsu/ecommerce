@@ -72,12 +72,37 @@ public class Product {
         return option.addValue(name);
     }
 
+    public void removeOption(final Option option) {
+        ensureOptionBelongsToProduct(option);
+        if (!variants.isEmpty()) {
+            throw new IllegalStateException("Variant가 있는 Product에서는 Option을 삭제할 수 없습니다.");
+        }
+        options.remove(option);
+    }
+
+    public void removeOptionValue(final OptionValue value) {
+        Option option = value == null ? null : value.getOption();
+        ensureOptionBelongsToProduct(option);
+        if (!option.getOptionValues().contains(value)) {
+            throw new IllegalArgumentException("OptionValue는 Product에 속해야 합니다.");
+        }
+        if (variants.stream().anyMatch(variant -> variant.getOptionValues().contains(value))) {
+            throw new IllegalStateException("Variant가 사용하는 옵션값은 삭제할 수 없습니다.");
+        }
+        option.removeValue(value);
+    }
+
     public Variant addVariant(final int price, final List<OptionValue> optionValues) {
         ensureVariantOptionValuesValid(optionValues);
         ensureVariantOptionCombinationNotDuplicated(optionValues);
         Variant variant = Variant.of(this, price, optionValues);
         variants.add(variant);
         return variant;
+    }
+
+    public boolean isOrderableVariant(final Variant variant) {
+        ensureVariantBelongsToProduct(variant);
+        return status == ProductStatus.ON_SALE && variant.isActive();
     }
 
     public List<OptionValue> findOptionValues(final List<Long> optionValueIds) {
@@ -120,6 +145,12 @@ public class Product {
     public void changeOptionValueName(final OptionValue optionValue, final String name) {
         Option option = optionValue == null ? null : optionValue.getOption();
         ensureOptionBelongsToProduct(option);
+        if (!option.getOptionValues().contains(optionValue)) {
+            throw new IllegalArgumentException("OptionValue는 Product에 속해야 합니다.");
+        }
+        if (variants.stream().anyMatch(variant -> variant.getOptionValues().contains(optionValue))) {
+            throw new IllegalStateException("Variant가 사용하는 옵션값의 이름은 변경할 수 없습니다.");
+        }
         ensureOptionValueNameNotDuplicated(optionValue, name);
         optionValue.changeName(name);
     }

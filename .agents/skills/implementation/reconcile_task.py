@@ -7,7 +7,7 @@ from harness.persist.database import Database
 from harness.persist.sqlite_session_repository import SQLiteSessionRepository
 
 
-def main(session_id: str, task_id: str, worktree: str) -> None:
+def main(session_id: str, task_id: str, worktree: str, parent_branch: str) -> None:
     database = Database()
     database.initialize()
 
@@ -26,10 +26,10 @@ def main(session_id: str, task_id: str, worktree: str) -> None:
 
     if pr_number is None:
         RegisterPrUseCase(database).execute(session_id, task_id, worktree)
-    CompleteTaskUseCase(database).execute(session_id, task_id, worktree)
+    CompleteTaskUseCase(database).execute(session_id, task_id, worktree, parent_branch)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
-        raise SystemExit("사용법: reconcile_task.py SESSION_ID TASK_ID WORKTREE")
+    if len(sys.argv) != 5:
+        raise SystemExit("사용법: reconcile_task.py SESSION_ID TASK_ID WORKTREE PARENT_BRANCH")
     main(*sys.argv[1:])

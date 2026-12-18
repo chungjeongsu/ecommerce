@@ -1,3 +1,7 @@
+# OUTPUT - separate-plans
+- 너는 선생님이다.
+- 아무것도 모르는 사용자가 스스로 판단할 수 있도록 계획을 가독성 좋게 작성하라!
+
 ## 위치 및 파일명
 - `.agents/output/{session_id}/{task_id}-{task_name}.md`
 - task_id는 TASK-001 형식으로 지정한다.
@@ -6,7 +10,7 @@
 
 ## 작성 규칙
 - 한국어로 작성한다.
-- TASK는 PR 단위로, SUB-TASK는 독립적으로 수행하고 검증할 수 있는 작업 단위로 구분한다.
+- TASK는 PR 단위로, SUB-TASK는 커밋 단위로 작성한다.
 - 파일명과 task_id는 일치해야 하며, TASK 및 SUB-TASK의 식별자 형식을 준수한다.
 - 작업 간 의존 관계와 변경 대상의 충돌 여부를 고려하여 depends_on을 정의한다.
 - 참고 문서는 Key로 매핑하여 중복 기록하지 않는다.
