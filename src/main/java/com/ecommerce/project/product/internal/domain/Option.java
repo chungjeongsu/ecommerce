@@ -56,6 +56,16 @@ public class Option {
         return optionValue;
     }
 
+    void removeValue(final OptionValue value) {
+        if (value == null || !optionValues.contains(value)) {
+            throw new IllegalArgumentException("OptionValue는 Option에 속해야 합니다.");
+        }
+        if (optionValues.size() == 1) {
+            throw new IllegalStateException("Option에는 하나 이상의 OptionValue가 필요합니다.");
+        }
+        optionValues.remove(value);
+    }
+
     void changeName(final String name) {
         this.name = validateName(name);
     }
