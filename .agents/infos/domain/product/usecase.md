@@ -11,8 +11,7 @@ description: Product 유스케이스의 규칙 및 행위별 적용 규칙을 �
 - [PRD-UC-002] 같은 판매자가 동일한 상품명을 사용할 수 없다.
 - [PRD-UC-003] `STOPPED` Product의 상품명도 중복 검사 대상에 포함한다.
 - [PRD-UC-004] 요청한 판매자가 해당 Product의 소유자여야 한다.
-- [PRD-UC-005] Option과 OptionValue의 이름 변경은 주문 이력이 있어도 허용한다. 과거 주문은 OrderItem 스냅샷을 사용한다.
-- [PRD-UC-006] 가격 변경은 신규 주문부터 적용한다.
+- [PRD-UC-005] Option 이름은 주문 이력이 있어도 변경할 수 있다. OptionValue 이름은 어떤 Variant에서도 사용하지 않는 경우에만 변경할 수 있다. 과거 주문은 OrderItem 스냅샷을 사용한다.- [PRD-UC-006] 가격 변경은 신규 주문부터 적용한다.
 - [PRD-UC-007] 이미 생성된 OrderItem의 단가와 주문 총액은 재계산하지 않는다.
 - [PRD-UC-008] 결제 대기 중인 주문도 주문 생성 당시의 금액으로 결제한다.
 - [PRD-UC-009] 재고 예약에는 가격 변경을 반영하지 않는다.
