@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 from dataclasses import dataclass
 from typing import Any
@@ -12,7 +13,8 @@ def main() -> "SessionStartOutput":
         database = Database()
         database.initialize()
 
-        RegisterSessionUseCase(database).execute(hook_input.session_id, title=hook_input.session_id)
+        if os.environ.get("CODEX_SESSION_TYPE", "planning") == "planning":
+            RegisterSessionUseCase(database).execute(hook_input.session_id, title=hook_input.session_id)
 
         return SessionStartOutput(continue_=True)
     except Exception as exc:
