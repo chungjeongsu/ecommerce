@@ -1,10 +1,12 @@
 import re
+import sys
 from pathlib import Path
 
-from harness.domain.session import SessionStatus
 from harness.domain.task import TaskStatus
-from harness.infra.git_client import GitClient
-from harness.infra.github_client import GitHubClient
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / ".agents" / "skills" / "github"))
+
+from git_client import GitClient
+from github_client import GitHubClient
 from harness.persist.sqlite_session_repository import SQLiteSessionRepository
 
 
@@ -12,7 +14,7 @@ class CompleteTaskUseCase:
     def __init__(self, database):
         self._database = database
 
-    def execute(self, session_id, task_id, cwd, target_branch):
+    def execute(self, session_id, task_id, cwd, target_branch, merged_pr_number):
         if not session_id or not task_id or not re.fullmatch(r"TASK-[0-9]{3}", task_id):
             raise ValueError("부모 Session ID와 Task ID가 필요합니다.")
         if not target_branch:
@@ -24,9 +26,9 @@ class CompleteTaskUseCase:
             repository = SQLiteSessionRepository(connection)
             session = self._validate_session(repository.find_by_id(session_id))
             task = self._validate_task(session, task_id)
-            pr_number = task.pr_number
-            if pr_number is None:
-                raise ValueError("등록된 PR이 없습니다.")
+            pr_number = task.pr_number or merged_pr_number
+            if task.pr_number is not None and task.pr_number != merged_pr_number:
+                raise ValueError("등록된 PR과 병합된 PR이 일치하지 않습니다.")
             task_branch = task.branch
             if not task_branch:
                 raise ValueError("등록된 Task Branch가 없습니다.")
@@ -50,16 +52,14 @@ class CompleteTaskUseCase:
             repository = SQLiteSessionRepository(connection)
             session = self._validate_session(repository.find_by_id(session_id))
             task = self._validate_task(session, task_id)
-            if task.pr_number != pr_number or task.branch != task_branch:
-                raise ValueError("등록된 PR 또는 Branch가 변경되었습니다.")
+            if task.branch != task_branch:
+                raise ValueError("등록된 Branch가 변경되었습니다.")
+            if task.pr_number is None:
+                session.register_pr(task_id, pr_number)
+            elif task.pr_number != pr_number:
+                raise ValueError("등록된 PR이 변경되었습니다.")
             if task.status != TaskStatus.COMPLETED:
                 session.complete_task(task_id)
-            if (
-                session.status == SessionStatus.IMPLEMENTATION
-                and session.tasks
-                and all(task.status == TaskStatus.COMPLETED for task in session.tasks)
-            ):
-                session.change_status_to_completed()
             repository.save(session)
 
 
