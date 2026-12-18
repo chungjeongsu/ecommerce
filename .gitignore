@@ -42,6 +42,7 @@ out/
 .agents/output/**/approval.lock
 .agents/output/**/approval.??????
 .codex/state/
+/.worktree/
 ### Python ###
 __pycache__/
 *.pyc
