@@ -16,7 +16,7 @@ class StartImplementationUseCase:
             plans = self._read_plans(session_id, output_path)
             self._ensure_task_ids_match(session, plans)
             self._ensure_plans_unchanged(session, plans)
-            session.change_status_to_implementation()
+            session.approve_implementation()
             repository.save(session)
 
     def _read_plans(self, session_id, output_path):
