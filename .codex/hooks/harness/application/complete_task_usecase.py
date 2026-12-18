@@ -12,9 +12,11 @@ class CompleteTaskUseCase:
     def __init__(self, database):
         self._database = database
 
-    def execute(self, session_id, task_id, cwd):
+    def execute(self, session_id, task_id, cwd, target_branch):
         if not session_id or not task_id or not re.fullmatch(r"TASK-[0-9]{3}", task_id):
             raise ValueError("부모 Session ID와 Task ID가 필요합니다.")
+        if not target_branch:
+            raise ValueError("부모 Branch가 필요합니다.")
 
         git_client = GitClient()
         repository_path = git_client.get_repository_path(Path(__file__).resolve().parents[4])
@@ -31,15 +33,13 @@ class CompleteTaskUseCase:
 
         if not git_client.is_same_repository(cwd, repository_path):
             raise ValueError("지정된 Repository가 아닙니다.")
-        task_number = str(int(task_id.removeprefix("TASK-")))
-        if git_client.get_worktree_path(cwd) != (repository_path / task_number).resolve():
+        if git_client.get_worktree_path(cwd) != (repository_path / ".worktree" / task_id).resolve():
             raise ValueError("지정된 Worktree가 아닙니다.")
         if git_client.get_current_branch(cwd) != task_branch:
             raise ValueError("지정된 Branch가 아닙니다.")
 
         repository_info = GitHubClient.get_repository_info(cwd)
         github_client = GitHubClient(repository_info["nameWithOwner"])
-        target_branch = repository_info["defaultBranchRef"]["name"]
         commit_hash = git_client.get_head_commit(cwd)
         pr = github_client.get_pr(pr_number)
         self._ensure_pr_matches(pr, task_branch, target_branch, commit_hash)

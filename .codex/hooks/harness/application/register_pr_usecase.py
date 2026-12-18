@@ -25,10 +25,9 @@ class RegisterPrUseCase:
 
         git_client = GitClient()
         repository_path = git_client.get_repository_path(Path(__file__).resolve().parents[4])
-        task_number = str(int(task_id.removeprefix("TASK-")))
         if not git_client.is_same_repository(cwd, repository_path):
             raise ValueError("지정된 Repository가 아닙니다.")
-        if git_client.get_worktree_path(cwd) != (repository_path / task_number).resolve():
+        if git_client.get_worktree_path(cwd) != (repository_path / ".worktree" / task_id).resolve():
             raise ValueError("지정된 Worktree가 아닙니다.")
         branch = git_client.get_current_branch(cwd)
         if branch != expected_branch:

@@ -21,12 +21,13 @@ def main() -> "PostToolUseOutput":
             return PostToolUseOutput()
 
         session_id = os.environ.get("CODEX_PARENT_SESSION_ID")
+        parent_branch = os.environ.get("CODEX_PARENT_BRANCH")
         task_id = os.environ.get("CODEX_TASK_ID")
         if re.search(r"\bgh\s+pr\s+create\b", command):
             RegisterPrUseCase(Database()).execute(session_id, task_id, hook_input.cwd)
 
         if re.search(r"\bgh\s+pr\s+merge\b", command):
-            CompleteTaskUseCase(Database()).execute(session_id, task_id, hook_input.cwd)
+            CompleteTaskUseCase(Database()).execute(session_id, task_id, hook_input.cwd, parent_branch)
 
         return PostToolUseOutput()
     except Exception as exc:
