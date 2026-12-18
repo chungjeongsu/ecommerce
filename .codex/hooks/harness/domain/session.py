@@ -1,32 +1,28 @@
-from enum import Enum
 from copy import deepcopy
 from harness.domain.task import Task, TaskStatus
 from harness.domain.TaskDependencyPolicy import TaskDependencyPolicy
 
-class SessionStatus(str, Enum):
-    PLANNING = "PLANNING"
-    IMPLEMENTATION = "IMPLEMENTATION"
-    COMPLETED = "COMPLETED"
-
 class Session:
-    def __init__(self, id, title, status, tasks):
+    def __init__(self, id, title, implementation_approved, tasks):
         self.id = id
         self.title = title
-        self._status = status
+        self.implementation_approved = bool(implementation_approved)
         self._dependency_service = TaskDependencyPolicy()
         self._tasks = self._validate_tasks(tasks)
 
     @classmethod
     def create(cls, id, title):
-        return cls(id, title, SessionStatus.PLANNING, [])
+        return cls(id, title, False, [])
 
     @classmethod
-    def load(cls, id, title, status, tasks):
-        return cls(id, title, SessionStatus(status), tasks)
+    def load(cls, id, title, implementation_approved, tasks):
+        return cls(id, title, implementation_approved, tasks)
 
     @property
-    def status(self):
-        return self._status
+    def is_complete(self):
+        return self.implementation_approved and bool(self._tasks) and all(
+            task.status == TaskStatus.COMPLETED for task in self._tasks.values()
+        )
 
     @property
     def tasks(self):
@@ -56,7 +52,9 @@ class Session:
         self._ensure_plan_unchanged(task, plan_hash)
         if task.status != TaskStatus.IN_PROGRESS:
             raise ValueError("실행 중인 Task가 아닙니다.")
-        if task.branch != branch:
+        if task.branch is None:
+            task.register_branch(branch)
+        elif task.branch != branch:
             raise ValueError("등록된 Task Branch가 아닙니다.")
 
     def complete_task(self, task_id):
@@ -71,13 +69,9 @@ class Session:
             raise ValueError("다른 Task에 등록된 PR입니다.")
         task.register_pr(pr_number)
 
-    def change_status_to_implementation(self):
+    def approve_implementation(self):
         self._ensure_implementable()
-        self._status = SessionStatus.IMPLEMENTATION
-
-    def change_status_to_completed(self):
-        self._ensure_completable()
-        self._status = SessionStatus.COMPLETED
+        self.implementation_approved = True
 
 
     # 불변식===============================================
@@ -100,12 +94,12 @@ class Session:
         return task
 
     def _ensure_planning(self):
-        if self._status != SessionStatus.PLANNING:
-            raise ValueError("PLANNING 상태에서만 수행할 수 있습니다.")
+        if self.implementation_approved:
+            raise ValueError("전체 승인 전 상태에서만 수행할 수 있습니다.")
 
     def _ensure_implementation(self):
-        if self._status != SessionStatus.IMPLEMENTATION:
-            raise ValueError("IMPLEMENTATION 상태에서만 수행할 수 있습니다.")
+        if not self.implementation_approved:
+            raise ValueError("전체 승인 후에만 수행할 수 있습니다.")
 
     def _ensure_pending_approval(self, tasks):
         for task in tasks:
@@ -121,13 +115,6 @@ class Session:
         for task in self._tasks.values():
             if task.status != TaskStatus.APPROVED:
                 raise ValueError("승인되지 않은 Task가 존재합니다.")
-
-    def _ensure_completable(self):
-        self._ensure_implementation()
-
-        for task in self._tasks.values():
-            if task.status != TaskStatus.COMPLETED:
-                raise ValueError("완료되지 않은 Task가 존재합니다.")
 
     def _ensure_plan_unchanged(self, task, plan_hash):
         if task.plan_hash != plan_hash:
