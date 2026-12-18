@@ -6,7 +6,6 @@ class TaskStatus(str, Enum):
     APPROVED = "APPROVED"
     IN_PROGRESS = "IN_PROGRESS"
     COMPLETED = "COMPLETED"
-    FAILED = "FAILED"
 
 class Task:
     def __init__(self, id, session_id, title, status, plan_hash, dependencies, pr_number=None, branch=None):
@@ -54,10 +53,15 @@ class Task:
 
     def change_status_to_in_progress(self, branch):
         self._ensure_executable()
+        self._branch = branch
+        self._status = TaskStatus.IN_PROGRESS
+
+    def register_branch(self, branch):
+        if self._status != TaskStatus.IN_PROGRESS or self._branch is not None:
+            raise ValueError("Task Branch를 등록할 수 없습니다.")
         if not branch:
             raise ValueError("Task Branch가 필요합니다.")
         self._branch = branch
-        self._status = TaskStatus.IN_PROGRESS
 
     def change_status_to_completed(self):
         self._ensure_completable()
