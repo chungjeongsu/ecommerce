@@ -1,9 +1,8 @@
 from harness.domain.session import Session
 from harness.domain.task import Task
-from harness.persist.session_repository import SessionRepository
 
 
-class SQLiteSessionRepository(SessionRepository):
+class SQLiteSessionRepository:
     def __init__(self, connection):
         self._connection = connection
 
@@ -28,7 +27,7 @@ class SQLiteSessionRepository(SessionRepository):
         return Session.load(
             row["id"],
             row["title"],
-            row["status"],
+            row["implementation_approved"],
             tasks
         )
 
@@ -36,17 +35,23 @@ class SQLiteSessionRepository(SessionRepository):
     # Session 저장==========================================
 
     def _save_session(self, session):
-        self._connection.execute("""
-            INSERT INTO session (id, title, status)
-            VALUES (?, ?, ?)
-            ON CONFLICT(id) DO UPDATE SET
-                title = excluded.title,
-                status = excluded.status
-        """, (
-            session.id,
-            session.title,
-            session.status.value
-        ))
+        columns = {row["name"] for row in self._connection.execute("PRAGMA table_info(session)")}
+        if "status" in columns:  # 기존 DB의 NOT NULL 열과 호환
+            self._connection.execute("""
+                INSERT INTO session (id, title, status, implementation_approved)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    title = excluded.title,
+                    implementation_approved = excluded.implementation_approved
+            """, (session.id, session.title, "IMPLEMENTATION" if session.implementation_approved else "PLANNING", int(session.implementation_approved)))
+        else:
+            self._connection.execute("""
+                INSERT INTO session (id, title, implementation_approved)
+                VALUES (?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    title = excluded.title,
+                    implementation_approved = excluded.implementation_approved
+            """, (session.id, session.title, int(session.implementation_approved)))
 
 
     # Task 저장=============================================
