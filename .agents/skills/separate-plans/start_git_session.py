@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 REPOSITORY_PATH = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(REPOSITORY_PATH / ".agents" / "skills" / "github"))
 sys.path.insert(0, str(REPOSITORY_PATH / ".codex" / "hooks"))
 
 from get_current_plan_hash_usecase import GetCurrentPlanHashUseCase
@@ -64,7 +64,7 @@ def main(session_id, task_id):
         f".agents/output/{session_id}에서 해당 Task 계획을 읽으세요."
     )
     return subprocess.run(
-        ["codex", "exec", "--profile", "task", "-C", str(REPOSITORY_PATH),
+        ["codex", "exec", "-c", 'default_permissions="git"', "-C", str(REPOSITORY_PATH),
          "--model", "gpt-6-luna", prompt],
         cwd=REPOSITORY_PATH,
         env=environment,
@@ -80,4 +80,4 @@ if __name__ == "__main__":
     elif len(sys.argv) == 3:
         raise SystemExit(main(sys.argv[1], sys.argv[2]))
     else:
-        raise SystemExit("사용법: python3 -I .agents/skills/github/start_git_session.py SESSION_ID [TASK_ID]")
+        raise SystemExit("사용법: python3 -I .agents/skills/separate-plans/start_git_session.py SESSION_ID [TASK_ID]")

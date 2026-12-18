@@ -78,7 +78,7 @@ def main(task_id):
         "코드 수정·테스트·빌드 결과를 Git 세션에 반환하세요."
     )
     return subprocess.run(
-        ["codex", "exec", "--profile", "task", "-C", str(worktree),
+        ["codex", "exec", "-c", 'default_permissions="implementation"', "-C", str(worktree),
          "--model", "gpt-6-luna", prompt],
         cwd=worktree,
         env=environment,

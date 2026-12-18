@@ -6,6 +6,7 @@ import sqlite3
 import tempfile
 import unittest
 import sys
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
@@ -19,6 +20,7 @@ from harness.persist.sqlite_session_repository import SQLiteSessionRepository
 import post_tool_use
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / ".agents" / "skills" / "github"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / ".agents" / "skills" / "separate-plans"))
 import start_git_session
 import start_implementation
 
@@ -164,9 +166,10 @@ class WorkflowTest(unittest.TestCase):
 
     def test_existing_session_status_migrates_to_approval_flag(self):
         legacy_path = self.root / "legacy.sqlite3"
-        with sqlite3.connect(legacy_path) as connection:
+        with closing(sqlite3.connect(legacy_path)) as connection:
             connection.execute("CREATE TABLE session (id TEXT PRIMARY KEY, title TEXT NOT NULL, status TEXT NOT NULL)")
             connection.execute("INSERT INTO session VALUES ('legacy', '기존 계획', 'IMPLEMENTATION')")
+            connection.commit()
 
         database = Database()
         database._path = legacy_path
