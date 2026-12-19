@@ -26,6 +26,7 @@ def main() -> "UserPromptSubmitOutput":
 
 def process_task_approval(hook_input: "UserPromptSubmitInput", approve_type: str) -> None:
     database = Database()
+    database.initialize()
     output_path = Path(__file__).resolve().parents[2] / ".agents" / "output"
 
     RegisterPlanUseCase(database).execute(hook_input.session_id, output_path)

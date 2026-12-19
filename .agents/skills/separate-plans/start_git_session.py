@@ -1,56 +1,69 @@
-"""승인된 Task의 Git 세션을 시작한다. 저장소 루트에서 실행한다."""
+"""실행 가능한 Task를 조회하거나 승인된 Task의 Git 세션을 시작한다."""
 
-import os
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 REPOSITORY_PATH = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(REPOSITORY_PATH / ".agents" / "skills" / "github"))
 sys.path.insert(0, str(REPOSITORY_PATH / ".codex" / "hooks"))
 
-from get_current_plan_hash_usecase import GetCurrentPlanHashUseCase
-from git_client import GitClient
+from output_parser import OutputParser
+from repository import GitClient
 from harness.persist.database import Database
-from harness.persist.sqlite_session_repository import SQLiteSessionRepository
+from harness.persist.sqlite_task_repository import SQLiteTaskRepository
 from harness.domain.task import TaskStatus
+from harness.domain.TaskDependencyPolicy import TaskDependencyPolicy
 
 
-def claim_task(database, session_id, task_id, repository_path):
-    output_path = Path(repository_path) / ".agents" / "output"
-    plan_hash = GetCurrentPlanHashUseCase().execute(session_id, task_id, output_path)
-    with database.transaction() as connection:
-        repository = SQLiteSessionRepository(connection)
-        session = repository.find_by_id(session_id)
-        if session is None:
-            raise ValueError("존재하지 않는 Session입니다.")
-        session.start_task(task_id, plan_hash, None)
-        repository.save(session)
+def main(session_id, task_id=None):
+    database = Database()
+    database.initialize()
+
+    if task_id is None:
+        print(json.dumps(list_ready_tasks(database, session_id)))
+        return 0
+
+    parent_branch = GitClient().get_current_branch(REPOSITORY_PATH)
+    claim_task(database, session_id, task_id, REPOSITORY_PATH)
+    return _start_git_session(session_id, task_id, parent_branch)
 
 
 def list_ready_tasks(database, session_id):
     with database.transaction() as connection:
-        session = SQLiteSessionRepository(connection).find_by_id(session_id)
-        if session is None or not session.implementation_approved:
+        repository = SQLiteTaskRepository(connection)
+        if not repository.is_approved(session_id):
             raise ValueError("전체 승인된 계획이 아닙니다.")
-        completed = {task.id for task in session.tasks if task.status == TaskStatus.COMPLETED}
+        tasks = repository.list_tasks(session_id)
+        completed = {task.id for task in tasks if task.status == TaskStatus.COMPLETED}
         return sorted(
-            task.id for task in session.tasks
+            task.id for task in tasks
             if task.status == TaskStatus.APPROVED and task.dependencies <= completed
         )
 
 
-def main(session_id, task_id):
-    git = GitClient()
-    if git.get_worktree_path(Path.cwd()) != REPOSITORY_PATH:
-        raise ValueError("저장소 루트에서만 Git 세션을 시작할 수 있습니다.")
-    parent_branch = git.get_current_branch(REPOSITORY_PATH)
+def claim_task(database, session_id, task_id, repository_path):
+    output_path = Path(repository_path) / ".agents" / "output"
+    plan_hash = OutputParser().get_plan_hash(session_id, task_id, output_path)
+    with database.transaction() as connection:
+        repository = SQLiteTaskRepository(connection)
+        if not repository.is_approved(session_id):
+            raise ValueError("전체 승인 후에만 수행할 수 있습니다.")
+        tasks = repository.list_tasks(session_id)
+        task = next((task for task in tasks if task.id == task_id), None)
+        if task is None:
+            raise ValueError("존재하지 않는 Task입니다.")
+        if task.plan_hash != plan_hash:
+            raise ValueError("승인 이후 작업 계획이 변경되었습니다.")
+        TaskDependencyPolicy().ensure_executable(task, tasks)
+        task.change_status_to_in_progress(None)
+        repository.save_task(task)
 
-    database = Database()
-    database.initialize()
-    claim_task(database, session_id, task_id, REPOSITORY_PATH)
 
+def _start_git_session(session_id, task_id, parent_branch):
     environment = os.environ.copy()
     environment.update({
         "CODEX_SESSION_TYPE": "git",
@@ -73,11 +86,6 @@ def main(session_id, task_id):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 2:
-        database = Database()
-        database.initialize()
-        print(json.dumps(list_ready_tasks(database, sys.argv[1])))
-    elif len(sys.argv) == 3:
-        raise SystemExit(main(sys.argv[1], sys.argv[2]))
-    else:
+    if len(sys.argv) not in (2, 3):
         raise SystemExit("사용법: python3 -I .agents/skills/separate-plans/start_git_session.py SESSION_ID [TASK_ID]")
+    raise SystemExit(main(*sys.argv[1:]))

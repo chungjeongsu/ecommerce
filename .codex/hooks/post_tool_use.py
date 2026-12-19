@@ -7,12 +7,11 @@ from typing import Any, Literal
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / ".agents" / "skills" / "github"))
 
-from git_client import GitClient
-from github_client import GitHubClient
+from repository import GitClient, GitHubClient
 from harness.application.complete_task_usecase import CompleteTaskUseCase
 from harness.domain.task import TaskStatus
 from harness.persist.database import Database
-from harness.persist.sqlite_session_repository import SQLiteSessionRepository
+from harness.persist.sqlite_task_repository import SQLiteTaskRepository
 
 
 def main() -> "PostToolUseOutput":
@@ -27,10 +26,7 @@ def main() -> "PostToolUseOutput":
         worktree = str(Path(hook_input.cwd) / ".worktree" / task_id)
         database = Database()
         with database.transaction() as connection:
-            session = SQLiteSessionRepository(connection).find_by_id(session_id)
-            if session is None:
-                raise ValueError("존재하지 않는 Session입니다.")
-            task = next((task for task in session.tasks if task.id == task_id), None)
+            task = SQLiteTaskRepository(connection).get_task(session_id, task_id)
             if task is None:
                 raise ValueError("존재하지 않는 Task입니다.")
             if task.status == TaskStatus.COMPLETED or not task.branch:

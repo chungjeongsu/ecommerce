@@ -2,7 +2,7 @@ import re
 from pathlib import Path
 
 from harness.domain.task_plan import TaskPlan
-from harness.persist.sqlite_session_repository import SQLiteSessionRepository
+from harness.persist.sqlite_task_repository import SQLiteTaskRepository
 
 class ApproveTaskUseCase:
     def __init__(self, database):
@@ -13,12 +13,16 @@ class ApproveTaskUseCase:
         task_id = self._validate_task_id(task_id)
 
         with self._database.transaction() as connection:
-            repository = SQLiteSessionRepository(connection)
-            session = self._validate_session(repository.find_by_id(session_id))
+            repository = SQLiteTaskRepository(connection)
+            if repository.is_approved(session_id):
+                raise ValueError("전체 승인 전 상태에서만 수행할 수 있습니다.")
             plan = self._read_plan(session_id, task_id, output_path)
-            self._ensure_registered_plan_matches(session, plan)
-            session.approve_task(task_id, plan.plan_hash)
-            repository.save(session)
+            task = repository.get_task(session_id, task_id)
+            if task is None:
+                raise ValueError("존재하지 않는 Task입니다.")
+            self._ensure_registered_plan_matches(task, plan)
+            task.change_status_to_approved(plan.plan_hash)
+            repository.save_task(task)
 
     def _read_plan(self, session_id, task_id, output_path):
         session_path = Path(output_path) / session_id
@@ -40,24 +44,12 @@ class ApproveTaskUseCase:
             raise ValueError("잘못된 Task ID입니다.")
         return task_id
 
-    def _validate_session(self, session):
-        if session is None:
-            raise ValueError("존재하지 않는 Session입니다.")
-        return session
-
     def _ensure_single_plan(self, paths):
         if len(paths) != 1:
             raise ValueError("Task 구현 계획은 하나만 존재해야 합니다.")
 
-    def _ensure_registered_plan_matches(self, session, plan):
-        for task in session.tasks:
-            if task.id == plan.task_id:
-                if task.title != plan.title:
-                    raise ValueError("등록된 Task의 제목이 변경되었습니다.")
-
-                if task.dependencies != frozenset(plan.dependencies):
-                    raise ValueError("등록된 Task의 선행 관계가 변경되었습니다.")
-
-                return
-
-        raise ValueError("등록되지 않은 Task입니다.")
+    def _ensure_registered_plan_matches(self, task, plan):
+        if task.title != plan.title:
+            raise ValueError("등록된 Task의 제목이 변경되었습니다.")
+        if task.dependencies != frozenset(plan.dependencies):
+            raise ValueError("등록된 Task의 선행 관계가 변경되었습니다.")

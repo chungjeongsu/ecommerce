@@ -3,7 +3,8 @@ from pathlib import Path
 
 from harness.domain.task_plan import TaskPlan
 from harness.domain.task import Task
-from harness.persist.sqlite_session_repository import SQLiteSessionRepository
+from harness.domain.TaskDependencyPolicy import TaskDependencyPolicy
+from harness.persist.sqlite_task_repository import SQLiteTaskRepository
 
 # 생성된 Plan Output 파일의 TASK ID와 DB에 등록된 TASK를 비교해, 추가된 파일이 있을 시 등록한다.
 class RegisterPlanUseCase:
@@ -16,15 +17,16 @@ class RegisterPlanUseCase:
         tasks = self._create_tasks(session_id, plans)
 
         with self._database.transaction() as connection:
-            repository = SQLiteSessionRepository(connection)
-            session = self._validate_session(repository.find_by_id(session_id))
-
-            registered_ids = {task.id for task in session.tasks}
+            repository = SQLiteTaskRepository(connection)
+            if repository.is_approved(session_id):
+                raise ValueError("전체 승인 전 상태에서만 수행할 수 있습니다.")
+            registered = repository.list_tasks(session_id)
+            registered_ids = {task.id for task in registered}
             new_tasks = [task for task in tasks if task.id not in registered_ids]
 
             if new_tasks:
-                session.register_tasks(new_tasks)
-                repository.save(session)
+                TaskDependencyPolicy().ensure_valid(registered + new_tasks)
+                repository.add_tasks(new_tasks)
 
         return plans
 
@@ -46,11 +48,6 @@ class RegisterPlanUseCase:
         if not re.fullmatch(r"[a-zA-Z0-9_-]+", session_id):
             raise ValueError("잘못된 Session ID입니다.")
         return session_id
-
-    def _validate_session(self, session):
-        if session is None:
-            raise ValueError("존재하지 않는 Session입니다.")
-        return session
 
     def _ensure_plans_exist(self, paths):
         if not paths:

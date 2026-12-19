@@ -5,9 +5,8 @@ from pathlib import Path
 from harness.domain.task import TaskStatus
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / ".agents" / "skills" / "github"))
 
-from git_client import GitClient
-from github_client import GitHubClient
-from harness.persist.sqlite_session_repository import SQLiteSessionRepository
+from repository import GitClient, GitHubClient
+from harness.persist.sqlite_task_repository import SQLiteTaskRepository
 
 
 class CompleteTaskUseCase:
@@ -23,9 +22,8 @@ class CompleteTaskUseCase:
         git_client = GitClient()
         repository_path = git_client.get_repository_path(Path(__file__).resolve().parents[4])
         with self._database.transaction() as connection:
-            repository = SQLiteSessionRepository(connection)
-            session = self._validate_session(repository.find_by_id(session_id))
-            task = self._validate_task(session, task_id)
+            repository = SQLiteTaskRepository(connection)
+            task = self._get_approved_task(repository, session_id, task_id)
             pr_number = task.pr_number or merged_pr_number
             if task.pr_number is not None and task.pr_number != merged_pr_number:
                 raise ValueError("등록된 PR과 병합된 PR이 일치하지 않습니다.")
@@ -49,32 +47,31 @@ class CompleteTaskUseCase:
         self._ensure_ci_passed(github_client, pr_number)
 
         with self._database.transaction() as connection:
-            repository = SQLiteSessionRepository(connection)
-            session = self._validate_session(repository.find_by_id(session_id))
-            task = self._validate_task(session, task_id)
+            repository = SQLiteTaskRepository(connection)
+            task = self._get_approved_task(repository, session_id, task_id)
             if task.branch != task_branch:
                 raise ValueError("등록된 Branch가 변경되었습니다.")
             if task.pr_number is None:
-                session.register_pr(task_id, pr_number)
+                if any(other.id != task_id and other.pr_number == pr_number
+                       for other in repository.list_tasks(session_id)):
+                    raise ValueError("다른 Task에 등록된 PR입니다.")
+                task.register_pr(pr_number)
             elif task.pr_number != pr_number:
                 raise ValueError("등록된 PR이 변경되었습니다.")
             if task.status != TaskStatus.COMPLETED:
-                session.complete_task(task_id)
-            repository.save(session)
+                task.change_status_to_completed()
+            repository.save_task(task)
 
 
     # 값 검증===============================================
 
-    def _validate_session(self, session):
-        if session is None:
-            raise ValueError("존재하지 않는 Session입니다.")
-        return session
-
-    def _validate_task(self, session, task_id):
-        for task in session.tasks:
-            if task.id == task_id:
-                return task
-        raise ValueError("존재하지 않는 Task입니다.")
+    def _get_approved_task(self, repository, session_id, task_id):
+        if not repository.is_approved(session_id):
+            raise ValueError("전체 승인 후에만 수행할 수 있습니다.")
+        task = repository.get_task(session_id, task_id)
+        if task is None:
+            raise ValueError("존재하지 않는 Task입니다.")
+        return task
 
     def _ensure_pr_matches(self, pr, task_branch, target_branch, commit_hash):
 
