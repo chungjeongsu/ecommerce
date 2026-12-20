@@ -1,45 +1,35 @@
 import json
-import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-from harness.application.approve_task_usecase import ApproveTaskUseCase
-from harness.application.register_plan_usecase import RegisterPlanUseCase
-from harness.application.start_implementation_usecase import StartImplementationUseCase
-from harness.persist.database import Database
+
+# 경로 설정 ==================================================================
+HOOKS_PATH = Path(__file__).resolve().parent
+
+sys.path.insert(0, str(HOOKS_PATH))
+
+from user_prompt_submit.handler import handle_user_prompt_submit
 
 
+# Hook 진입점 ================================================================
 def main() -> "UserPromptSubmitOutput":
     try:
         hook_input = UserPromptSubmitInput.from_payload(json.load(sys.stdin))
-        match = re.fullmatch(r"\[(TASK-[0-9]{3}|전체) 승인\]", hook_input.prompt)
 
-        if match:
-            process_task_approval(hook_input, match.group(1))
+        handle_user_prompt_submit(hook_input)
 
         return UserPromptSubmitOutput()
+
     except Exception as exc:
-        return UserPromptSubmitOutput(decision="block", reason=f"UserPromptSubmit 실패: {exc}")
+        return UserPromptSubmitOutput(
+            decision="block",
+            reason=f"UserPromptSubmit 실패: {exc}",
+        )
 
 
-def process_task_approval(hook_input: "UserPromptSubmitInput", approve_type: str) -> None:
-    database = Database()
-    output_path = Path("/mnt/c/ecommerce/.agents/output")
-
-    RegisterPlanUseCase(database).execute(hook_input.session_id, output_path)
-
-    if approve_type == "전체": # 만일 전체 승인이라면 구현 시작 유즈케이스
-        StartImplementationUseCase(database).execute(hook_input.session_id, output_path)
-        return
-
-    if re.fullmatch(r"TASK-[0-9]{3}", approve_type): # 만일 TASK~ 승인 이라면 개별 승인 유즈케이스
-        ApproveTaskUseCase(database).execute(hook_input.session_id, approve_type, output_path)
-        return
-
-
-# input, output
+# Input ======================================================================
 @dataclass(frozen=True, kw_only=True)
 class UserPromptSubmitInput:
     session_id: str
@@ -65,6 +55,7 @@ class UserPromptSubmitInput:
         )
 
 
+# Output =====================================================================
 @dataclass(frozen=True, kw_only=True)
 class UserPromptSubmitOutput:
     decision: Literal["block"] | None = None
@@ -73,7 +64,11 @@ class UserPromptSubmitOutput:
     def to_payload(self) -> dict[str, str]:
         if self.decision is None:
             return {}
-        return {"decision": self.decision, "reason": self.reason or ""}
+
+        return {
+            "decision": self.decision,
+            "reason": self.reason or "",
+        }
 
 
 if __name__ == "__main__":

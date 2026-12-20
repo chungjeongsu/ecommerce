@@ -1,9 +1,3 @@
-CREATE TABLE IF NOT EXISTS session (
-    id TEXT PRIMARY KEY,
-    title TEXT NOT NULL,
-    status TEXT NOT NULL
-);
-
 CREATE TABLE IF NOT EXISTS task (
     id TEXT NOT NULL,
     session_id TEXT NOT NULL,
@@ -12,10 +6,8 @@ CREATE TABLE IF NOT EXISTS task (
     plan_hash TEXT,
     pr_number INTEGER,
     branch TEXT,
-
-    PRIMARY KEY (session_id, id),
-    FOREIGN KEY (session_id) REFERENCES session(id)
-    ON DELETE CASCADE
+    implementation_approved INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (session_id, id)
 );
 
 CREATE TABLE IF NOT EXISTS task_dependency (

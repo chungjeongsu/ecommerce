@@ -2,8 +2,8 @@ import re
 import hashlib
 from pathlib import Path
 
-class GetCurrentPlanHashUseCase:
-    def execute(self, session_id, task_id, output_path):
+class OutputParser:
+    def get_plan_hash(self, session_id, task_id, output_path):
         session_id = self._validate_session_id(session_id)
         task_id = self._validate_task_id(task_id)
         session_path = Path(output_path) / session_id

@@ -37,12 +37,11 @@
 - 사용자가 명시적으로 다른 SKILL을 호출하거나, `brainstorming skill`의 생략을 요구하지 않는다면 반드시 수행한다.
 
 ## 구현
-- 사용자가 [전체 승인]을 입력하면 implementation 스킬에 따라 전체 TASK 구현을 즉시 시작한다.
-- 선행 TASK가 완료된 작업을 선택한다. 
-- 변경 대상이 충돌하지 않는 작업은 병렬 실행한다. 
-- TASK마다 현재 부모 브랜치의 HEAD에서 고유 브랜치와 별도 worktree를 만들고, 각각 새 Codex 프로세스를 gpt-6-luna로 실행한다. 
-- 재시도할 때는 같은 브랜치와 worktree를 재사용한다.
-- 각 TASK의 변경 사항을 검증하고 커밋·푸시하여 구현을 시작한 부모 브랜치 대상 PR을 만든다. 필수 CI가 통과하면 병합하고, PR 상태를 DB에 반영한다. 그 결과 실행 가능해진 다음 TASK를 계속 진행한다. 실패한 TASK는 상태와 원인을 확인해 같은 브랜치
+- 각 Task를 개별 승인한 뒤 `[전체 승인]`을 받으면, 같은 계획 세션에서 `.agents/skills/seperate-plans/SKILL.md`의 전체 승인 후 실행 절차를 따른다.
+- 계획 세션은 선행 Task가 완료된 작업의 Git 세션을 시작한다. 독립적인 Task는 병렬로 시작하고, Git 세션이 끝날 때마다 새로 실행 가능한 Task를 확인한다.
+- Git 세션은 `.agents/skills/github/SKILL.md`에 따라 브랜치·worktree 준비, 구현 세션 호출, 커밋·푸시, 계획 브랜치 대상 PR의 CI·병합을 처리한다.
+- 구현 세션은 `.agents/skills/implementation/SKILL.md`에 따라 자기 worktree의 코드 수정·테스트·빌드만 수행한다.
+- 모든 Task PR이 계획 브랜치에 병합되면 계획을 완료로 본다. `main` 대상 PR은 사람이 진행한다.
 
 ## 토큰 사용량 측정
 

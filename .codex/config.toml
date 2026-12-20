@@ -2,17 +2,35 @@ default_permissions = "planning"
 approval_policy = "never"
 
 [permissions.planning.filesystem]
-# 전체 파일 시스템 읽기 허용
 ":root" = "read"
-
-# 임시 파일 쓰기 허용
 ":slash_tmp" = "write"
 
-# Main Agent의 쓰기 허용 범위
-"/mnt/c/ecommerce/.agents/output" = "write"
-"/mnt/c/ecommerce/.codex/state" = "write"
-"/mnt/c/ecommerce/.git" = "write"
-"/mnt/c/ecommerce/.worktree" = "write"
+[permissions.planning.filesystem.":workspace_roots"]
+".agents/output" = "write"
 
 [permissions.planning.network]
+enabled = true
+
+[permissions.git.filesystem]
+":root" = "read"
+":slash_tmp" = "write"
+
+[permissions.git.filesystem.":workspace_roots"]
+".git" = "write"
+".worktree" = "write"
+
+[permissions.git.network]
+enabled = true
+
+[permissions.implementation.filesystem]
+":root" = "read"
+":slash_tmp" = "write"
+
+[permissions.implementation.filesystem.":workspace_roots"]
+"." = "write"
+".git" = "read"
+".agents" = "read"
+".codex" = "read"
+
+[permissions.implementation.network]
 enabled = true

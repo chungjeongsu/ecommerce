@@ -1,40 +1,29 @@
 import json
-import os
-import re
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Literal
 
-from harness.application.complete_task_usecase import CompleteTaskUseCase
-from harness.application.register_pr_usecase import RegisterPrUseCase
-from harness.persist.database import Database
+
+# 모듈 탐색 경로 설정 ==========================================================
+HOOKS_PATH = Path(__file__).resolve().parent
+sys.path.insert(0, str(HOOKS_PATH))
+from post_tool_use.handler import handle_post_tool_use
 
 
+# 메인 로직 ===================================================================
 def main() -> "PostToolUseOutput":
     try:
         hook_input = PostToolUseInput.from_payload(json.load(sys.stdin))
-        if hook_input.tool_name != "Bash" or not isinstance(hook_input.tool_input, dict):
-            return PostToolUseOutput()
 
-        command = hook_input.tool_input.get("command", "")
-        if not isinstance(command, str):
-            return PostToolUseOutput()
-
-        session_id = os.environ.get("CODEX_PARENT_SESSION_ID")
-        parent_branch = os.environ.get("CODEX_PARENT_BRANCH")
-        task_id = os.environ.get("CODEX_TASK_ID")
-        if re.search(r"\bgh\s+pr\s+create\b", command):
-            RegisterPrUseCase(Database()).execute(session_id, task_id, hook_input.cwd)
-
-        if re.search(r"\bgh\s+pr\s+merge\b", command):
-            CompleteTaskUseCase(Database()).execute(session_id, task_id, hook_input.cwd, parent_branch)
+        handle_post_tool_use(hook_input)
 
         return PostToolUseOutput()
     except Exception as exc:
         return PostToolUseOutput(decision="block", reason=f"PostToolUse 실패: {exc}")
 
 
-# input, output
+# Hook Input =================================================================
 @dataclass(frozen=True, kw_only=True)
 class PostToolUseInput:
     session_id: str
@@ -66,6 +55,7 @@ class PostToolUseInput:
         )
 
 
+# Hook Output ================================================================
 @dataclass(frozen=True, kw_only=True)
 class PostToolUseOutput:
     decision: Literal["block"] | None = None
@@ -74,8 +64,13 @@ class PostToolUseOutput:
     def to_payload(self) -> dict[str, str]:
         if self.decision is None:
             return {}
-        return {"decision": self.decision, "reason": self.reason or ""}
+
+        return {
+            "decision": self.decision,
+            "reason": self.reason or "",
+        }
 
 
+# 진입점 =====================================================================
 if __name__ == "__main__":
     print(json.dumps(main().to_payload(), ensure_ascii=False))

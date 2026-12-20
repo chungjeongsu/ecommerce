@@ -1,15 +1,10 @@
 # .codex/rules/default.rules
 prefix_rule(
-    pattern = [
-        "python3",
-        "-I",
-        ".agents/skills/implementation/sandbox_probe.py",
-    ],
+    pattern = ["python3", "-I", ".agents/skills/separate-plans/start_git_session.py"],
     decision = "allow",
-    match = [
-        "python3 -I .agents/skills/implementation/sandbox_probe.py",
-    ],
-    not_match = [
-        "python3 -I .agents/skills/implementation/other.py",
-    ],
+)
+
+prefix_rule(
+    pattern = ["python3", "-I", ".agents/skills/github/start_implementation.py"],
+    decision = "allow",
 )
