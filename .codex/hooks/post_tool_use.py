@@ -1,55 +1,29 @@
 import json
-import os
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / ".agents" / "skills" / "github"))
 
-from repository import GitClient, GitHubClient
-from harness.application.complete_task_usecase import CompleteTaskUseCase
-from harness.domain.task import TaskStatus
-from harness.persist.database import Database
-from harness.persist.sqlite_task_repository import SQLiteTaskRepository
+# 모듈 탐색 경로 설정 ==========================================================
+HOOKS_PATH = Path(__file__).resolve().parent
+sys.path.insert(0, str(HOOKS_PATH))
+from post_tool_use.handler import handle_post_tool_use
 
 
+# 메인 로직 ===================================================================
 def main() -> "PostToolUseOutput":
     try:
         hook_input = PostToolUseInput.from_payload(json.load(sys.stdin))
-        if os.environ.get("CODEX_SESSION_TYPE") != "git":
-            return PostToolUseOutput()
 
-        session_id = os.environ.get("CODEX_PARENT_SESSION_ID")
-        parent_branch = os.environ.get("CODEX_PARENT_BRANCH")
-        task_id = os.environ.get("CODEX_TASK_ID")
-        worktree = str(Path(hook_input.cwd) / ".worktree" / task_id)
-        database = Database()
-        with database.transaction() as connection:
-            task = SQLiteTaskRepository(connection).get_task(session_id, task_id)
-            if task is None:
-                raise ValueError("존재하지 않는 Task입니다.")
-            if task.status == TaskStatus.COMPLETED or not task.branch:
-                return PostToolUseOutput()
-            task_branch = task.branch
-            pr_number = task.pr_number
-
-        git = GitClient()
-        commit_hash = git.get_head_commit(worktree)
-        repository_name = GitHubClient.get_repository_info(worktree)["nameWithOwner"]
-        merged_pr_number = GitHubClient(repository_name).find_merged_pr_if_any(task_branch, commit_hash)
-        if merged_pr_number is None:
-            return PostToolUseOutput()
-        if pr_number is not None and pr_number != merged_pr_number:
-            raise ValueError("등록된 PR과 병합된 PR이 일치하지 않습니다.")
-        CompleteTaskUseCase(database).execute(session_id, task_id, worktree, parent_branch, merged_pr_number)
+        handle_post_tool_use(hook_input)
 
         return PostToolUseOutput()
     except Exception as exc:
         return PostToolUseOutput(decision="block", reason=f"PostToolUse 실패: {exc}")
 
 
-# input, output
+# Hook Input =================================================================
 @dataclass(frozen=True, kw_only=True)
 class PostToolUseInput:
     session_id: str
@@ -81,6 +55,7 @@ class PostToolUseInput:
         )
 
 
+# Hook Output ================================================================
 @dataclass(frozen=True, kw_only=True)
 class PostToolUseOutput:
     decision: Literal["block"] | None = None
@@ -89,8 +64,13 @@ class PostToolUseOutput:
     def to_payload(self) -> dict[str, str]:
         if self.decision is None:
             return {}
-        return {"decision": self.decision, "reason": self.reason or ""}
+
+        return {
+            "decision": self.decision,
+            "reason": self.reason or "",
+        }
 
 
+# 진입점 =====================================================================
 if __name__ == "__main__":
     print(json.dumps(main().to_payload(), ensure_ascii=False))
