@@ -16,9 +16,9 @@ description: 사용자의 의도를 기반으로 문서와 코드베이스를 �
 ### 분해
 - 요구사항을 Task 단위로 분해한다.
 - Task 간 의존 관계, 수행 순서 및 변경 대상의 충돌 여부도 파악한다.
-- 각 Task들은 아래와 같이 분류할 수 있다.
-  - 사람이 이해하기 쉬운 독립적 검증 또한 Commit의 최소 단위이다.
-  - Sub-Agent를 통해 병렬 수행할 수 있는 단위이다.
+- Task는 기본적으로 PR의 단위이다.
+- TASK 내부 Sub-Task는 커밋의 단위이다.
+  - 예를들어 `API 구현`은 PR의 단위가 될 수 있고 `presentation 계층 구현`은 commit의 단위가 될 수 있다.
 
 ### 구체적 계획 수립
 - 각 Task의 구체적인 수행 계획을 수립한다.
@@ -27,7 +27,7 @@ description: 사용자의 의도를 기반으로 문서와 코드베이스를 �
 - 너는 선생님이다. 사용자를 이해시키기 위한 구현 계획을 수립하라.
 
 ### Output
-- output.md에 정의된 형식으로 구현 계획을 생성한다.
+- `output.md`에 정의된 형식으로 구현 계획을 생성한다.
 - 계획 디렉터리명은 현재 session_id로 정한다.
 - 사용자와 질의응답으로 구현에 필요하다고 판단되는 추가 계획을 업데이트 한다.
 
@@ -38,17 +38,18 @@ description: 사용자의 의도를 기반으로 문서와 코드베이스를 �
 - 모든 Task가 승인되면 `[전체 승인]` 형식의 사용자 메시지를 요청한다.
 - 승인 문구는 반드시 사용자 메시지 전체와 일치해야 한다. 승인 기록은 UserPromptSubmit 훅이 생성한다.
 - 각 Task 승인 후 DB에 기록된 승인 상태를 확인한다.
-- `PLANNING` 중 승인한 Task의 계획 본문을 수정했다면 같은 승인 문구로 다시 승인받는다. 제목과 `depends_on` 변경은 현재 재승인 대상이 아니다.
+- 승인한 Task의 계획 본문을 수정했다면 같은 승인 문구로 다시 승인받는다.
 - `[전체 승인]` 이후에는 계획 파일을 수정하지 않는다.
 - 승인 요청 후 반드시 현재 턴을 종료한다.
 
 ## 전체 승인 후 실행
-
 - `[전체 승인]`이 `UserPromptSubmit` 훅에 기록되면 같은 계획 세션에서 실행을 이어간다.
-- 저장소 루트에서 `python3 -I .agents/skills/separate-plans/start_git_session.py SESSION_ID`로 실행 가능한 Task를 조회한다.
-- 조회된 Task마다 `python3 -I .agents/skills/separate-plans/start_git_session.py SESSION_ID TASK_ID`를 호출한다. 독립적인 Task는 병렬로 실행한다. 각 Git 세션은 `github` 스킬에 따라 자기 Task를 처리한다.
-- Git 세션 하나가 끝날 때마다 해당 Task의 완료 상태를 확인하고 실행 가능한 Task를 다시 조회해 이어서 시작한다. 이미 진행 중이거나 완료된 Task는 다시 시작하지 않는다.
-- 해결할 수 없는 실패가 나면 새 Task 시작을 멈추고 실행 중인 Git 세션들이 끝날 때까지 기다린 뒤, 실패 원인과 미완료 Task를 보고한다. 모든 Task가 완료되면 계획 실행을 마친다. `main` 대상 PR은 사람이 진행한다.
+- 계획 파일의 `depends_on`과 확인된 Task 완료 상태를 바탕으로, 아직 시작하지 않았고 선행 Task가 모두 완료된 Task를 모두 고른다.
+- 고른 Task마다 `python3 -I .agents/skills/separate-plans/start_git_session.py SESSION_ID TASK_ID`를 호출한다.
+- 독립적인 Task는 병렬로 실행한다.
+- Git 세션 하나가 끝날 때마다 새로 시작할 수 있는 Task를 골라 이어서 시작한다.
+- 해결할 수 없는 실패가 나면 새 Task 시작을 멈추고 실행 중인 Git 세션들이 끝날 때까지 기다린 뒤, 실패 원인과 미완료 Task를 보고한다.
+- 모든 Task가 완료되면 계획 실행을 마친다.
 
 ## Break
 - 최초 사용자 목적이나 의도의 변경이 필요한 경우 brainstorming을 다시 수행한다.
