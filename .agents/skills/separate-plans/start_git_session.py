@@ -99,8 +99,6 @@ def update_task_status_in_progress(session_id, task_id, parent_branch):
 
 # Task 실행 가능 여부 검증 =====================================================
 def validate_task(repository, session_id, task_id, plan_hash):
-    if not repository.is_approved(session_id):
-        raise ValueError(ERROR_SESSION_NOT_APPROVED)
 
     tasks = repository.list_tasks(session_id)
 
