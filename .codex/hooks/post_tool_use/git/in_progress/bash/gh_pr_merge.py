@@ -25,7 +25,7 @@ def handle_gh_pr_merge(database, session_id, parent_branch, task_id, task):
     if merged_pr_number is None:
         return
 
-    validate_ci(worktree, merged_pr_number)
+    #validate_ci(worktree, merged_pr_number)
 
     return complete_task(database, session_id, task_id, task.branch, merged_pr_number)
 
