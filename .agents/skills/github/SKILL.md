@@ -26,7 +26,7 @@ Git 세션은 승인이나 Task 상태를 직접 변경하지 않는다.
    - 다른 작업을 덮어쓰지 않는다.
 
 3. 저장소 루트에서 아래 명령으로 구현 세션을 시작한다.
-   - 시작 명령이 Task worktree·브랜치를 확인하고 `gpt-6-luna` 구현 세션을 실행한다.
+4. [중요!!] 구현 세션 시작 스크립트는 반드시 독립적인 Tool Call로 실행한다. 다른 명령어와 &&, ||, ; 또는 파이프로 연결하지 않는다.
 
    ```bash
     python3 -I .agents/skills/github/start_implementation.py
