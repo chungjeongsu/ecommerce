@@ -5,7 +5,7 @@
 - task_id: TASK-005
 - depends_on: [TASK-004]
 - branch_name: v1/feat/inventory-api-v1-task-005
-- worktree: .worktree/task-005
+- worktree: .worktree/01a296c1-04a1-7992-af2f-5616092e3115/task-005
 
 ## 목적
 
