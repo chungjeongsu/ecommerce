@@ -46,6 +46,11 @@ ENV_PARENT_SESSION_ID = "CODEX_PARENT_SESSION_ID"
 ENV_PARENT_BRANCH = "CODEX_PARENT_BRANCH"
 ENV_TASK_ID = "CODEX_TASK_ID"
 
+ENV_GIT_AUTHOR_NAME = "GIT_AUTHOR_NAME"
+ENV_GIT_AUTHOR_EMAIL = "GIT_AUTHOR_EMAIL"
+ENV_GIT_COMMITTER_NAME = "GIT_COMMITTER_NAME"
+ENV_GIT_COMMITTER_EMAIL = "GIT_COMMITTER_EMAIL"
+
 
 # 프롬프트 설정 ===============================================================
 PROMPT_TEMPLATE = (
@@ -120,12 +125,22 @@ def validate_task(repository, session_id, task_id, plan_hash):
 
 # Git 세션 실행 ===============================================================
 def start_git_session(session_id, task_id, parent_branch):
+    author_name, author_email = subprocess.check_output(
+        ("git", "log", "-1", "--format=%an%n%ae", parent_branch),
+        cwd=REPOSITORY_PATH,
+        text=True,
+    ).splitlines()
+
     environment = {
         **os.environ,
         ENV_SESSION_TYPE: SESSION_TYPE,
         ENV_PARENT_SESSION_ID: session_id,
         ENV_PARENT_BRANCH: parent_branch,
         ENV_TASK_ID: task_id,
+        ENV_GIT_AUTHOR_NAME: author_name,
+        ENV_GIT_AUTHOR_EMAIL: author_email,
+        ENV_GIT_COMMITTER_NAME: author_name,
+        ENV_GIT_COMMITTER_EMAIL: author_email
     }
 
     prompt = PROMPT_TEMPLATE.format(
