@@ -24,7 +24,7 @@ GITHUB_SKILL_PATH = SKILLS_PATH / "SKILL.md"
 
 
 # Codex 설정 =================================================================
-MODEL = "gpt-6-luna"
+MODEL = "gpt-6.1-terra"
 PERMISSIONS = 'default_permissions="git"'
 SESSION_TYPE = "git"
 
