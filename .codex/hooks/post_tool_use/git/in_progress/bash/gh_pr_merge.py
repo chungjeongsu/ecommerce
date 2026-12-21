@@ -16,7 +16,7 @@ def handle_gh_pr_merge(database, session_id, parent_branch, task_id, task):
     if not task.branch:
         raise ValueError("Task Branch가 등록되지 않았습니다.")
 
-    worktree = WORKTREE_PATH / task_id
+    worktree = WORKTREE_PATH / session_id / task_id.lower()
 
     validate_worktree(worktree, task.branch)
 

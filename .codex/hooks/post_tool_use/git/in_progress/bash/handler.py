@@ -8,7 +8,7 @@ def handle_bash(hook_input, database, session_id, parent_branch, task_id, task):
     tokens = parse_command(command)
 
     match tokens:
-        case ["gh", "pr", "merge", *_]:
+        case ["gh", "pr", "merge", *_] | ["gh", "pr", "view", *_]:
             return handle_gh_pr_merge(database, session_id, parent_branch, task_id, task)
 
         case _:

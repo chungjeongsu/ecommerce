@@ -27,7 +27,7 @@
 - task_id: TASK-001
 - depends_on: []
 - branch_name: {부모 브랜치}-{task_id 소문자}
-- worktree: .worktree/{task_id}
+- worktree: .worktree/{session_id}/{task_id 소문자}
 
 ## 목적
 

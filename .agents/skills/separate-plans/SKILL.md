@@ -49,13 +49,20 @@ description: 사용자의 의도를 기반으로 문서와 코드베이스를 �
 - 승인 요청 후 반드시 현재 턴을 종료한다.
 
 ## 전체 승인 후 실행
-- `[전체 승인]`이 `UserPromptSubmit` 훅에 기록되면 같은 계획 세션에서 실행을 이어간다.
-- 계획 파일의 `depends_on`과 확인된 Task 완료 상태를 바탕으로, 아직 시작하지 않았고 선행 Task가 모두 완료된 Task를 모두 고른다.
-- 고른 Task마다 `python3 -I .agents/skills/separate-plans/start_git_session.py SESSION_ID TASK_ID`를 호출한다.
-- 독립적인 Task는 병렬로 실행한다.
-- Git 세션 하나가 끝날 때마다 새로 시작할 수 있는 Task를 골라 이어서 시작한다.
-- 해결할 수 없는 실패가 나면 새 Task 시작을 멈추고 실행 중인 Git 세션들이 끝날 때까지 기다린 뒤, 실패 원인과 미완료 Task를 보고한다.
-- 모든 Task가 완료되면 계획 실행을 마친다.
+
+`[전체 승인]`이 DB에 기록되면, 같은 계획 세션에서 다음 절차를 반복한다.
+
+1. DB에서 모든 Task의 상태와 의존 관계를 조회한다.
+2. `APPROVED`이고 선행 Task가 모두 `COMPLETED`인 Task의 Git 세션을 시작한다. 독립적인 Task는 병렬로 실행한다.
+   `python3 -I .agents/skills/separate-plans/start_git_session.py SESSION_ID TASK_ID`
+3. 실행 중인 Git 세션이 끝날 때까지 기다린다.
+4. 종료된 Task의 DB 상태를 다시 조회한다. PR 병합이나 Git 세션 종료만으로 완료를 판단하지 않는다.
+5. `IN_PROGRESS`로 남았다면 완료 처리 실패 원인을 확인하고 복구를 시도한다. 복구 후 DB 상태를 다시 조회한다.
+6. 새로 실행 가능한 Task가 있으면 2번부터 반복한다.
+
+모든 Task가 `COMPLETED`일 때만 성공으로 종료한다. 복구할 수 없는 실패가 발생하면 실행 중인 Git 세션이 끝날 때까지 기다린 뒤, 원인과 미완료 Task를 보고하고 종료한다.
+
+개별 명령의 결과를 반환하거나 Git 세션 하나가 끝났다는 이유로 사용자에게 제어권을 반환하지 않는다.
 
 ## Break
 - 최초 사용자 목적이나 의도의 변경이 필요한 경우 brainstorming을 다시 수행한다.
