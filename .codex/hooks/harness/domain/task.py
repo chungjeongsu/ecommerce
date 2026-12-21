@@ -100,7 +100,7 @@ class Task:
             raise ValueError("계획 중인 Task만 승인할 수 있습니다.")
 
     def _ensure_executable(self):
-        if self._status != TaskStatus.APPROVED:
+        if self._status == TaskStatus.PENDING_APPROVAL:
             raise ValueError("승인된 Task만 실행할 수 있습니다.")
 
     def _ensure_completable(self):
