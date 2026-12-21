@@ -33,6 +33,7 @@ SESSION_TYPE = "implementation"
 
 CODEX_COMMAND = (
     "codex", "exec",
+    "--trust",
     "-c", PERMISSIONS,
     "--model", MODEL,
 )
@@ -166,7 +167,6 @@ def start_implementation_session(session_id, task_id, task_branch, worktree):
     return subprocess.run(
         [
             *CODEX_COMMAND,
-            "-c", trust_config,
             "-C", str(worktree),
             prompt,
         ],
