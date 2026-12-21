@@ -27,7 +27,7 @@ IMPLEMENTATION_SKILL_PATH = SKILLS_PATH / "implementation" / "SKILL.md"
 
 
 # Codex 설정 =================================================================
-MODEL = "gpt-6-luna"
+MODEL = "gpt-6-sol"
 PERMISSIONS = 'default_permissions="implementation"'
 SESSION_TYPE = "implementation"
 
