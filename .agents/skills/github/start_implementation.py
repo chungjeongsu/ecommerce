@@ -110,7 +110,7 @@ def validate_task_execution(session_id, task_id):
 # Task worktree 검증 ==========================================================
 # 현재 기대되는 worktree와 실제 구현 세션을 만들 worktree가 맞는지 검증
 def validate_task_worktree(git, task_id):
-    worktree = WORKTREE_PATH / task_id
+    worktree = WORKTREE_PATH / task_id.lower()
 
     if git.get_worktree_path(worktree) != worktree.resolve():
         raise ValueError("지정된 Task worktree가 아닙니다.")
