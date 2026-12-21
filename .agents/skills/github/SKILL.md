@@ -45,7 +45,7 @@ description: 승인된 Task의 Git 세션에서 worktree와 브랜치를 준비�
 
 6. 병합 가능 상태와 필수 CI 통과를 확인한 뒤 PR을 병합한다.
 
-7. 병합 후 `gh pr view PR번호`를 실행하고 DB에서 Task가 `COMPLETED`인지 확인한다. `IN_PROGRESS`이면 Hook 오류를 확인·수정한 뒤 같은 조회 명령을 다시 실행한다. 해결할 수 없으면 원인을 보고한다
+7. 병합 후 `gh pr view PR번호`를 실행하고 DB에서 Task가 `COMPLETED`인지 확인한다. `IN_PROGRESS`이면 Hook 오류를 확인·수정한 뒤 같은 조회 명령을 다시 실행한다.
 
 해결할 수 없는 실패는 원인과 브랜치·worktree·PR의 현재 상태를 계획 세션에 반환한다.
 다른 Task를 시작하거나 실패한 Task의 상태를 임의로 바꾸지 않는다.
