@@ -161,9 +161,12 @@ def start_implementation_session(session_id, task_id, task_branch, worktree):
         task_id=task_id,
     )
 
+    trust_config = f'projects."{worktree.resolve()}".trust_level="trusted"'
+
     return subprocess.run(
         [
             *CODEX_COMMAND,
+            "-C", trust_config,
             "-C", str(worktree),
             prompt,
         ],
