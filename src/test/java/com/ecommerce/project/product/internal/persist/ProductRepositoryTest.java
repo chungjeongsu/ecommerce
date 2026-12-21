@@ -25,6 +25,23 @@ class ProductRepositoryTest {
     private EntityManager entityManager;
 
     @Test
+    @DisplayName("Variant ID로 소유 상품을 조회하고 없는 Variant는 빈 결과를 반환한다")
+    void finds_owner_by_variant_id() {
+        // given
+        Product product = Product.of(7L, "재고상품", null);
+        var variant = product.addVariant(1000, List.of());
+        productRepository.saveAndFlush(product);
+        Long variantId = variant.getId();
+        entityManager.clear();
+        // when
+        Product found = productRepository.findByVariantId(variantId).orElseThrow();
+        // then
+        assertEquals(7L, found.getSellerId());
+        assertEquals(variantId, found.getVariants().getFirst().getId());
+        assertTrue(productRepository.findByVariantId(Long.MAX_VALUE).isEmpty());
+    }
+
+    @Test
     @DisplayName("삭제한 미사용 옵션값은 다시 조회해도 나타나지 않는다")
     void removed_option_value_disappears_after_reload() {
         // given

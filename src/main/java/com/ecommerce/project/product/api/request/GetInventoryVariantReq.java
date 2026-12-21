@@ -1,4 +1,6 @@
 package com.ecommerce.project.product.api.request;
 
-public record GetInventoryVariantReq(Long variantId) {
+import jakarta.validation.constraints.NotNull;
+
+public record GetInventoryVariantReq(@NotNull Long variantId) {
 }
