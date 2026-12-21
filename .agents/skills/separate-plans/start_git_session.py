@@ -11,6 +11,7 @@ from pathlib import Path
 # 경로 설정 ==================================================================
 REPOSITORY_PATH = Path("/mnt/c/ecommerce")
 SCRIPT_PATH = Path(__file__).resolve().parent
+WORKTREE_PATH = REPOSITORY_PATH / ".worktree"
 
 AGENTS_PATH = REPOSITORY_PATH / ".agents"
 OUTPUT_PATH = AGENTS_PATH / "output"
