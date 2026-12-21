@@ -19,7 +19,7 @@ SKILLS_PATH = AGENTS_PATH / "skills" / "github"
 CODEX_PATH = REPOSITORY_PATH / ".codex"
 HOOKS_PATH = CODEX_PATH / "hooks"
 
-GITHUB_SKILL_PATH = SKILLS_PATH / "github" / "SKILL.md"
+GITHUB_SKILL_PATH = SKILLS_PATH / "SKILL.md"
 
 
 # Codex 설정 =================================================================
