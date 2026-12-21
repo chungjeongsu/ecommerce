@@ -19,7 +19,7 @@ description: 승인된 Task의 Git 세션에서 worktree와 브랜치를 준비�
 - `main` 대상 PR은 만들지 않는다.
 
 ## 실행
-1. `.worktree/{session ID}/{Task ID}` 형식의 worktree를 반드시 생성한다.
+1. `.worktree/{session ID}/{Task ID 소문자}` 형식의 worktree를 반드시 생성한다.
    - 이미 존재할 시 해당 워크트리를 이용하고 바로 2번으로 넘어간다.
    
 2. 계획 브랜치의 현재 HEAD에서 이 Task의 `{부모 브랜치}-{Task ID 소문자}` 형식의 브랜치를 해당 워크트리에서 생성한다.
