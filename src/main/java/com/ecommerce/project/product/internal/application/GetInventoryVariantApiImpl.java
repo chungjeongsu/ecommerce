@@ -5,7 +5,9 @@ import com.ecommerce.project.product.api.GetInventoryVariantApi;
 import com.ecommerce.project.product.api.request.GetInventoryVariantReq;
 import com.ecommerce.project.product.api.response.GetInventoryVariantRes;
 import com.ecommerce.project.product.internal.domain.Product;
+import com.ecommerce.project.product.internal.domain.ProductStatus;
 import com.ecommerce.project.product.internal.domain.Variant;
+import com.ecommerce.project.product.internal.domain.VariantStatus;
 import com.ecommerce.project.product.internal.exception.ProductErrorCode;
 import com.ecommerce.project.product.internal.persist.ProductRepository;
 import lombok.RequiredArgsConstructor;
@@ -20,15 +22,16 @@ public class GetInventoryVariantApiImpl implements GetInventoryVariantApi {
     @Override
     @Transactional(readOnly = true)
     public GetInventoryVariantRes execute(final GetInventoryVariantReq request) {
-        Long variantId = request == null ? null : request.variantId();
-        if (variantId == null || variantId <= 0) {
+        if (request == null || request.variantId() == null || request.variantId() <= 0) {
             throw new BusinessException(ProductErrorCode.VARIANT_NOT_FOUND);
         }
-        Product product = productRepository.findByVariantId(variantId)
+        Product product = productRepository.findByVariantId(request.variantId())
                 .orElseThrow(() -> new BusinessException(ProductErrorCode.VARIANT_NOT_FOUND));
         Variant variant = product.getVariants().stream()
-                .filter(candidate -> variantId.equals(candidate.getId()))
+                .filter(candidate -> request.variantId().equals(candidate.getId()))
                 .findFirst().orElseThrow(() -> new BusinessException(ProductErrorCode.VARIANT_NOT_FOUND));
-        return new GetInventoryVariantRes(product.getSellerId(), product.isOnSale(), variant.isActive());
+        return new GetInventoryVariantRes(product.getSellerId(),
+                product.getStatus() == ProductStatus.ON_SALE,
+                variant.getStatus() == VariantStatus.ACTIVE);
     }
 }
