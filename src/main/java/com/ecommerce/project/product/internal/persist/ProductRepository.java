@@ -26,4 +26,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                where variant.id = :variantId
                """)
     Optional<Product> findByVariantIdForChange(@Param("variantId") Long variantId);
+
+    @Query("select product from Product product join product.variants variant where variant.id = :variantId")
+    Optional<Product> findByVariantId(@Param("variantId") Long variantId);
 }
