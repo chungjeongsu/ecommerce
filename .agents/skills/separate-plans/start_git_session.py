@@ -78,6 +78,8 @@ from harness.domain.TaskDependencyPolicy import TaskDependencyPolicy
 def main(session_id, task_id):
     parent_branch = get_current_branch()
 
+    WORKTREE_PATH.mkdir(parents=True, exist_ok=True)
+
     update_task_status_in_progress(session_id, task_id, parent_branch)
 
     return start_git_session(session_id, task_id, parent_branch)
