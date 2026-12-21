@@ -14,7 +14,7 @@ SCRIPT_PATH = Path(__file__).resolve().parent
 
 AGENTS_PATH = REPOSITORY_PATH / ".agents"
 OUTPUT_PATH = AGENTS_PATH / "output"
-SKILLS_PATH = AGENTS_PATH / "skills"
+SKILLS_PATH = AGENTS_PATH / "skills" / "github"
 
 CODEX_PATH = REPOSITORY_PATH / ".codex"
 HOOKS_PATH = CODEX_PATH / "hooks"
