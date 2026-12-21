@@ -92,7 +92,7 @@ def update_task_status_in_progress(session_id, task_id, parent_branch):
         repository = SQLiteTaskRepository(connection)
 
         task = validate_task(repository, session_id, task_id, plan_hash)
-        task_branch = f"{parent_branch}/{task_id.lower()}"
+        task_branch = f"{parent_branch}-{task_id.lower()}"
         task.change_status_to_in_progress(task_branch)
         repository.save_task(task)
 

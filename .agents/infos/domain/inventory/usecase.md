@@ -10,7 +10,7 @@ description: Inventory 유스케이스의 규칙 및 행위별 적용 규칙을 
 - [INV-UC-001] 요청한 판매자가 재고를 생성할 권한을 가져야 한다.
 - [INV-UC-002] 연결된 Variant가 존재해야 한다.
 - [INV-UC-003] 하나의 Variant에는 하나의 Inventory만 연결할 수 있다.
-- [INV-UC-004] 해당 Variant에 Inventory가 이미 존재하면 새로 생성하지 않고 기존 Inventory를 재사용한다.
+- [INV-UC-004] 해당 Variant에 Inventory가 이미 존재하면 새로 생성하지 않고 예외를 반환한다.
 - [INV-UC-005] `STOPPED` Variant의 Inventory는 판매 재개를 위해 생성할 수 있으며 `CLOSED` 상태로 시작한다.
 - [INV-UC-006] Variant가 `ACTIVE`로 전환되면 기존 Inventory를 `ACTIVE`로 재사용한다.
 
@@ -25,7 +25,7 @@ description: Inventory 유스케이스의 규칙 및 행위별 적용 규칙을 
 - [INV-UC-014] `ACTIVE` Inventory만 신규 예약을 생성할 수 있다.
 - [INV-UC-015] 하나의 주문에 속한 재고 예약은 모두 성공하거나 모두 실패해야 한다.
 - [INV-UC-016] 여러 Inventory 중 하나라도 예약에 실패하면 이미 생성된 해당 주문의 예약을 모두 해제하고 전체 예약을 실패 처리한다.
-- [INV-UC-017] 동일 주문·주문 항목·Inventory에 이미 예약이 있으면 중복 예약하지 않고 비즈니스 예외를 반환한다.
+- [INV-UC-017] 동일 주문·Inventory에 이미 예약이 있으면 중복 예약하지 않고 비즈니스 예외를 반환한다.
 - [INV-UC-018] 별도의 멱등키 기반 재처리 규칙은 현재 범위에 포함하지 않는다.
 
 - [INV-UC-019] 결제 최종 성공이 확인된 예약만 확정할 수 있다.

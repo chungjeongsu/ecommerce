@@ -18,7 +18,7 @@ Git 세션은 승인이나 Task 상태를 직접 변경하지 않는다.
 - `main` 대상 PR은 만들지 않는다.
 
 ## 실행
-1. 계획 브랜치의 현재 HEAD에서 이 Task의 `{부모 브랜치}/{Task ID 소문자}` 형식의 브랜치와 `.worktree/{Task ID}` 형식의 worktree를 준비한다.
+1. 계획 브랜치의 현재 HEAD에서 이 Task의 `{부모 브랜치}-{Task ID 소문자}` 형식의 브랜치와 `.worktree/{Task ID}` 형식의 worktree를 준비한다.
    - 기존 자원이 있다면 소속 저장소와 Task가 일치하는지 확인한다.
    - 다른 작업을 덮어쓰지 않는다.
 

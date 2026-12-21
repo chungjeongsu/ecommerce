@@ -125,7 +125,7 @@ def validate_task_worktree(git, task_id):
 # 현재 기대되는 브랜치와 실제 구현 세션을 만들 브랜치가 맞는지 검증
 def validate_task_branch(git, worktree, parent_branch, task_id):
     branch = git.get_current_branch(worktree)
-    expected_branch = f"{parent_branch}/{task_id.lower()}"
+    expected_branch = f"{parent_branch}-{task_id.lower()}"
 
     if branch != expected_branch:
         raise ValueError("올바른 Task 브랜치가 아닙니다.")
