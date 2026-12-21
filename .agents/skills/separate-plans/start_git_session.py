@@ -57,7 +57,10 @@ PROMPT_TEMPLATE = (
     "당신은 {task_id}의 Git 세션입니다. "
     "계획 브랜치는 {parent_branch}입니다. "
     "{skill_path}를 읽고 Git 세션 절차를 따르세요. "
-    "{output_path}/{session_id}에서 해당 Task 계획을 읽으세요."
+    "{output_path}/{session_id}에서 해당 Task 계획을 읽으세요. "
+    "깃 세션을 시작한 뒤 시작 사실만 보고하고 종료하지 마세요. "
+    "깃 세션 프로세스가 끝날 때까지 기다리세요. "
+    "TASK가 완료 상태로 기록된 것을 확인한 뒤, 모든 TASK가 수행됐거나, 더이상 수행할 수 없을 시 종료하세요."
 )
 
 
