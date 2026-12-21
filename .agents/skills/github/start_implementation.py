@@ -166,7 +166,7 @@ def start_implementation_session(session_id, task_id, task_branch, worktree):
     return subprocess.run(
         [
             *CODEX_COMMAND,
-            "-C", trust_config,
+            "-c", trust_config,
             "-C", str(worktree),
             prompt,
         ],
