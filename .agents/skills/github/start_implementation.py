@@ -68,18 +68,18 @@ from harness.domain.task import TaskStatus
 
 # 메인 로직 ===================================================================
 def main():
-        print("HOME:", os.environ.get("HOME"), flush=True)
-        print("CODEX_HOME:", os.environ.get("CODEX_HOME"), flush=True)
-        print("CWD:", Path.cwd(), flush=True)
+    print("HOME:", os.environ.get("HOME"), flush=True)
+    print("CODEX_HOME:", os.environ.get("CODEX_HOME"), flush=True)
+    print("CWD:", Path.cwd(), flush=True)
 
-        probe = REPOSITORY_PATH / ".sandbox-probe"
+    probe = REPOSITORY_PATH / ".sandbox-probe"
 
-        try:
-            probe.touch(exist_ok=False)
-            probe.unlink()
-            print("ROOT WRITE: SUCCESS", flush=True)
-        except OSError as e:
-            print(f"ROOT WRITE: FAILED - {e}", flush=True)
+    try:
+        probe.touch(exist_ok=False)
+        probe.unlink()
+        print("ROOT WRITE: SUCCESS", flush=True)
+    except OSError as e:
+        print(f"ROOT WRITE: FAILED - {e}", flush=True)
 
     session_id = os.environ[ENV_PARENT_SESSION_ID]
     parent_branch = os.environ[ENV_PARENT_BRANCH]
