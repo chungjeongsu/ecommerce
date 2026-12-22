@@ -195,7 +195,8 @@ def start_publish_session(task, parent_branch, worktree):
         env=environment,
         capture_output=True,
         text=True,
-        check=False,
+        check=False
+    )
 
     print("[INFO] Publish Agent 실행 종료", file=sys.stderr, flush=True)
     return result
