@@ -75,8 +75,8 @@ enabled = true
 ":slash_tmp" = "write"
 "/home/wjdwlgh2000/.config/gh" = "write"
 
-[permissions.publish.filesystem.":workspace_roots"]
+[permissions.master.filesystem.":workspace_roots"]
 ".git" = "write"
 
-[permissions.publish.network]
+[permissions.master.network]
 enabled = true
