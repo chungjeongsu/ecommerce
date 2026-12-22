@@ -30,7 +30,6 @@ enabled = false
 [permissions.implementation.filesystem]
 ":root" = "read"
 ":slash_tmp" = "write"
-"/var/run/docker.sock" = "write"
 
 [permissions.implementation.filesystem.":workspace_roots"]
 "." = "write"
