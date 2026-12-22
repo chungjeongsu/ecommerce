@@ -13,7 +13,7 @@ OUTPUT_PATH = REPOSITORY_PATH / ".agents/output"
 SKILLS_PATH = REPOSITORY_PATH / ".agents/skills"
 ORCHESTRATION_SKILL_PATH = SKILLS_PATH / "orchestration/SKILL.md"
 
-MODEL = "gpt-6-sol"
+MODEL = "gpt-6.1-terra"
 PERMISSIONS = 'default_permissions="orchestration"'
 SESSION_TYPE = "orchestration"
 
