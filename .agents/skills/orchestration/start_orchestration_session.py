@@ -54,9 +54,7 @@ def main(session_id):
         "session_id": session_id,
         "completed": completed,
         "tasks": serialize_tasks(tasks),
-        "exit_code": exit_code,
-        "agent_output": result.stdout.strip(),
-        "error_output": result.stderr.strip(),
+        "exit_code": exit_code
     }, ensure_ascii=False))
 
     return exit_code
