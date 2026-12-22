@@ -126,7 +126,8 @@ def start_review_session(task, parent_branch, worktree, instruction):
         f"계획 경로: {OUTPUT_PATH / task.session_id}\n"
         f"부모 브랜치: {parent_branch}\n"
         f"Task 브랜치: {task.branch}\n"
-        "현재 Worktree의 구현 결과를 검토하세요.\n"
+        f"검토 대상 Worktree: {worktree}\n"
+        "지정된 Worktree의 구현 결과를 검토하세요.\n"
         "커밋된 변경뿐 아니라 미커밋 및 미추적 파일도 검토하세요.\n"
         f"추가 검토 요청: {instruction}\n"
         "코드를 직접 수정하지 마세요.\n"
@@ -136,10 +137,10 @@ def start_review_session(task, parent_branch, worktree, instruction):
     return subprocess.run(
         [
             *CODEX_COMMAND,
-            "-C", str(worktree),
+            "-C", str(REPOSITORY_PATH),
             prompt,
         ],
-        cwd=worktree,
+        cwd=REPOSITORY_PATH,
         env=environment,
         capture_output=True,
         text=True,
