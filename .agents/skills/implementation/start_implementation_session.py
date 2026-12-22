@@ -157,6 +157,7 @@ def validate_branch(worktree, task_branch):
 def start_implementation_session(task, worktree, instruction):
     environment = {
         **os.environ,
+        "GRADLE_USER_HOME": "/tmp/gradle-home",
         "CODEX_SESSION_TYPE": SESSION_TYPE,
         "CODEX_PARENT_SESSION_ID": task.session_id,
         "CODEX_TASK_ID": task.id,
