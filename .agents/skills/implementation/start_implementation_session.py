@@ -17,10 +17,11 @@ SEPARATE_PLANS_PATH = SKILLS_PATH / "separate-plans"
 IMPLEMENTATION_SKILL_PATH = SKILLS_PATH / "implementation/SKILL.md"
 
 MODEL = "gpt-6-luna"
+MODEL_REASONING_EFFORT = '"model_reasoning_effort="xhigh"'
 PERMISSIONS = 'default_permissions="implementation"'
 SESSION_TYPE = "implementation"
 
-CODEX_COMMAND = ("codex", "exec", "--trust", "-c", PERMISSIONS, "--model", MODEL)
+CODEX_COMMAND = ("codex", "exec", "--trust", "-c", PERMISSIONS, "--model", MODEL, "-c", MODEL_REASONING_EFFORT)
 
 
 # 모듈 import ================================================================
