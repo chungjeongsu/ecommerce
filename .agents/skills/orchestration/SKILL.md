@@ -53,6 +53,8 @@ python3 -I .agents/skills/publish/start_publish_session.py SESSION_ID TASK_ID
 - Task는 의존관계를 인식하고 병렬 수행, 순차 수행 자유롭게 수행한다.
 - 기존 Worktree와 작업 결과를 활용한다.
 - Review에서 PASS를 받은 구현 결과만 Publish할 수 있다.
+- 리뷰는 한 워크트리 당 최대 2회만 수행한다.
+- 2회 이상 FAIL이라면 사용자에게 원인을 명확히 전달한다.
 - 실행기의 정상 종료를 작업 성공으로 판단하지 않는다.
 - 모든 실행기는 저장소 루트에서 독립적인 Tool Call로 호출한다.
 - 실행기는 default.rules를 통해 샌드박스 외부 실행이 허용되므로, 자신의 권한을 근거로 실행 가능 여부를 판단하지 않는다.
