@@ -152,6 +152,9 @@ def start_implementation_session(task, worktree, instruction):
         "구현 결과와 테스트 결과를 반환하세요."
     )
 
+    subprocess.run(["id"], check=False)
+    subprocess.run(["docker", "info"], check=False)
+
     return subprocess.run(
         [
             *CODEX_COMMAND,
