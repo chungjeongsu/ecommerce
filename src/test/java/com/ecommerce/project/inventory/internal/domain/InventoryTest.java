@@ -22,6 +22,20 @@ class InventoryTest {
     }
 
     @Test
+    @DisplayName("중지된 Variant의 재고는 종료 상태로 생성할 수 있다")
+    void stopped_variant_inventory_starts_closed() {
+        // given
+        Inventory inventory = Inventory.of(1L, 0, InventoryStatus.CLOSED);
+
+        // when
+        InventoryStatus status = inventory.getStatus();
+
+        // then
+        assertEquals(InventoryStatus.CLOSED, status);
+        assertEquals(0, inventory.getTotalQuantity());
+    }
+
+    @Test
     @DisplayName("총 재고 수량은 0 이상이어야 한다")
     void total_quantity_must_not_be_negative() {
         // given
