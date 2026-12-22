@@ -1,4 +1,5 @@
 import json
+import traceback
 import subprocess
 import sys
 from pathlib import Path
@@ -25,17 +26,33 @@ from output_parser import OutputParser
 
 # 메인 로직 ==================================================================
 def main(session_id, task_id):
+    print("[INFO] Workspace 준비 시작", file=sys.stderr, flush=True)
+    print(f"[INFO] Session ID: {session_id}", file=sys.stderr, flush=True)
+    print(f"[INFO] Task ID: {task_id}", file=sys.stderr, flush=True)
+
     task = get_task(session_id, task_id)
+
+    print(f"[INFO] TASK 검증 완료: {task.status.value}", file=sys.stderr, flush=True)
 
     parent_branch = get_current_branch()
     task_branch = f"{parent_branch}-{task_id.lower()}"
     worktree = WORKTREE_PATH / session_id / task_id.lower()
 
+    print(f"[INFO] Parent Branch: {parent_branch}", file=sys.stderr, flush=True)
+    print(f"[INFO] Task Branch: {task_branch}", file=sys.stderr, flush=True)
+    print(f"[INFO] Worktree: {worktree}", file=sys.stderr, flush=True)
+
     validate_workspace(task_branch, worktree)
+
+    print("[INFO] Workspace 검증 완료", file=sys.stderr, flush=True)
 
     create_worktree(parent_branch, task_branch, worktree)
 
+    print("[INFO] Worktree 생성 완료", file=sys.stderr, flush=True)
+
     update_task_status(task, task_branch)
+
+    print(f"[INFO] TASK 상태 변경 완료: {task.status.value}", file=sys.stderr, flush=True)
 
     print(json.dumps({
         "success": True,
@@ -132,12 +149,17 @@ def validate_workspace(task_branch, worktree):
 def create_worktree(parent_branch, task_branch, worktree):
     worktree.parent.mkdir(parents=True, exist_ok=True)
 
+    print("[INFO] git fetch origin 실행", file=sys.stderr, flush=True)
+
     subprocess.run(
         ["git", "fetch", "origin"],
         cwd=REPOSITORY_PATH,
         stdout=sys.stderr,
         check=True,
     )
+
+    print("[INFO] git fetch 완료", file=sys.stderr, flush=True)
+    print(f"[INFO] Worktree 생성 시작: {task_branch}", file=sys.stderr, flush=True)
 
     subprocess.run(
         [
@@ -158,6 +180,8 @@ if __name__ == "__main__":
         sys.exit(main(*sys.argv[1:]))
 
     except Exception as e:
+        traceback.print_exc(file=sys.stderr)
+
         print(json.dumps({
             "success": False,
             "exit_code": 1,

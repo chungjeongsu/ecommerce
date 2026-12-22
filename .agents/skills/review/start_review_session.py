@@ -1,5 +1,6 @@
 import json
 import os
+import traceback
 import subprocess
 import sys
 from pathlib import Path
@@ -43,18 +44,39 @@ from repository import GitClient
 
 # 메인 로직 ==================================================================
 def main(session_id, task_id, instruction=""):
+    print("[INFO] Review 실행 시작", file=sys.stderr, flush=True)
+    print(f"[INFO] Session ID: {session_id}", file=sys.stderr, flush=True)
+    print(f"[INFO] Task ID: {task_id}", file=sys.stderr, flush=True)
+
     task = get_task(session_id, task_id)
 
+    print(f"[INFO] 현재 TASK 상태: {task.status.value}", file=sys.stderr, flush=True)
+
     validate_task(task)
+
+    print("[INFO] TASK 상태 및 승인 계획 검증 완료", file=sys.stderr, flush=True)
 
     git = GitClient()
 
     parent_branch = git.get_current_branch(REPOSITORY_PATH)
     worktree = WORKTREE_PATH / session_id / task_id.lower()
 
+    print(f"[INFO] Parent Branch: {parent_branch}", file=sys.stderr, flush=True)
+    print(f"[INFO] Task Branch: {task.branch}", file=sys.stderr, flush=True)
+    print(f"[INFO] Worktree: {worktree}", file=sys.stderr, flush=True)
+
     validate_workspace(git, task, parent_branch, worktree)
 
+    print("[INFO] Workspace 검증 완료", file=sys.stderr, flush=True)
+
     result = start_review_session(task, parent_branch, worktree, instruction)
+
+    print(f"[INFO] Codex 종료 코드: {result.returncode}", file=sys.stderr, flush=True)
+
+    if result.returncode != 0:
+        print("[ERROR] Review Agent 비정상 종료", file=sys.stderr, flush=True)
+    else:
+        print("[INFO] Review Agent 정상 종료. 검토 결과 확인 필요", file=sys.stderr, flush=True)
 
     print(json.dumps({
         "success": result.returncode == 0,
@@ -136,18 +158,32 @@ def start_review_session(task, parent_branch, worktree, instruction):
         "PASS 또는 FAIL과 구체적인 검토 결과를 반환하세요."
     )
 
-    return subprocess.run(
-        [
-            *CODEX_COMMAND,
-            "-C", str(REPOSITORY_PATH),
-            prompt,
-        ],
-        cwd=REPOSITORY_PATH,
-        env=environment,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+        print(f"[INFO] Model: {MODEL}", file=sys.stderr, flush=True)
+        print(f"[INFO] Permissions: {PERMISSIONS}", file=sys.stderr, flush=True)
+        print(f"[INFO] Agent 실행 경로: {REPOSITORY_PATH}", file=sys.stderr, flush=True)
+        print(f"[INFO] 검토 대상 Worktree: {relative_worktree}", file=sys.stderr, flush=True)
+
+        if instruction:
+            print(f"[INFO] 추가 검토 요청: {instruction}", file=sys.stderr, flush=True)
+
+        print("[INFO] Review Agent 실행 시작", file=sys.stderr, flush=True)
+
+        result = subprocess.run(
+            [
+                *CODEX_COMMAND,
+                "-C", str(REPOSITORY_PATH),
+                prompt,
+            ],
+            cwd=REPOSITORY_PATH,
+            env=environment,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+        print("[INFO] Review Agent 실행 종료", file=sys.stderr, flush=True)
+
+        return result
 
 
 # 진입점 =====================================================================
@@ -156,6 +192,10 @@ if __name__ == "__main__":
         sys.exit(main(*sys.argv[1:]))
 
     except Exception as e:
+        print("[ERROR] Review 실행 실패", file=sys.stderr, flush=True)
+
+        traceback.print_exc(file=sys.stderr)
+
         print(json.dumps({
             "success": False,
             "exit_code": 1,

@@ -1,5 +1,6 @@
 import json
 import os
+import traceback
 import subprocess
 import sys
 from pathlib import Path
@@ -35,14 +36,28 @@ from output_parser import OutputParser
 
 # 메인 로직 ==================================================================
 def main(session_id, task_id, instruction=""):
+    print(f"[INFO] Implementation 실행 시작", flush=True)
+    print(f"[INFO] Session ID: {session_id}", flush=True)
+    print(f"[INFO] Task ID: {task_id}", flush=True)
+    print(f"[INFO] 추가 요청: {instruction}", flush=True)
+
     task = get_task(session_id, task_id)
+
+    print(f"[INFO] TASK 검증 완료: {task.status.value}", flush=True)
 
     worktree = WORKTREE_PATH / session_id / task_id.lower()
 
+    print(f"[INFO] Worktree: {worktree}", flush=True)
+
     validate_worktree(worktree)
+    print("[INFO] Worktree 검증 완료", flush=True)
+
     validate_branch(worktree, task.branch)
+    print(f"[INFO] Branch 검증 완료: {task.branch}", flush=True)
 
     result = start_implementation_session(task, worktree, instruction)
+
+    print(f"[INFO] Codex 종료 코드: {result.returncode}", flush=True)
 
     print(json.dumps({
         "success": result.returncode == 0,
@@ -53,6 +68,7 @@ def main(session_id, task_id, instruction=""):
         "status": task.status.value,
         "exit_code": result.returncode,
         "agent_output": result.stdout.strip(),
+        "error_output": result.stderr.strip(),
     }, ensure_ascii=False))
 
     return result.returncode
@@ -74,20 +90,25 @@ def validate_task(repository, session_id, task_id):
     if task is None:
         raise ValueError("존재하지 않는 TASK입니다.")
 
+    print(f"[INFO] TASK 조회 완료: {task.id}", flush=True)
+    print(f"[INFO] TASK 상태: {task.status.value}", flush=True)
+
     if task.status != TaskStatus.IN_PROGRESS:
         raise ValueError("IN_PROGRESS 상태의 TASK만 실행할 수 있습니다.")
 
     tasks = repository.list_tasks(session_id)
 
     TaskDependencyPolicy().ensure_executable(task, tasks)
+    print("[INFO] 선행 TASK 의존 관계 검증 완료", flush=True)
 
     plan_hash = OutputParser().get_plan_hash(session_id, task_id, OUTPUT_PATH)
 
     if task.plan_hash != plan_hash:
         raise ValueError("승인 이후 계획이 변경되었습니다.")
 
-    return task
+    print("[INFO] 승인 계획 Hash 검증 완료", flush=True)
 
+    return task
 
 # Worktree 검증 ===============================================================
 def validate_worktree(worktree):
@@ -155,18 +176,32 @@ def start_implementation_session(task, worktree, instruction):
     subprocess.run(["id"], check=False)
     subprocess.run(["docker", "info"], check=False)
 
-    return subprocess.run(
-        [
-            *CODEX_COMMAND,
-            "-C", str(worktree),
-            prompt,
-        ],
+    command = [
+        *CODEX_COMMAND,
+        "-C", str(worktree),
+        prompt,
+    ]
+
+    print("[INFO] Implementation Agent 실행 준비", flush=True)
+    print(f"[INFO] Worktree: {worktree}", flush=True)
+    print(f"[INFO] Model: {MODEL}", flush=True)
+    print(f"[INFO] Permissions: {PERMISSIONS}", flush=True)
+    print(f"[INFO] Prompt:\n{prompt}", flush=True)
+
+    print("[INFO] Implementation Agent 실행 시작", flush=True)
+
+    result = subprocess.run(
+        command,
         cwd=worktree,
         env=environment,
         capture_output=True,
         text=True,
         check=False,
     )
+
+    print("[INFO] Implementation Agent 실행 종료", flush=True)
+
+    return result
 
 
 # 진입점 =====================================================================
@@ -175,6 +210,10 @@ if __name__ == "__main__":
         sys.exit(main(*sys.argv[1:]))
 
     except Exception as e:
+        print("[ERROR] Implementation 실행 실패", flush=True)
+
+        traceback.print_exc(file=sys.stderr)
+
         print(json.dumps({
             "success": False,
             "exit_code": 1,

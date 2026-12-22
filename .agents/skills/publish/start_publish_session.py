@@ -1,5 +1,6 @@
 import json
 import os
+import traceback
 import subprocess
 import sys
 from pathlib import Path
@@ -43,25 +44,55 @@ from repository import GitClient
 
 # 메인 로직 ==================================================================
 def main(session_id, task_id):
+    print("[INFO] Publish 실행 시작", file=sys.stderr, flush=True)
+    print(f"[INFO] Session ID: {session_id}", file=sys.stderr, flush=True)
+    print(f"[INFO] Task ID: {task_id}", file=sys.stderr, flush=True)
+
     task = get_task(session_id, task_id)
 
+    print(f"[INFO] 현재 TASK 상태: {task.status.value}", file=sys.stderr, flush=True)
+
     validate_task(task)
+
+    print("[INFO] TASK 상태 및 승인 계획 검증 완료", file=sys.stderr, flush=True)
 
     git = GitClient()
 
     parent_branch = git.get_current_branch(REPOSITORY_PATH)
     worktree = WORKTREE_PATH / session_id / task_id.lower()
 
+    print(f"[INFO] Parent Branch: {parent_branch}", file=sys.stderr, flush=True)
+    print(f"[INFO] Task Branch: {task.branch}", file=sys.stderr, flush=True)
+    print(f"[INFO] Worktree: {worktree}", file=sys.stderr, flush=True)
+
     validate_workspace(git, task, parent_branch, worktree)
 
+    print("[INFO] Workspace 검증 완료", file=sys.stderr, flush=True)
+
     result = start_publish_session(task, parent_branch, worktree)
+
+    print(f"[INFO] Codex 종료 코드: {result.returncode}", file=sys.stderr, flush=True)
+
+    print("[INFO] DB에서 최신 TASK 상태 조회", file=sys.stderr, flush=True)
 
     completed_task = get_task(session_id, task_id)
 
     completed = completed_task.status == TaskStatus.COMPLETED
 
+    print(f"[INFO] 최종 TASK 상태: {completed_task.status.value}", file=sys.stderr, flush=True)
+    print(f"[INFO] PR Number: {completed_task.pr_number}", file=sys.stderr, flush=True)
+
     success = result.returncode == 0 and completed
     exit_code = 0 if success else 1
+
+    if result.returncode != 0:
+        print("[ERROR] Publish Agent 비정상 종료", file=sys.stderr, flush=True)
+
+    if not completed:
+        print("[ERROR] TASK가 COMPLETED 상태로 전환되지 않았습니다.",file=sys.stderr, flush=True)
+
+    if success:
+        print("[INFO] Publish 실행 성공", file=sys.stderr, flush=True)
 
     print(json.dumps({
         "success": success,
@@ -149,18 +180,27 @@ def start_publish_session(task, parent_branch, worktree):
         "작업 결과를 반환하세요."
     )
 
-    return subprocess.run(
-        [
-            *CODEX_COMMAND,
-            "-C", str(REPOSITORY_PATH),
-            prompt,
-        ],
-        cwd=REPOSITORY_PATH,
-        env=environment,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+        print(f"[INFO] Model: {MODEL}", file=sys.stderr, flush=True)
+        print(f"[INFO] Permissions: {PERMISSIONS}", file=sys.stderr, flush=True)
+        print(f"[INFO] Agent 실행 경로: {REPOSITORY_PATH}", file=sys.stderr, flush=True)
+        print("[INFO] Publish Agent 실행 시작", file=sys.stderr, flush=True)
+
+        result = subprocess.run(
+            [
+                *CODEX_COMMAND,
+                "-C", str(REPOSITORY_PATH),
+                prompt,
+            ],
+            cwd=REPOSITORY_PATH,
+            env=environment,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+        print("[INFO] Publish Agent 실행 종료", file=sys.stderr, flush=True)
+
+        return result
 
 
 # 진입점 =====================================================================
@@ -169,6 +209,11 @@ if __name__ == "__main__":
         sys.exit(main(*sys.argv[1:]))
 
     except Exception as e:
+        print("[ERROR] Publish 실행 실패",
+              file=sys.stderr, flush=True)
+
+        traceback.print_exc(file=sys.stderr)
+
         print(json.dumps({
             "success": False,
             "exit_code": 1,
@@ -176,4 +221,4 @@ if __name__ == "__main__":
             "error_output": str(e),
         }, ensure_ascii=False))
 
-        sys.exit(1)))
+        sys.exit(1)
