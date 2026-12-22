@@ -31,7 +31,7 @@ description: 승인된 Task의 Git 세션에서 worktree와 브랜치를 준비�
 4. [중요!!] 구현 세션 시작 스크립트는 반드시 독립적인 Tool Call로 실행한다. 다른 명령어와 &&, ||, ; 또는 파이프로 연결하지 않는다.
 
    ```bash
-    python3 -I .agents/skills/github/start_implementation.py
+    python3 -I .agents/skills/github/start_implementation_session.py
     ```
    - 구현 세션에는 코드 수정·테스트·빌드 결과를 요청한다.
    - 커밋·푸시·PR·병합은 Git 세션이 맡는다.
