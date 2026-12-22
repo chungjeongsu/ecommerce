@@ -180,27 +180,25 @@ def start_publish_session(task, parent_branch, worktree):
         "작업 결과를 반환하세요."
     )
 
-        print(f"[INFO] Model: {MODEL}", file=sys.stderr, flush=True)
-        print(f"[INFO] Permissions: {PERMISSIONS}", file=sys.stderr, flush=True)
-        print(f"[INFO] Agent 실행 경로: {REPOSITORY_PATH}", file=sys.stderr, flush=True)
-        print("[INFO] Publish Agent 실행 시작", file=sys.stderr, flush=True)
+    print(f"[INFO] Model: {MODEL}", file=sys.stderr, flush=True)
+    print(f"[INFO] Permissions: {PERMISSIONS}", file=sys.stderr, flush=True)
+    print(f"[INFO] Agent 실행 경로: {REPOSITORY_PATH}", file=sys.stderr, flush=True)
+    print("[INFO] Publish Agent 실행 시작", file=sys.stderr, flush=True)
 
-        result = subprocess.run(
-            [
-                *CODEX_COMMAND,
-                "-C", str(REPOSITORY_PATH),
-                prompt,
-            ],
-            cwd=REPOSITORY_PATH,
-            env=environment,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+    result = subprocess.run(
+        [
+            *CODEX_COMMAND,
+            "-C", str(REPOSITORY_PATH),
+            prompt,
+        ],
+        cwd=REPOSITORY_PATH,
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
 
-        print("[INFO] Publish Agent 실행 종료", file=sys.stderr, flush=True)
-
-        return result
+    print("[INFO] Publish Agent 실행 종료", file=sys.stderr, flush=True)
+    return result
 
 
 # 진입점 =====================================================================
