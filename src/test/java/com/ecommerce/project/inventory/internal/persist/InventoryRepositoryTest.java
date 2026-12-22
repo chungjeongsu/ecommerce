@@ -2,6 +2,7 @@ package com.ecommerce.project.inventory.internal.persist;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.ecommerce.project.inventory.internal.domain.Inventory;
 import com.ecommerce.project.inventory.internal.domain.InventoryStatus;
@@ -9,6 +10,7 @@ import com.ecommerce.project.support.MySqlDataJpaTest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 
 @MySqlDataJpaTest
 class InventoryRepositoryTest {
@@ -32,5 +34,16 @@ class InventoryRepositoryTest {
         assertEquals(1L, foundInventory.getVariantId());
         assertEquals(10, foundInventory.getTotalQuantity());
         assertEquals(InventoryStatus.ACTIVE, foundInventory.getStatus());
+    }
+
+    @Test
+    @DisplayName("같은 Variant의 Inventory를 두 번 저장할 수 없다")
+    void variant_id_is_unique() {
+        // given
+        inventoryRepository.saveAndFlush(Inventory.of(2L, 10));
+
+        // when & then
+        assertThrows(DataIntegrityViolationException.class,
+                () -> inventoryRepository.saveAndFlush(Inventory.of(2L, 20)));
     }
 }
