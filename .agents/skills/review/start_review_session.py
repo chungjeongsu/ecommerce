@@ -158,32 +158,32 @@ def start_review_session(task, parent_branch, worktree, instruction):
         "PASS 또는 FAIL과 구체적인 검토 결과를 반환하세요."
     )
 
-        print(f"[INFO] Model: {MODEL}", file=sys.stderr, flush=True)
-        print(f"[INFO] Permissions: {PERMISSIONS}", file=sys.stderr, flush=True)
-        print(f"[INFO] Agent 실행 경로: {REPOSITORY_PATH}", file=sys.stderr, flush=True)
-        print(f"[INFO] 검토 대상 Worktree: {relative_worktree}", file=sys.stderr, flush=True)
+    print(f"[INFO] Model: {MODEL}", file=sys.stderr, flush=True)
+    print(f"[INFO] Permissions: {PERMISSIONS}", file=sys.stderr, flush=True)
+    print(f"[INFO] Agent 실행 경로: {REPOSITORY_PATH}", file=sys.stderr, flush=True)
+    print(f"[INFO] 검토 대상 Worktree: {relative_worktree}", file=sys.stderr, flush=True)
 
-        if instruction:
-            print(f"[INFO] 추가 검토 요청: {instruction}", file=sys.stderr, flush=True)
+    if instruction:
+        print(f"[INFO] 추가 검토 요청: {instruction}", file=sys.stderr, flush=True)
 
-        print("[INFO] Review Agent 실행 시작", file=sys.stderr, flush=True)
+    print("[INFO] Review Agent 실행 시작", file=sys.stderr, flush=True)
 
-        result = subprocess.run(
-            [
-                *CODEX_COMMAND,
-                "-C", str(REPOSITORY_PATH),
-                prompt,
-            ],
-            cwd=REPOSITORY_PATH,
-            env=environment,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+    result = subprocess.run(
+        [
+            *CODEX_COMMAND,
+            "-C", str(REPOSITORY_PATH),
+            prompt,
+        ],
+        cwd=REPOSITORY_PATH,
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
 
-        print("[INFO] Review Agent 실행 종료", file=sys.stderr, flush=True)
+    print("[INFO] Review Agent 실행 종료", file=sys.stderr, flush=True)
 
-        return result
+    return result
 
 
 # 진입점 =====================================================================
