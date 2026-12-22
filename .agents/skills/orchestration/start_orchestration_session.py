@@ -129,7 +129,6 @@ def start_orchestration_session(session_id, tasks):
         ],
         cwd=REPOSITORY_PATH,
         env=environment,
-        capture_output=True,
         text=True,
         check=False,
     )
