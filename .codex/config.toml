@@ -69,3 +69,14 @@ enabled = true
 #git config --global user.email "이메일"
 #gh auth login
 #gh auth setup-git
+
+[permissions.master.filesystem]
+":root" = "write"
+":slash_tmp" = "write"
+"/home/wjdwlgh2000/.config/gh" = "write"
+
+[permissions.publish.filesystem.":workspace_roots"]
+".git" = "write"
+
+[permissions.publish.network]
+enabled = true
