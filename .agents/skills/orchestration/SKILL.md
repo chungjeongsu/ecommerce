@@ -73,6 +73,13 @@ python3 -I .agents/skills/review/start_review_session.py SESSION_ID TASK_ID
 - FAIL이라면 발견된 문제를 Implementation Agent에 전달한다.
 - 코드가 변경되었다면 다시 리뷰를 수행한다.
 
+- Review가 FAIL을 반환하면 실패 원인을 분석한다.
+- 승인된 계획 범위에서 해결 가능한 문제는 Implementation 실행기에
+  구체적인 수정 지시로 전달한다.
+- 재구현 이후 Review를 다시 실행한다.
+- PASS 판정을 받은 경우에만 Publish를 실행한다.
+- 자체적으로 해결할 수 없는 문제나 동일한 실패가 반복되는 경우에만 실행을 중단하고 사용자에게 보고한다.
+
 ### 4. Publish
 
 ```bash
