@@ -42,10 +42,10 @@ public class Inventory {
     private List<InventoryReservation> reservations = new ArrayList<>();
 
     @Builder(access = AccessLevel.PRIVATE)
-    private Inventory(final Long variantId, final int totalQuantity) {
+    private Inventory(final Long variantId, final int totalQuantity, final InventoryStatus status) {
         this.variantId = validateVariantId(variantId);
         this.totalQuantity = validateTotalQuantity(totalQuantity);
-        this.status = InventoryStatus.ACTIVE;
+        this.status = java.util.Objects.requireNonNull(status, "재고 상태는 필수입니다.");
     }
 
     public InventoryReservation reserve(final Long orderId, final Long orderItemId, final int quantity) {
@@ -69,6 +69,19 @@ public class Inventory {
         reservation.release();
     }
 
+    public void changeTotalQuantity(final int totalQuantity) {
+        ensureActive();
+        int validatedTotalQuantity = validateTotalQuantity(totalQuantity);
+        if (validatedTotalQuantity < reservedQuantity()) {
+            throw new IllegalArgumentException("총 재고 수량은 예약 수량보다 적을 수 없습니다.");
+        }
+        this.totalQuantity = validatedTotalQuantity;
+    }
+
+    public int getReservedQuantity() {
+        return reservedQuantity();
+    }
+
     public void close() {
         ensureClosing();
         ensureAllReservationsFinished();
@@ -86,9 +99,14 @@ public class Inventory {
     }
 
     public static Inventory of(final Long variantId, final int totalQuantity) {
+        return of(variantId, totalQuantity, InventoryStatus.ACTIVE);
+    }
+
+    public static Inventory of(final Long variantId, final int totalQuantity, final InventoryStatus status) {
         return Inventory.builder()
                 .variantId(variantId)
                 .totalQuantity(totalQuantity)
+                .status(status)
                 .build();
     }
 
