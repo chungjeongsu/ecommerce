@@ -4,6 +4,7 @@ import traceback
 import subprocess
 import sys
 from pathlib import Path
+from uuid import uuid4
 
 
 # 설정 =======================================================================
@@ -69,7 +70,7 @@ def main(session_id, task_id):
 
     print("[INFO] Workspace 검증 완료", file=sys.stderr, flush=True)
 
-    result = start_publish_session(task, parent_branch, worktree)
+    result, log_path = start_publish_session(task, parent_branch, worktree)
 
     print(f"[INFO] Codex 종료 코드: {result.returncode}", file=sys.stderr, flush=True)
 
@@ -102,8 +103,8 @@ def main(session_id, task_id):
         "pr_number": completed_task.pr_number,
         "status": completed_task.status.value,
         "exit_code": exit_code,
-        "agent_output": result.stdout.strip(),
-        "error_output": result.stderr.strip(),
+        "agent_output": (result.stdout or "").strip(),
+        "log_path": str(log_path),
     }, ensure_ascii=False))
 
     return exit_code
@@ -185,21 +186,27 @@ def start_publish_session(task, parent_branch, worktree):
     print(f"[INFO] Agent 실행 경로: {REPOSITORY_PATH}", file=sys.stderr, flush=True)
     print("[INFO] Publish Agent 실행 시작", file=sys.stderr, flush=True)
 
-    result = subprocess.run(
-        [
-            *CODEX_COMMAND,
-            "-C", str(REPOSITORY_PATH),
-            prompt,
-        ],
-        cwd=REPOSITORY_PATH,
-        env=environment,
-        capture_output=True,
-        text=True,
-        check=False
-    )
+    log_directory = OUTPUT_PATH / task.session_id / "logs"
+    log_directory.mkdir(parents=True, exist_ok=True)
+    log_path = log_directory / f"{task.id}-{SESSION_TYPE}-{uuid4().hex}.log"
+
+    with log_path.open("w", encoding="utf-8") as log:
+        result = subprocess.run(
+            [
+                *CODEX_COMMAND,
+                "-C", str(REPOSITORY_PATH),
+                prompt,
+            ],
+            cwd=REPOSITORY_PATH,
+            env=environment,
+            stdout=subprocess.PIPE,
+            stderr=log,
+            text=True,
+            check=False
+        )
 
     print("[INFO] Publish Agent 실행 종료", file=sys.stderr, flush=True)
-    return result
+    return result, log_path
 
 
 # 진입점 =====================================================================

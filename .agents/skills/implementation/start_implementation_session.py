@@ -4,6 +4,7 @@ import traceback
 import subprocess
 import sys
 from pathlib import Path
+from uuid import uuid4
 
 
 # 설정 =======================================================================
@@ -16,8 +17,8 @@ SKILLS_PATH = REPOSITORY_PATH / ".agents/skills"
 SEPARATE_PLANS_PATH = SKILLS_PATH / "separate-plans"
 IMPLEMENTATION_SKILL_PATH = SKILLS_PATH / "implementation/SKILL.md"
 
-MODEL = "gpt-6-luna"
-MODEL_REASONING_EFFORT = 'model_reasoning_effort="xhigh"'
+MODEL = "gpt-6.1-terra"
+MODEL_REASONING_EFFORT = 'model_reasoning_effort="medium"'
 PERMISSIONS = 'default_permissions="implementation"'
 SESSION_TYPE = "implementation"
 
@@ -56,7 +57,7 @@ def main(session_id, task_id, instruction=""):
     validate_branch(worktree, task.branch)
     print(f"[INFO] Branch 검증 완료: {task.branch}", flush=True)
 
-    result = start_implementation_session(task, worktree, instruction)
+    result, log_path = start_implementation_session(task, worktree, instruction)
 
     print(f"[INFO] Codex 종료 코드: {result.returncode}", flush=True)
 
@@ -68,8 +69,8 @@ def main(session_id, task_id, instruction=""):
         "worktree": str(worktree),
         "status": task.status.value,
         "exit_code": result.returncode,
-        "agent_output": result.stdout.strip(),
-        "error_output": result.stderr.strip(),
+        "agent_output": (result.stdout or "").strip(),
+        "log_path": str(log_path),
     }, ensure_ascii=False))
 
     return result.returncode
@@ -192,18 +193,24 @@ def start_implementation_session(task, worktree, instruction):
 
     print("[INFO] Implementation Agent 실행 시작", flush=True)
 
-    result = subprocess.run(
-        command,
-        cwd=worktree,
-        env=environment,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    log_directory = OUTPUT_PATH / task.session_id / "logs"
+    log_directory.mkdir(parents=True, exist_ok=True)
+    log_path = log_directory / f"{task.id}-{SESSION_TYPE}-{uuid4().hex}.log"
+
+    with log_path.open("w", encoding="utf-8") as log:
+        result = subprocess.run(
+            command,
+            cwd=worktree,
+            env=environment,
+            stdout=subprocess.PIPE,
+            stderr=log,
+            text=True,
+            check=False,
+        )
 
     print("[INFO] Implementation Agent 실행 종료", flush=True)
 
-    return result
+    return result, log_path
 
 
 # 진입점 =====================================================================

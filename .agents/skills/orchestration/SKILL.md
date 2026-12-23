@@ -8,6 +8,7 @@ description: 승인된 모든 Task의 완료를 목표로 실행기와 Agent를 
 - 해당 Session의 모든 승인된 Task를 완수한다.
 - DB에서 모든 Task의 COMPLETED 상태가 확인될 때까지 작업을 지속한다.
 - 여러 방법을 시도해도 스스로 해결할 수 없을때만 사용자에게 보고하고 작업을 종료한다.
+- `.agents/orchestration-execute`에 오케스트레이션에 필요한 정보들을 저장한다.
 
 # Role
 
