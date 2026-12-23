@@ -50,7 +50,7 @@ public class Inventory {
 
     public InventoryReservation reserve(final Long orderId, final Long orderItemId, final int quantity) {
         ensureActive();
-        ensureReservationDoesNotExist(orderId, orderItemId);
+        ensureReservationDoesNotExist(orderId);
         ensureReservableQuantity(quantity);
 
         InventoryReservation reservation = InventoryReservation.of(this, orderId, orderItemId, quantity);
@@ -80,6 +80,14 @@ public class Inventory {
 
     public int getReservedQuantity() {
         return reservedQuantity();
+    }
+
+    public int getAvailableQuantity() {
+        return totalQuantity - reservedQuantity();
+    }
+
+    public boolean hasReservationForOrder(final Long orderId) {
+        return reservations.stream().anyMatch(reservation -> reservation.getOrderId().equals(orderId));
     }
 
     public void close() {
@@ -117,13 +125,6 @@ public class Inventory {
                 .sum();
     }
 
-    private boolean hasReservation(final Long orderId, final Long orderItemId) {
-        return reservations.stream().anyMatch(reservation ->
-                reservation.getOrderId().equals(orderId)
-                        && reservation.getOrderItemId().equals(orderItemId)
-        );
-    }
-
     //불변식======================================
 
     private void ensureActive() {
@@ -144,15 +145,15 @@ public class Inventory {
         }
     }
 
-    private void ensureReservationDoesNotExist(final Long orderId, final Long orderItemId) {
-        if (hasReservation(orderId, orderItemId)) {
+    private void ensureReservationDoesNotExist(final Long orderId) {
+        if (hasReservationForOrder(orderId)) {
             throw new IllegalStateException("동일한 주문의 재고는 중복 예약할 수 없습니다.");
         }
     }
 
     private void ensureReservableQuantity(final int quantity) {
-        int reservableQuantity = reservedQuantity() + validateQuantity(quantity);
-        if (reservableQuantity > totalQuantity) {
+        int validatedQuantity = validateQuantity(quantity);
+        if (validatedQuantity > getAvailableQuantity()) {
             throw new IllegalStateException("예약 수량이 총 재고 수량을 초과할 수 없습니다.");
         }
     }
