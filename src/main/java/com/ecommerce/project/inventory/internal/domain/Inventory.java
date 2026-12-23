@@ -69,6 +69,19 @@ public class Inventory {
         reservation.release();
     }
 
+    public void changeTotalQuantity(final int totalQuantity) {
+        ensureActive();
+        int validatedTotalQuantity = validateTotalQuantity(totalQuantity);
+        if (validatedTotalQuantity < reservedQuantity()) {
+            throw new IllegalArgumentException("총 재고 수량은 예약 수량보다 적을 수 없습니다.");
+        }
+        this.totalQuantity = validatedTotalQuantity;
+    }
+
+    public int getReservedQuantity() {
+        return reservedQuantity();
+    }
+
     public void close() {
         ensureClosing();
         ensureAllReservationsFinished();

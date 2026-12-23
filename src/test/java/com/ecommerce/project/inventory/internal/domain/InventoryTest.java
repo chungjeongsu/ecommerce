@@ -129,6 +129,62 @@ class InventoryTest {
     }
 
     @Test
+    @DisplayName("활성 재고의 총 수량을 늘리거나 예약량 이상으로 줄인다")
+    void changes_total_quantity_without_changing_reservations() {
+        // given
+        Inventory inventory = Inventory.of(1L, 10);
+        InventoryReservation reservation = inventory.reserve(10L, 20L, 3);
+
+        // when
+        inventory.changeTotalQuantity(15);
+        inventory.changeTotalQuantity(8);
+
+        // then
+        assertEquals(8, inventory.getTotalQuantity());
+        assertEquals(3, inventory.getReservedQuantity());
+        assertEquals(InventoryReservationStatus.RESERVED, reservation.getStatus());
+    }
+
+    @Test
+    @DisplayName("예약 수량보다 적은 총 수량으로 변경하지 않고 기존 재고를 보존한다")
+    void does_not_change_total_quantity_below_reserved_quantity() {
+        // given
+        Inventory inventory = Inventory.of(1L, 10);
+        inventory.reserve(10L, 20L, 3);
+
+        // when & then
+        assertThrows(IllegalArgumentException.class, () -> inventory.changeTotalQuantity(2));
+        assertEquals(10, inventory.getTotalQuantity());
+        assertEquals(3, inventory.getReservedQuantity());
+    }
+
+    @Test
+    @DisplayName("총 수량 변경은 0 이상이어야 한다")
+    void changed_total_quantity_must_not_be_negative() {
+        // given
+        Inventory inventory = Inventory.of(1L, 10);
+
+        // when & then
+        assertThrows(IllegalArgumentException.class, () -> inventory.changeTotalQuantity(-1));
+        assertEquals(10, inventory.getTotalQuantity());
+    }
+
+    @Test
+    @DisplayName("마감 또는 종료된 재고의 총 수량을 변경하지 않는다")
+    void cannot_change_total_quantity_when_inventory_is_not_active() {
+        // given
+        Inventory closingInventory = Inventory.of(1L, 10);
+        closingInventory.startClosing();
+        Inventory closedInventory = Inventory.of(2L, 10, InventoryStatus.CLOSED);
+
+        // when & then
+        assertThrows(IllegalStateException.class, () -> closingInventory.changeTotalQuantity(15));
+        assertThrows(IllegalStateException.class, () -> closedInventory.changeTotalQuantity(15));
+        assertEquals(10, closingInventory.getTotalQuantity());
+        assertEquals(10, closedInventory.getTotalQuantity());
+    }
+
+    @Test
     @DisplayName("활성 재고는 마감 중 상태로 전환할 수 있어야 한다")
     void active_inventory_can_start_closing() {
         // given
