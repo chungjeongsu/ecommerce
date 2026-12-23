@@ -88,14 +88,58 @@ class InventoryTest {
     }
 
     @Test
-    @DisplayName("동일한 주문과 주문상품은 중복 예약할 수 없어야 한다")
-    void same_order_item_cannot_be_reserved_twice() {
+    @DisplayName("같은 주문의 같은 재고는 주문상품 ID가 달라도 중복 예약할 수 없어야 한다")
+    void same_order_cannot_reserve_same_inventory_twice_for_different_order_items() {
         // given
         Inventory inventory = Inventory.of(1L, 10);
         inventory.reserve(10L, 20L, 1);
 
         // when & then
+        assertThrows(IllegalStateException.class, () -> inventory.reserve(10L, 21L, 1));
+        assertEquals(1, inventory.getReservations().size());
+        assertEquals(1, inventory.getReservedQuantity());
+    }
+
+    @Test
+    @DisplayName("예약 수량이 1 미만이면 상태를 변경하지 않는다")
+    void reservation_quantity_must_be_positive_without_changing_inventory() {
+        // given
+        Inventory inventory = Inventory.of(1L, 10);
+
+        // when & then
+        assertThrows(IllegalArgumentException.class, () -> inventory.reserve(10L, 20L, 0));
+        assertEquals(0, inventory.getReservations().size());
+        assertEquals(0, inventory.getReservedQuantity());
+        assertEquals(10, inventory.getTotalQuantity());
+    }
+
+    @Test
+    @DisplayName("예약 수량이 가용 재고를 넘으면 상태를 변경하지 않는다")
+    void reservation_quantity_cannot_exceed_available_quantity_without_changing_inventory() {
+        // given
+        Inventory inventory = Inventory.of(1L, 10);
+        inventory.reserve(10L, 20L, 6);
+
+        // when & then
+        assertThrows(IllegalStateException.class, () -> inventory.reserve(11L, 21L, 5));
+        assertEquals(1, inventory.getReservations().size());
+        assertEquals(6, inventory.getReservedQuantity());
+        assertEquals(4, inventory.getAvailableQuantity());
+        assertEquals(10, inventory.getTotalQuantity());
+    }
+
+    @Test
+    @DisplayName("ACTIVE가 아닌 Inventory는 예약할 수 없고 기존 상태를 보존한다")
+    void non_active_inventory_cannot_reserve_without_changing_inventory() {
+        // given
+        Inventory inventory = Inventory.of(1L, 10);
+        inventory.startClosing();
+
+        // when & then
         assertThrows(IllegalStateException.class, () -> inventory.reserve(10L, 20L, 1));
+        assertEquals(InventoryStatus.CLOSING, inventory.getStatus());
+        assertEquals(0, inventory.getReservations().size());
+        assertEquals(10, inventory.getTotalQuantity());
     }
 
     @Test
