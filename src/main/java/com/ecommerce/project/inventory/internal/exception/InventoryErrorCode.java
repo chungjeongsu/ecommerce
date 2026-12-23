@@ -8,9 +8,12 @@ import org.springframework.http.HttpStatus;
 @Getter
 @RequiredArgsConstructor
 public enum InventoryErrorCode implements ErrorCode {
-    SELLER_NOT_AUTHORIZED(HttpStatus.FORBIDDEN, "활성 판매자만 재고를 생성할 수 있습니다."),
-    VARIANT_OWNER_MISMATCH(HttpStatus.FORBIDDEN, "Variant 소유자만 재고를 생성할 수 있습니다."),
-    INVENTORY_ALREADY_EXISTS(HttpStatus.CONFLICT, "Variant의 재고가 이미 존재합니다.");
+    SELLER_NOT_AUTHORIZED(HttpStatus.FORBIDDEN, "활성 판매자만 재고를 생성하거나 변경할 수 있습니다."),
+    VARIANT_OWNER_MISMATCH(HttpStatus.FORBIDDEN, "Variant 소유자만 재고를 생성하거나 변경할 수 있습니다."),
+    INVENTORY_ALREADY_EXISTS(HttpStatus.CONFLICT, "Variant의 재고가 이미 존재합니다."),
+    INVENTORY_NOT_FOUND(HttpStatus.NOT_FOUND, "Variant의 재고를 찾을 수 없습니다."),
+    INVENTORY_NOT_ACTIVE(HttpStatus.CONFLICT, "활성 상태의 재고만 수량을 변경할 수 있습니다."),
+    RESERVED_QUANTITY_EXCEEDED(HttpStatus.CONFLICT, "총 재고 수량은 예약 수량보다 적을 수 없습니다.");
 
     private final HttpStatus status;
     private final String message;
