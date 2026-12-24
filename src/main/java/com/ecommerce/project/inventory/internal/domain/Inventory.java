@@ -107,6 +107,13 @@ public class Inventory {
         status = InventoryStatus.CLOSING;
     }
 
+    public void startClosingAndCloseIfFinished() {
+        startClosing();
+        if (reservedQuantity() == 0) {
+            close();
+        }
+    }
+
     public void resume() {
         ensureClosed();
         status = InventoryStatus.ACTIVE;
