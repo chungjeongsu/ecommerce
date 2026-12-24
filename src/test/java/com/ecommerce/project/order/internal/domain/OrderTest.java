@@ -221,4 +221,34 @@ class OrderTest {
                 () -> Order.of(UUID.randomUUID(), 10L, List.of(orderItem), createdAt, createdAt)
         );
     }
+    @Test
+    @DisplayName("기한이 지난 준비 주문을 만료한다")
+    void expiresAfterDeadline() {
+        // given
+        var now = LocalDateTime.of(2026, 1, 1, 0, 0);
+        var order = Order.of(UUID.randomUUID(), 1L, List.of(OrderItem.of(1L, "상품", "", 100L, 1)), now, now.plusMinutes(1));
+        // when
+        order.expire(now.plusMinutes(2));
+        // then
+        assertEquals(OrderStatus.EXPIRED, order.getStatus());
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(value = OrderStatus.class, names = {"PAID", "CANCELLED", "EXPIRED"})
+    @DisplayName("종료된 주문은 다시 만료할 수 없고 상태가 유지된다")
+    void terminatedOrderCannotExpire(OrderStatus status) {
+        // given
+        var now = LocalDateTime.of(2026, 1, 1, 0, 0);
+        var deadline = now.plusMinutes(1);
+        var order = Order.of(UUID.randomUUID(), 1L, List.of(OrderItem.of(1L, "상품", "", 100L, 1)), now, deadline);
+        switch (status) {
+            case PAID -> order.pay();
+            case CANCELLED -> order.cancel();
+            case EXPIRED -> order.expire(deadline);
+            default -> throw new AssertionError();
+        }
+        // when & then
+        assertThrows(IllegalStateException.class, () -> order.expire(deadline.plusSeconds(1)));
+        assertEquals(status, order.getStatus());
+    }
 }

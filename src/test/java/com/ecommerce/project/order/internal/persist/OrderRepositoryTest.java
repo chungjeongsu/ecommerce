@@ -119,4 +119,56 @@ class OrderRepositoryTest {
             executor.shutdownNow();
         }
     }
+    @Test
+    @DisplayName("식별자로 잠근 주문을 조회하고 없는 주문은 비어 있다")
+    void findsLockedById() {
+        // given
+        var now = LocalDateTime.of(2026, 1, 1, 0, 0);
+        var saved = orderRepository.saveAndFlush(Order.of(UUID.randomUUID(), 1L, List.of(OrderItem.of(1L, "상품", "", 100L, 1)), now, now.plusMinutes(1)));
+        var id = saved.getId();
+        entityManager.clear();
+        // when
+        var found = orderRepository.findLockedById(id);
+        var missing = orderRepository.findLockedById(-1L);
+        // then
+        assertEquals(id, found.orElseThrow().getId());
+        org.junit.jupiter.api.Assertions.assertTrue(missing.isEmpty());
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    @DisplayName("동일 식별자 잠금은 선행 트랜잭션이 끝날 때까지 기다린다")
+    void idLockWaitsUntilCommit() throws Exception {
+        // given
+        var now = LocalDateTime.of(2026, 1, 1, 0, 0);
+        var tx = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+        var id = tx.execute(status -> orderRepository.saveAndFlush(Order.of(UUID.randomUUID(), 1L, List.of(OrderItem.of(1L, "상품", "", 100L, 1)), now, now.plusMinutes(1))).getId());
+        var locked = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        var attempting = new java.util.concurrent.CountDownLatch(1);
+        var executor = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var first = executor.submit(() -> tx.executeWithoutResult(status -> {
+                orderRepository.findLockedById(id).orElseThrow();
+                locked.countDown();
+                try { if (!release.await(10, java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("release timeout"); }
+                catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new RuntimeException(e); }
+            }));
+            org.junit.jupiter.api.Assertions.assertTrue(locked.await(10, java.util.concurrent.TimeUnit.SECONDS));
+            // when
+            var second = executor.submit(() -> tx.execute(status -> {
+                attempting.countDown();
+                return orderRepository.findLockedById(id).orElseThrow().getId();
+            }));
+            org.junit.jupiter.api.Assertions.assertTrue(attempting.await(10, java.util.concurrent.TimeUnit.SECONDS));
+            // then
+            org.junit.jupiter.api.Assertions.assertThrows(java.util.concurrent.TimeoutException.class, () -> second.get(500, java.util.concurrent.TimeUnit.MILLISECONDS));
+            release.countDown();
+            first.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            assertEquals(id, second.get(10, java.util.concurrent.TimeUnit.SECONDS));
+        } finally {
+            release.countDown();
+            executor.shutdownNow();
+        }
+    }
 }
