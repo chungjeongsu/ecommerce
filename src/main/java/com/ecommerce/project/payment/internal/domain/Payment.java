@@ -124,6 +124,17 @@ public class Payment {
         status = PaymentStatus.EXPIRED;
     }
 
+    public void expireByOrderExpiration(final LocalDateTime currentTime, final LocalDateTime orderExpiresAt) {
+        ensureReady();
+        if (currentTime == null || orderExpiresAt == null) {
+            throw new IllegalArgumentException("현재 시각과 주문 만료 시각은 필수입니다.");
+        }
+        if (currentTime.isBefore(orderExpiresAt)) {
+            throw new IllegalStateException("주문 기한 전에는 결제를 만료할 수 없습니다.");
+        }
+        status = PaymentStatus.EXPIRED;
+    }
+
     public void expireByPgConfirmation() {
         ensureAwaitingPgResult();
         status = PaymentStatus.EXPIRED;
