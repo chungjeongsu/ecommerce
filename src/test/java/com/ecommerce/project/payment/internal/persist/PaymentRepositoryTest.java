@@ -140,6 +140,20 @@ class PaymentRepositoryTest {
         );
     }
 
+    @Test
+    @DisplayName("주문 결제 이력을 빠짐없이 ID 순서로 잠금 조회한다")
+    void locksAllPaymentHistoryInIdOrder() {
+        // given
+        Payment first = paymentRepository.saveAndFlush(createPayment(100L, "history-1", "history-key-1"));
+        paymentRepository.saveAndFlush(createPayment(101L, "history-other", "history-key-other"));
+        Payment second = paymentRepository.saveAndFlush(createPayment(100L, "history-2", "history-key-2"));
+        entityManager.clear();
+        // when
+        var payments = paymentRepository.findAllByOrderIdOrderByIdAsc(100L);
+        // then
+        assertEquals(java.util.List.of(first.getId(), second.getId()), payments.stream().map(Payment::getId).toList());
+    }
+
     private Payment createPayment(
             final Long orderId,
             final String pgOrderId,

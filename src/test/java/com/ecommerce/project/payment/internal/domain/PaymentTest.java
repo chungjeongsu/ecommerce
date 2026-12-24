@@ -17,6 +17,68 @@ class PaymentTest {
     private static final LocalDateTime EXPIRES_AT = CREATED_AT.plusMinutes(15);
 
     @Test
+    @DisplayName("주문 기한 도달 시 결제 자체 기한이 남아도 만료한다")
+    void expires_at_order_deadline() {
+        // given
+        Payment payment = createPayment();
+        LocalDateTime deadline = CREATED_AT.plusMinutes(1);
+        // when
+        payment.expireByOrderExpiration(deadline, deadline);
+        // then
+        assertEquals(PaymentStatus.EXPIRED, payment.getStatus());
+        assertEquals(EXPIRES_AT, payment.getExpiresAt());
+    }
+
+    @Test
+    @DisplayName("주문 기한 이후에는 결제 자체 기한이 남아도 만료한다")
+    void expires_after_order_deadline() {
+        // given
+        Payment payment = createPayment();
+        LocalDateTime deadline = CREATED_AT.plusMinutes(1);
+        // when
+        payment.expireByOrderExpiration(deadline.plusSeconds(1), deadline);
+        // then
+        assertEquals(PaymentStatus.EXPIRED, payment.getStatus());
+        assertEquals(EXPIRES_AT, payment.getExpiresAt());
+    }
+
+    @Test
+    @DisplayName("준비 외 모든 결제 상태에서 주문 만료를 거절하고 상태를 유지한다")
+    void order_expiration_rejects_all_non_ready_states() {
+        // given
+        for (PaymentStatus status : PaymentStatus.values()) {
+            if (status == PaymentStatus.READY) continue;
+            Payment payment = createPayment();
+            if (status == PaymentStatus.EXPIRED) {
+                payment.expire(EXPIRES_AT);
+            } else {
+                payment.startApproval(PAYMENT_KEY);
+                switch (status) {
+                    case UNKNOWN -> payment.markUnknown();
+                    case DONE -> payment.complete();
+                    case ABORTED -> payment.abort();
+                    default -> { }
+                }
+            }
+            assertEquals(status, payment.getStatus());
+            // when & then
+            assertThrows(IllegalStateException.class,
+                    () -> payment.expireByOrderExpiration(CREATED_AT.plusMinutes(2), CREATED_AT.plusMinutes(1)));
+            assertEquals(status, payment.getStatus());
+        }
+    }
+
+    @Test
+    @DisplayName("주문 기한 전에는 결제 상태를 유지한다")
+    void does_not_expire_before_order_deadline() {
+        // given
+        Payment payment = createPayment();
+        // when & then
+        assertThrows(IllegalStateException.class, () -> payment.expireByOrderExpiration(CREATED_AT, CREATED_AT.plusMinutes(1)));
+        assertEquals(PaymentStatus.READY, payment.getStatus());
+    }
+
+    @Test
     @DisplayName("결제는 변경할 수 없는 요청 정보와 준비 상태로 생성된다")
     void payment_starts_ready() {
         // given & when
