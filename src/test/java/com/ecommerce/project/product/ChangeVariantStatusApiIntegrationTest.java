@@ -43,7 +43,7 @@ class ChangeVariantStatusApiIntegrationTest {
     private InventoryRepository inventoryRepository;
 
     @Test
-    @DisplayName("Variant 중지는 연결된 Inventory를 먼저 CLOSING으로 바꾼다")
+    @DisplayName("Variant 중지는 예약이 없는 연결 Inventory를 CLOSED로 마감한다")
     void stops_variant_and_starts_inventory_closing() throws Exception {
         // given
         User seller = saveSeller("variant-inventory-closing@example.com");
@@ -60,30 +60,43 @@ class ChangeVariantStatusApiIntegrationTest {
                 .andExpect(status().isOk());
         assertEquals(VariantStatus.STOPPED, productRepository.findById(product.getId())
                 .orElseThrow().getVariants().getFirst().getStatus());
-        assertEquals(InventoryStatus.CLOSING, inventoryRepository.findById(inventory.getId())
+        assertEquals(InventoryStatus.CLOSED, inventoryRepository.findById(inventory.getId())
                 .orElseThrow().getStatus());
     }
 
-    @Test
-    @DisplayName("Inventory가 CLOSING으로 전환될 수 없으면 Variant도 ACTIVE로 남는다")
-    void keeps_variant_active_when_inventory_cannot_close() throws Exception {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    @DisplayName("판매자 마감 후 Variant를 중지해도 재고 상태와 예약이 유지된다")
+    void stops_variant_after_seller_closes_inventory(boolean reserved) throws Exception {
         // given
-        User seller = saveSeller("variant-inventory-failure@example.com");
+        User seller = saveSeller("seller-close-" + reserved + "@example.com");
         Product product = Product.of(seller.getId(), "Status Item", null);
         var variant = product.addVariant(10000, java.util.List.of());
         product.activateVariant(variant);
         productRepository.saveAndFlush(product);
         Inventory inventory = Inventory.of(variant.getId(), 5);
-        inventory.startClosing();
+        if (reserved) {
+            inventory.reserve(101L, 201L, 2);
+        }
         inventoryRepository.saveAndFlush(inventory);
+        String expectedStatus = reserved ? "CLOSING" : "CLOSED";
+        mockMvc.perform(patch("/variants/{variantId}/inventory/status", variant.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":%d,\"status\":\"CLOSING\"}".formatted(seller.getId())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value(expectedStatus));
 
-        // when & then
+        // when
         mockMvc.perform(patch("/variants/{variantId}/status", variant.getId())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"sellerId\":%d,\"status\":\"STOPPED\"}".formatted(seller.getId())))
-                .andExpect(status().isConflict());
-        assertEquals(VariantStatus.ACTIVE, productRepository.findById(product.getId())
+                .andExpect(status().isOk());
+
+        // then
+        assertEquals(VariantStatus.STOPPED, productRepository.findById(product.getId())
                 .orElseThrow().getVariants().getFirst().getStatus());
+        Inventory found = inventoryRepository.findById(inventory.getId()).orElseThrow();
+        assertEquals(InventoryStatus.valueOf(expectedStatus), found.getStatus());
+        assertEquals(reserved ? 2 : 0, found.getReservedQuantity());
     }
 
     @Test

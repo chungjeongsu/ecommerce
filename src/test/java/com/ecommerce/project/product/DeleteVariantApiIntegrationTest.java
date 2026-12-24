@@ -54,7 +54,7 @@ class DeleteVariantApiIntegrationTest {
                 .andExpect(jsonPath("$.status").value("STOPPED"));
         assertEquals(VariantStatus.STOPPED, productRepository.findById(product.getId())
                 .orElseThrow().getVariants().getFirst().getStatus());
-        assertEquals(InventoryStatus.CLOSING, inventoryRepository.findById(inventory.getId())
+        assertEquals(InventoryStatus.CLOSED, inventoryRepository.findById(inventory.getId())
                 .orElseThrow().getStatus());
     }
 }
