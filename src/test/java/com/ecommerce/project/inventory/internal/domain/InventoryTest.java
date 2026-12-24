@@ -293,16 +293,15 @@ class InventoryTest {
     }
 
     @Test
-    @DisplayName("모든 예약이 종료되면 재고를 종료할 수 있어야 한다")
+    @DisplayName("마지막 예약 해제 시 재고가 자동 종료되어야 한다")
     void closing_inventory_can_close_after_reservations_finish() {
         // given
         Inventory inventory = Inventory.of(1L, 10);
         InventoryReservation reservation = inventory.reserve(10L, 20L, 3);
         inventory.startClosing();
-        inventory.releaseReservation(reservation);
 
         // when
-        inventory.close();
+        inventory.releaseReservation(reservation);
 
         // then
         assertEquals(InventoryStatus.CLOSED, inventory.getStatus());

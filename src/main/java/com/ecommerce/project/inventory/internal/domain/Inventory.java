@@ -70,6 +70,9 @@ public class Inventory {
     public void releaseReservation(final InventoryReservation reservation) {
         ensureReservationBelongsToInventory(reservation);
         reservation.release();
+        if (status == InventoryStatus.CLOSING && reservedQuantity() == 0) {
+            close();
+        }
     }
 
     public void changeTotalQuantity(final int totalQuantity) {
