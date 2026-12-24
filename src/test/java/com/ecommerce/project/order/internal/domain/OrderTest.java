@@ -13,6 +13,18 @@ import org.junit.jupiter.api.Test;
 class OrderTest {
 
     @Test
+    @DisplayName("주문 항목 금액의 합이 long 범위를 초과하면 주문할 수 없다")
+    void order_total_amount_must_not_overflow() {
+        // given
+        LocalDateTime createdAt = LocalDateTime.of(2026, 11, 25, 10, 0);
+        OrderItem first = OrderItem.of(1L, "첫 상품", "", Long.MAX_VALUE, 1);
+        OrderItem second = OrderItem.of(2L, "둘째 상품", "", 1L, 1);
+        // when & then
+        assertThrows(IllegalArgumentException.class,
+                () -> Order.of(UUID.randomUUID(), 10L, List.of(first, second), createdAt, createdAt.plusMinutes(15)));
+    }
+
+    @Test
     @DisplayName("주문은 하나 이상의 주문 항목을 포함하고 준비 상태로 생성된다")
     void order_starts_ready_with_items() {
         // given

@@ -1,3 +1,6 @@
 spring:
   application:
     name: project
+
+order:
+  expiration-duration: 30m
