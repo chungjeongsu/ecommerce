@@ -52,4 +52,71 @@ class OrderRepositoryTest {
         assertEquals(2, foundOrder.getItems().size());
         assertEquals(160_000L, foundOrder.getTotalAmount());
     }
+
+    @Test
+    @DisplayName("주문 번호로 잠근 주문과 항목을 조회한다")
+    void findsLockedOrderByCode() {
+        // given
+        var code = UUID.randomUUID();
+        var now = LocalDateTime.of(2026, 1, 1, 0, 0);
+        orderRepository.saveAndFlush(Order.of(code, 1L, List.of(OrderItem.of(1L, "상품", "", 100L, 1)), now, now.plusMinutes(10)));
+        entityManager.clear();
+        // when
+        var order = orderRepository.findByOrderCode(code).orElseThrow();
+        // then
+        assertEquals(code, order.getOrderCode());
+        assertEquals(1, order.getItems().size());
+    }
+
+    @Test
+    @DisplayName("존재하지 않는 주문 번호는 조회되지 않는다")
+    void missingOrderIsEmpty() {
+        // given
+        var code = UUID.randomUUID();
+        // when
+        var result = orderRepository.findByOrderCode(code);
+        // then
+        org.junit.jupiter.api.Assertions.assertTrue(result.isEmpty());
+    }
+
+    @Autowired
+    private org.springframework.transaction.PlatformTransactionManager transactionManager;
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    @DisplayName("같은 주문의 비관 잠금은 선행 트랜잭션 커밋까지 대기한다")
+    void lockWaitsUntilCommit() throws Exception {
+        // given
+        var code = UUID.randomUUID();
+        var now = LocalDateTime.of(2026, 1, 1, 0, 0);
+        var tx = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+        tx.executeWithoutResult(status -> orderRepository.saveAndFlush(Order.of(code, 1L, List.of(OrderItem.of(1L, "상품", "", 100L, 1)), now, now.plusMinutes(10))));
+        var locked = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        var attempting = new java.util.concurrent.CountDownLatch(1);
+        var executor = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var first = executor.submit(() -> tx.executeWithoutResult(status -> {
+                orderRepository.findByOrderCode(code).orElseThrow();
+                locked.countDown();
+                try { if (!release.await(10, java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("release timeout"); }
+                catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new RuntimeException(e); }
+            }));
+            org.junit.jupiter.api.Assertions.assertTrue(locked.await(10, java.util.concurrent.TimeUnit.SECONDS));
+            // when
+            var second = executor.submit(() -> tx.execute(status -> {
+                attempting.countDown();
+                return orderRepository.findByOrderCode(code).orElseThrow().getOrderCode();
+            }));
+            org.junit.jupiter.api.Assertions.assertTrue(attempting.await(10, java.util.concurrent.TimeUnit.SECONDS));
+            // then
+            org.junit.jupiter.api.Assertions.assertThrows(java.util.concurrent.TimeoutException.class, () -> second.get(500, java.util.concurrent.TimeUnit.MILLISECONDS));
+            release.countDown();
+            first.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            assertEquals(code, second.get(10, java.util.concurrent.TimeUnit.SECONDS));
+        } finally {
+            release.countDown();
+            executor.shutdownNow();
+        }
+    }
 }
