@@ -4,3 +4,6 @@ spring:
 
 order:
   expiration-duration: 30m
+  expiration-scheduler:
+    enabled: true
+    fixed-delay: 60s
