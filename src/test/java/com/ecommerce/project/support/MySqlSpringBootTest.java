@@ -16,7 +16,7 @@ import static java.lang.annotation.RetentionPolicy.RUNTIME;
 @Target(TYPE)
 @Retention(RUNTIME)
 @Documented
-@SpringBootTest
+@SpringBootTest(properties = "order.expiration-scheduler.enabled=false")
 @Import(MySqlDataJpaTestConfiguration.class)
 @Sql(
         scripts = "classpath:sql/cleanup.sql",
