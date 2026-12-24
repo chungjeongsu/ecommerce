@@ -171,4 +171,34 @@ class OrderRepositoryTest {
             executor.shutdownNow();
         }
     }
+    @Test
+    @DisplayName("만료 후보는 준비 상태와 기한을 만족하며 기한과 식별자 순으로 조회된다")
+    void findsExpiredCandidatesInOrder() {
+        // given
+        var now = LocalDateTime.of(2026, 1, 1, 12, 0);
+        var created = now.minusDays(2);
+        var first = orderRepository.save(Order.of(UUID.randomUUID(), 1L, List.of(OrderItem.of(1L, "테스트상품", "", 100L, 1)), created, now));
+        var second = orderRepository.save(Order.of(UUID.randomUUID(), 1L, List.of(OrderItem.of(1L, "테스트상품", "", 100L, 1)), created, now));
+        var older = orderRepository.save(Order.of(UUID.randomUUID(), 1L, List.of(OrderItem.of(1L, "테스트상품", "", 100L, 1)), created, now.minusHours(1)));
+        var cancelled = Order.of(UUID.randomUUID(), 1L, List.of(OrderItem.of(1L, "테스트상품", "", 100L, 1)), created, now);
+        cancelled.cancel();
+        orderRepository.save(cancelled);
+        orderRepository.saveAndFlush(Order.of(UUID.randomUUID(), 1L, List.of(OrderItem.of(1L, "테스트상품", "", 100L, 1)), created, now.plusHours(1)));
+        entityManager.clear();
+        // when
+        var ids = orderRepository.findExpiredCandidateIds(now);
+        // then
+        assertEquals(List.of(older.getId(), first.getId(), second.getId()), ids);
+    }
+
+    @Test
+    @DisplayName("만료 후보가 없으면 빈 목록을 반환한다")
+    void noExpiredCandidates() {
+        // given
+        var now = LocalDateTime.of(2026, 1, 1, 12, 0);
+        // when
+        var ids = orderRepository.findExpiredCandidateIds(now);
+        // then
+        assertEquals(List.of(), ids);
+    }
 }
