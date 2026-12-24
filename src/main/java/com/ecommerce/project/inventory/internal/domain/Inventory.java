@@ -62,6 +62,9 @@ public class Inventory {
         ensureReservationBelongsToInventory(reservation);
         reservation.confirm();
         totalQuantity -= reservation.getQuantity();
+        if (status == InventoryStatus.CLOSING && reservedQuantity() == 0) {
+            close();
+        }
     }
 
     public void releaseReservation(final InventoryReservation reservation) {

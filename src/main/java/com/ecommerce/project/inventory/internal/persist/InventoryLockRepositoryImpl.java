@@ -16,6 +16,21 @@ public class InventoryLockRepositoryImpl implements InventoryLockRepository {
     }
 
     @Override
+    public List<Inventory> findAllByOrderIdForUpdateOrderById(Long orderId) {
+        NativeQuery<Inventory> query = entityManager.unwrap(Session.class).createNativeQuery(
+                "select {i.*}, {r.*} from inventory i left join inventory_reservation r "
+                        + "on r.inventory_id = i.inventory_id where i.inventory_id in "
+                        + "(select inventory_id from inventory_reservation where order_id = :orderId) "
+                        + "order by i.inventory_id asc for update", Inventory.class);
+        query.addEntity("i", Inventory.class);
+        query.addJoin("r", "i.reservations");
+        query.addSynchronizedEntityClass(Inventory.class);
+        query.addSynchronizedEntityClass(InventoryReservation.class);
+        query.setParameter("orderId", orderId);
+        return query.getResultList().stream().distinct().toList();
+    }
+
+    @Override
     public List<Inventory> findAllByVariantIdInForUpdateOrderById(Collection<Long> variantIds) {
         if (variantIds.isEmpty()) {
             return List.of();
