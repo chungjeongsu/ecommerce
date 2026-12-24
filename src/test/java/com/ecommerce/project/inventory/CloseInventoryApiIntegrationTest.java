@@ -56,6 +56,6 @@ class CloseInventoryApiIntegrationTest {
         mvc.perform(patch("/variants/{variantId}/inventory/status", ids[3]).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"sellerId\":%d,\"status\":\"CLOSING\"}".formatted(ids[0]))).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CLOSING"));
         mvc.perform(patch("/variants/{variantId}/inventory/status", ids[3]).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"sellerId\":%d,\"status\":\"ACTIVE\"}".formatted(ids[0]))).andExpect(status().isBadRequest());
+                .content("{\"sellerId\":%d,\"status\":\"ACTIVE\"}".formatted(ids[0]))).andExpect(status().isConflict());
     }
 }
