@@ -1,6 +1,9 @@
 default_permissions = "planning"
 approval_policy = "never"
 
+
+# Planning ================================================================
+
 [permissions.planning.filesystem]
 ":root" = "read"
 ":slash_tmp" = "write"
@@ -11,16 +14,18 @@ approval_policy = "never"
 [permissions.planning.network]
 enabled = true
 
-[permissions.git.filesystem]
+
+# Orchestration ===========================================================
+
+[permissions.orchestration.filesystem]
 ":root" = "read"
 ":slash_tmp" = "write"
 
-[permissions.git.filesystem.":workspace_roots"]
-".git" = "write"
-".worktree" = "write"
+[permissions.orchestration.network]
+enabled = false
 
-[permissions.git.network]
-enabled = true
+
+# Implementation ==========================================================
 
 [permissions.implementation.filesystem]
 ":root" = "read"
@@ -33,4 +38,45 @@ enabled = true
 ".codex" = "read"
 
 [permissions.implementation.network]
+enabled = true
+
+
+# Review ==================================================================
+
+[permissions.review.filesystem]
+":root" = "read"
+":slash_tmp" = "write"
+
+[permissions.review.network]
+enabled = false
+
+
+# Publish ================================================================
+
+[permissions.publish.filesystem]
+":root" = "read"
+":slash_tmp" = "write"
+"/home/wjdwlgh2000/.config/gh" = "write"
+
+[permissions.publish.filesystem.":workspace_roots"]
+".git" = "write"
+
+[permissions.publish.network]
+enabled = true
+
+# 사용 전 수행할 것.
+#git config --global user.name "사용자 이름"
+#git config --global user.email "이메일"
+#gh auth login
+#gh auth setup-git
+
+[permissions.master.filesystem]
+":root" = "write"
+":slash_tmp" = "write"
+"/home/wjdwlgh2000/.config/gh" = "write"
+
+[permissions.master.filesystem.":workspace_roots"]
+".git" = "write"
+
+[permissions.master.network]
 enabled = true

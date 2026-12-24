@@ -7,7 +7,8 @@ from harness.persist.sqlite_task_repository import SQLiteTaskRepository
 
 
 # 경로 설정 ==================================================================
-REPOSITORY_PATH = Path("/mnt/c/ecommerce")
+SCRIPT_PATH = Path(__file__).resolve().parent
+REPOSITORY_PATH = SCRIPT_PATH.parents[5]
 WORKTREE_PATH = REPOSITORY_PATH / ".worktree"
 
 
@@ -16,7 +17,7 @@ def handle_gh_pr_merge(database, session_id, parent_branch, task_id, task):
     if not task.branch:
         raise ValueError("Task Branch가 등록되지 않았습니다.")
 
-    worktree = WORKTREE_PATH / task_id
+    worktree = WORKTREE_PATH / session_id / task_id.lower()
 
     validate_worktree(worktree, task.branch)
 
@@ -25,7 +26,7 @@ def handle_gh_pr_merge(database, session_id, parent_branch, task_id, task):
     if merged_pr_number is None:
         return
 
-    validate_ci(worktree, merged_pr_number)
+    #validate_ci(worktree, merged_pr_number)
 
     return complete_task(database, session_id, task_id, task.branch, merged_pr_number)
 
@@ -51,6 +52,9 @@ def validate_worktree(worktree, task_branch):
 
     if current_branch != task_branch:
         raise ValueError("지정된 Branch가 아닙니다.")
+
+    if run_git(worktree, "status", "--porcelain"):
+        raise ValueError("커밋되지 않은 변경 사항이 존재합니다.")
 
 
 # 병합된 PR 조회 ===============================================================

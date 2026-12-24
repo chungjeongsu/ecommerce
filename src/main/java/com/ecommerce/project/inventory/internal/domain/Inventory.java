@@ -42,15 +42,15 @@ public class Inventory {
     private List<InventoryReservation> reservations = new ArrayList<>();
 
     @Builder(access = AccessLevel.PRIVATE)
-    private Inventory(final Long variantId, final int totalQuantity) {
+    private Inventory(final Long variantId, final int totalQuantity, final InventoryStatus status) {
         this.variantId = validateVariantId(variantId);
         this.totalQuantity = validateTotalQuantity(totalQuantity);
-        this.status = InventoryStatus.ACTIVE;
+        this.status = java.util.Objects.requireNonNull(status, "재고 상태는 필수입니다.");
     }
 
     public InventoryReservation reserve(final Long orderId, final Long orderItemId, final int quantity) {
         ensureActive();
-        ensureReservationDoesNotExist(orderId, orderItemId);
+        ensureReservationDoesNotExist(orderId);
         ensureReservableQuantity(quantity);
 
         InventoryReservation reservation = InventoryReservation.of(this, orderId, orderItemId, quantity);
@@ -62,11 +62,38 @@ public class Inventory {
         ensureReservationBelongsToInventory(reservation);
         reservation.confirm();
         totalQuantity -= reservation.getQuantity();
+        if (status == InventoryStatus.CLOSING && reservedQuantity() == 0) {
+            close();
+        }
     }
 
     public void releaseReservation(final InventoryReservation reservation) {
         ensureReservationBelongsToInventory(reservation);
         reservation.release();
+        if (status == InventoryStatus.CLOSING && reservedQuantity() == 0) {
+            close();
+        }
+    }
+
+    public void changeTotalQuantity(final int totalQuantity) {
+        ensureActive();
+        int validatedTotalQuantity = validateTotalQuantity(totalQuantity);
+        if (validatedTotalQuantity < reservedQuantity()) {
+            throw new IllegalArgumentException("총 재고 수량은 예약 수량보다 적을 수 없습니다.");
+        }
+        this.totalQuantity = validatedTotalQuantity;
+    }
+
+    public int getReservedQuantity() {
+        return reservedQuantity();
+    }
+
+    public int getAvailableQuantity() {
+        return totalQuantity - reservedQuantity();
+    }
+
+    public boolean hasReservationForOrder(final Long orderId) {
+        return reservations.stream().anyMatch(reservation -> reservation.getOrderId().equals(orderId));
     }
 
     public void close() {
@@ -80,15 +107,27 @@ public class Inventory {
         status = InventoryStatus.CLOSING;
     }
 
+    public void startClosingAndCloseIfFinished() {
+        startClosing();
+        if (reservedQuantity() == 0) {
+            close();
+        }
+    }
+
     public void resume() {
         ensureClosed();
         status = InventoryStatus.ACTIVE;
     }
 
     public static Inventory of(final Long variantId, final int totalQuantity) {
+        return of(variantId, totalQuantity, InventoryStatus.ACTIVE);
+    }
+
+    public static Inventory of(final Long variantId, final int totalQuantity, final InventoryStatus status) {
         return Inventory.builder()
                 .variantId(variantId)
                 .totalQuantity(totalQuantity)
+                .status(status)
                 .build();
     }
 
@@ -97,13 +136,6 @@ public class Inventory {
                 .filter(reservation -> reservation.getStatus() == InventoryReservationStatus.RESERVED)
                 .mapToInt(InventoryReservation::getQuantity)
                 .sum();
-    }
-
-    private boolean hasReservation(final Long orderId, final Long orderItemId) {
-        return reservations.stream().anyMatch(reservation ->
-                reservation.getOrderId().equals(orderId)
-                        && reservation.getOrderItemId().equals(orderItemId)
-        );
     }
 
     //불변식======================================
@@ -126,15 +158,15 @@ public class Inventory {
         }
     }
 
-    private void ensureReservationDoesNotExist(final Long orderId, final Long orderItemId) {
-        if (hasReservation(orderId, orderItemId)) {
+    private void ensureReservationDoesNotExist(final Long orderId) {
+        if (hasReservationForOrder(orderId)) {
             throw new IllegalStateException("동일한 주문의 재고는 중복 예약할 수 없습니다.");
         }
     }
 
     private void ensureReservableQuantity(final int quantity) {
-        int reservableQuantity = reservedQuantity() + validateQuantity(quantity);
-        if (reservableQuantity > totalQuantity) {
+        int validatedQuantity = validateQuantity(quantity);
+        if (validatedQuantity > getAvailableQuantity()) {
             throw new IllegalStateException("예약 수량이 총 재고 수량을 초과할 수 없습니다.");
         }
     }

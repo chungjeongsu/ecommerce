@@ -6,7 +6,7 @@ from harness.persist.database import Database
 from harness.persist.sqlite_task_repository import SQLiteTaskRepository
 
 # 세션 타입의 상태 별 분기========================================================
-def handle_git_session(hook_input):
+def handle_publish_session(hook_input):
     session_id = os.environ["CODEX_PARENT_SESSION_ID"]
     task_id = os.environ["CODEX_TASK_ID"]
     parent_branch = os.environ["CODEX_PARENT_BRANCH"]

@@ -1,6 +1,6 @@
 import os
 
-from .git.handler import handle_git_session
+from .publish.handler import handle_publish_session
 
 # 세션 타입별로 분기
 def handle_post_tool_use(hook_input):
@@ -10,8 +10,8 @@ def handle_post_tool_use(hook_input):
         case "planning":
             return
 
-        case "git":
-            return handle_git_session(hook_input)
+        case "publish":
+            return handle_publish_session(hook_input)
 
         case "implementation":
             return

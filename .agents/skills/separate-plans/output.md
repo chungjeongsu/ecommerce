@@ -26,8 +26,8 @@
 
 - task_id: TASK-001
 - depends_on: []
-- branch_name: {부모 브랜치}/{task_id 소문자}
-- worktree: .worktree/{task_id}
+- branch_name: {부모 브랜치}-{task_id 소문자}
+- worktree: .worktree/{session_id}/{task_id 소문자}
 
 ## 목적
 
@@ -40,10 +40,11 @@
 ### 참고 문서
 
 ### 변경 대상
-
-### 완료 조건
+- {변경 대상 파일명1. 경로까지 포함}
+- {변경 대상 파일명2. 경로까지 포함}
+### 자세한 설명
 
 ### Commit
-
+- `{feat/refacort 등 접미사}: {커밋 메시지 한글}`
 ## 최종 검증 조건
 ```

@@ -1,10 +1,53 @@
-# .codex/rules/default.rules
+# Orchestration ==========================================================
+
 prefix_rule(
-    pattern = ["python3", "-I", ".agents/skills/separate-plans/start_git_session.py"],
+    pattern = [
+        "python3", "-I",
+        ".agents/skills/orchestration/start_orchestration_session.py",
+    ],
     decision = "allow",
 )
 
+
+# Workspace ==============================================================
+
 prefix_rule(
-    pattern = ["python3", "-I", ".agents/skills/github/start_implementation.py"],
+    pattern = [
+        "python3", "-I",
+        ".agents/skills/prepare_workspace/prepare_workspace.py",
+    ],
+    decision = "allow",
+)
+
+
+# Implementation =========================================================
+
+prefix_rule(
+    pattern = [
+        "python3", "-I",
+        ".agents/skills/implementation/start_implementation_session.py",
+    ],
+    decision = "allow",
+)
+
+
+# Review =================================================================
+
+prefix_rule(
+    pattern = [
+        "python3", "-I",
+        ".agents/skills/review/start_review_session.py",
+    ],
+    decision = "allow",
+)
+
+
+# Publish ================================================================
+
+prefix_rule(
+    pattern = [
+        "python3", "-I",
+        ".agents/skills/publish/start_publish_session.py",
+    ],
     decision = "allow",
 )

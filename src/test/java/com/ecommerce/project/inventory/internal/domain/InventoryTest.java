@@ -22,6 +22,20 @@ class InventoryTest {
     }
 
     @Test
+    @DisplayName("중지된 Variant의 재고는 종료 상태로 생성할 수 있다")
+    void stopped_variant_inventory_starts_closed() {
+        // given
+        Inventory inventory = Inventory.of(1L, 0, InventoryStatus.CLOSED);
+
+        // when
+        InventoryStatus status = inventory.getStatus();
+
+        // then
+        assertEquals(InventoryStatus.CLOSED, status);
+        assertEquals(0, inventory.getTotalQuantity());
+    }
+
+    @Test
     @DisplayName("총 재고 수량은 0 이상이어야 한다")
     void total_quantity_must_not_be_negative() {
         // given
@@ -74,14 +88,58 @@ class InventoryTest {
     }
 
     @Test
-    @DisplayName("동일한 주문과 주문상품은 중복 예약할 수 없어야 한다")
-    void same_order_item_cannot_be_reserved_twice() {
+    @DisplayName("같은 주문의 같은 재고는 주문상품 ID가 달라도 중복 예약할 수 없어야 한다")
+    void same_order_cannot_reserve_same_inventory_twice_for_different_order_items() {
         // given
         Inventory inventory = Inventory.of(1L, 10);
         inventory.reserve(10L, 20L, 1);
 
         // when & then
+        assertThrows(IllegalStateException.class, () -> inventory.reserve(10L, 21L, 1));
+        assertEquals(1, inventory.getReservations().size());
+        assertEquals(1, inventory.getReservedQuantity());
+    }
+
+    @Test
+    @DisplayName("예약 수량이 1 미만이면 상태를 변경하지 않는다")
+    void reservation_quantity_must_be_positive_without_changing_inventory() {
+        // given
+        Inventory inventory = Inventory.of(1L, 10);
+
+        // when & then
+        assertThrows(IllegalArgumentException.class, () -> inventory.reserve(10L, 20L, 0));
+        assertEquals(0, inventory.getReservations().size());
+        assertEquals(0, inventory.getReservedQuantity());
+        assertEquals(10, inventory.getTotalQuantity());
+    }
+
+    @Test
+    @DisplayName("예약 수량이 가용 재고를 넘으면 상태를 변경하지 않는다")
+    void reservation_quantity_cannot_exceed_available_quantity_without_changing_inventory() {
+        // given
+        Inventory inventory = Inventory.of(1L, 10);
+        inventory.reserve(10L, 20L, 6);
+
+        // when & then
+        assertThrows(IllegalStateException.class, () -> inventory.reserve(11L, 21L, 5));
+        assertEquals(1, inventory.getReservations().size());
+        assertEquals(6, inventory.getReservedQuantity());
+        assertEquals(4, inventory.getAvailableQuantity());
+        assertEquals(10, inventory.getTotalQuantity());
+    }
+
+    @Test
+    @DisplayName("ACTIVE가 아닌 Inventory는 예약할 수 없고 기존 상태를 보존한다")
+    void non_active_inventory_cannot_reserve_without_changing_inventory() {
+        // given
+        Inventory inventory = Inventory.of(1L, 10);
+        inventory.startClosing();
+
+        // when & then
         assertThrows(IllegalStateException.class, () -> inventory.reserve(10L, 20L, 1));
+        assertEquals(InventoryStatus.CLOSING, inventory.getStatus());
+        assertEquals(0, inventory.getReservations().size());
+        assertEquals(10, inventory.getTotalQuantity());
     }
 
     @Test
@@ -112,6 +170,62 @@ class InventoryTest {
         // then
         assertEquals(InventoryReservationStatus.RELEASED, reservation.getStatus());
         assertEquals(10, inventory.getTotalQuantity());
+    }
+
+    @Test
+    @DisplayName("활성 재고의 총 수량을 늘리거나 예약량 이상으로 줄인다")
+    void changes_total_quantity_without_changing_reservations() {
+        // given
+        Inventory inventory = Inventory.of(1L, 10);
+        InventoryReservation reservation = inventory.reserve(10L, 20L, 3);
+
+        // when
+        inventory.changeTotalQuantity(15);
+        inventory.changeTotalQuantity(8);
+
+        // then
+        assertEquals(8, inventory.getTotalQuantity());
+        assertEquals(3, inventory.getReservedQuantity());
+        assertEquals(InventoryReservationStatus.RESERVED, reservation.getStatus());
+    }
+
+    @Test
+    @DisplayName("예약 수량보다 적은 총 수량으로 변경하지 않고 기존 재고를 보존한다")
+    void does_not_change_total_quantity_below_reserved_quantity() {
+        // given
+        Inventory inventory = Inventory.of(1L, 10);
+        inventory.reserve(10L, 20L, 3);
+
+        // when & then
+        assertThrows(IllegalArgumentException.class, () -> inventory.changeTotalQuantity(2));
+        assertEquals(10, inventory.getTotalQuantity());
+        assertEquals(3, inventory.getReservedQuantity());
+    }
+
+    @Test
+    @DisplayName("총 수량 변경은 0 이상이어야 한다")
+    void changed_total_quantity_must_not_be_negative() {
+        // given
+        Inventory inventory = Inventory.of(1L, 10);
+
+        // when & then
+        assertThrows(IllegalArgumentException.class, () -> inventory.changeTotalQuantity(-1));
+        assertEquals(10, inventory.getTotalQuantity());
+    }
+
+    @Test
+    @DisplayName("마감 또는 종료된 재고의 총 수량을 변경하지 않는다")
+    void cannot_change_total_quantity_when_inventory_is_not_active() {
+        // given
+        Inventory closingInventory = Inventory.of(1L, 10);
+        closingInventory.startClosing();
+        Inventory closedInventory = Inventory.of(2L, 10, InventoryStatus.CLOSED);
+
+        // when & then
+        assertThrows(IllegalStateException.class, () -> closingInventory.changeTotalQuantity(15));
+        assertThrows(IllegalStateException.class, () -> closedInventory.changeTotalQuantity(15));
+        assertEquals(10, closingInventory.getTotalQuantity());
+        assertEquals(10, closedInventory.getTotalQuantity());
     }
 
     @Test
@@ -179,16 +293,15 @@ class InventoryTest {
     }
 
     @Test
-    @DisplayName("모든 예약이 종료되면 재고를 종료할 수 있어야 한다")
+    @DisplayName("마지막 예약 해제 시 재고가 자동 종료되어야 한다")
     void closing_inventory_can_close_after_reservations_finish() {
         // given
         Inventory inventory = Inventory.of(1L, 10);
         InventoryReservation reservation = inventory.reserve(10L, 20L, 3);
         inventory.startClosing();
-        inventory.releaseReservation(reservation);
 
         // when
-        inventory.close();
+        inventory.releaseReservation(reservation);
 
         // then
         assertEquals(InventoryStatus.CLOSED, inventory.getStatus());
