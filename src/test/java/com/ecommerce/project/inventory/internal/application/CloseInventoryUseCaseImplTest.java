@@ -1,0 +1,74 @@
+package com.ecommerce.project.inventory.internal.application;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import com.ecommerce.project.global.exception.BusinessException;
+import com.ecommerce.project.inventory.internal.application.command.CloseInventoryCommand;
+import com.ecommerce.project.inventory.internal.domain.Inventory;
+import com.ecommerce.project.inventory.internal.domain.InventoryStatus;
+import com.ecommerce.project.inventory.internal.exception.InventoryErrorCode;
+import com.ecommerce.project.inventory.internal.persist.InventoryRepository;
+import com.ecommerce.project.product.api.GetInventoryVariantApi;
+import com.ecommerce.project.product.api.request.GetInventoryVariantReq;
+import com.ecommerce.project.product.api.response.GetInventoryVariantRes;
+import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
+import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
+import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+@ExtendWith(MockitoExtension.class)
+class CloseInventoryUseCaseImplTest {
+    @Mock InventoryRepository repository;
+    @Mock UserApi userApi;
+    @Mock GetInventoryVariantApi variantApi;
+    @InjectMocks CloseInventoryUseCaseImpl useCase;
+
+    @Test @DisplayName("예약이 남으면 마감 중으로 유지하고 마지막 예약 해제 후 종료한다")
+    void closes_after_release() {
+        // given
+        Inventory inventory = Inventory.of(2L, 10);
+        var reservation = inventory.reserve(3L, 4L, 2);
+        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(variantApi.execute(new GetInventoryVariantReq(2L))).thenReturn(new GetInventoryVariantRes(1L, true, true));
+        when(repository.findByVariantIdForUpdate(2L)).thenReturn(Optional.of(inventory));
+        when(repository.saveAndFlush(inventory)).thenReturn(inventory);
+        // when
+        var result = useCase.execute(new CloseInventoryCommand(1L, 2L));
+        // then
+        assertEquals(InventoryStatus.CLOSING, result.status());
+        assertThrows(IllegalStateException.class, () -> inventory.reserve(5L, 6L, 1));
+        inventory.releaseReservation(reservation);
+        assertEquals(InventoryStatus.CLOSED, inventory.getStatus());
+    }
+
+    @Test @DisplayName("예약이 없으면 즉시 종료한다")
+    void closes_immediately() {
+        // given
+        Inventory inventory = Inventory.of(2L, 10);
+        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(variantApi.execute(new GetInventoryVariantReq(2L))).thenReturn(new GetInventoryVariantRes(1L, true, true));
+        when(repository.findByVariantIdForUpdate(2L)).thenReturn(Optional.of(inventory));
+        when(repository.saveAndFlush(inventory)).thenReturn(inventory);
+        // when
+        var result = useCase.execute(new CloseInventoryCommand(1L, 2L));
+        // then
+        assertEquals(InventoryStatus.CLOSED, result.status());
+        assertEquals(10, result.totalQuantity());
+    }
+
+    @Test @DisplayName("권한이 없는 판매자의 마감 요청을 거부한다")
+    void rejects_unauthorized() {
+        // given
+        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(false));
+        // when & then
+        var error = assertThrows(BusinessException.class, () -> useCase.execute(new CloseInventoryCommand(1L, 2L)));
+        assertEquals(InventoryErrorCode.SELLER_NOT_AUTHORIZED, error.getErrorCode());
+        verifyNoInteractions(repository);
+    }
+}

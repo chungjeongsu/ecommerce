@@ -1,5 +1,8 @@
 package com.ecommerce.project.inventory.internal.presentation.controller;
 
+import com.ecommerce.project.inventory.internal.application.usecase.CloseInventoryUseCase;
+import com.ecommerce.project.inventory.internal.presentation.request.CloseInventoryReq;
+import com.ecommerce.project.inventory.internal.presentation.response.CloseInventoryRes;
 import com.ecommerce.project.inventory.internal.application.usecase.CreateInventoryUseCase;
 import com.ecommerce.project.inventory.internal.application.usecase.UpdateInventoryUseCase;
 import com.ecommerce.project.inventory.internal.presentation.request.CreateInventoryReq;
@@ -19,8 +22,17 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 public class InventoryController {
+    private final CloseInventoryUseCase closeInventoryUseCase;
     private final CreateInventoryUseCase createInventoryUseCase;
     private final UpdateInventoryUseCase updateInventoryUseCase;
+
+    @PatchMapping("/variants/{variantId}/inventory/status")
+    public CloseInventoryRes close(@PathVariable Long variantId, @Valid @RequestBody CloseInventoryReq request) {
+        if (variantId == null || variantId <= 0) {
+            throw new IllegalArgumentException("variantId는 양수여야 합니다.");
+        }
+        return CloseInventoryRes.from(closeInventoryUseCase.execute(request.toCommand(variantId)));
+    }
 
     @PostMapping("/variants/{variantId}/inventory")
     @ResponseStatus(HttpStatus.CREATED)
