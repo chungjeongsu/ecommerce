@@ -32,6 +32,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class OrderControllerTest {
     @Autowired MockMvc mockMvc;
     @MockitoBean CreateOrderUseCase useCase;
+    @MockitoBean com.ecommerce.project.order.internal.application.usecase.CancelOrderUseCase cancel;
     private static final String VALID = "{\"buyerId\":1,\"items\":[{\"variantId\":2,\"quantity\":3}]}";
 
     @Test @DisplayName("주문 성공 시 외부 주문번호만 반환하고 요청을 전달한다")
@@ -95,5 +96,37 @@ class OrderControllerTest {
         // when & then
         mockMvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON).content(VALID))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.message").value("Variant를 찾을 수 없습니다."));
+    }
+    @Test @DisplayName("취소 요청을 변환하고 주문번호와 상태를 반환한다")
+    void cancelsOrder() throws Exception {
+        // given
+        UUID code = UUID.randomUUID();
+        when(cancel.execute(any())).thenReturn(new com.ecommerce.project.order.internal.application.result.CancelOrderResult(code, com.ecommerce.project.order.internal.domain.OrderStatus.CANCELLED));
+        // when & then
+        mockMvc.perform(post("/orders/{code}/cancel", code).contentType(MediaType.APPLICATION_JSON).content("{\"buyerId\":1}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.orderCode").value(code.toString())).andExpect(jsonPath("$.status").value("CANCELLED"));
+        verify(cancel).execute(new com.ecommerce.project.order.internal.application.command.CancelOrderCommand(1L, code));
+    }
+
+    @Test @DisplayName("취소 입력 오류는 400을 반환한다")
+    void rejectsInvalidCancellation() throws Exception {
+        // given
+        String code = UUID.randomUUID().toString();
+        // when & then
+        for (String body : List.of("{}", "{\"buyerId\":0}", "{\"buyerId\":-1}"))
+            mockMvc.perform(post("/orders/{code}/cancel", code).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
+        mockMvc.perform(post("/orders/bad/cancel").contentType(MediaType.APPLICATION_JSON).content("{\"buyerId\":1}")).andExpect(status().isBadRequest());
+        verifyNoInteractions(cancel);
+    }
+    @Test @DisplayName("취소 업무 오류는 기존 메시지 형식과 상태 코드를 반환한다")
+    void mapsCancellationErrors() throws Exception {
+        // given
+        var codes = List.of(OrderErrorCode.ORDER_NOT_FOUND, OrderErrorCode.BUYER_NOT_AUTHORIZED, OrderErrorCode.ORDER_NOT_OWNED, OrderErrorCode.ORDER_CANNOT_CANCEL);
+        // when & then
+        for (var error : codes) {
+            doThrow(new BusinessException(error)).when(cancel).execute(any());
+            mockMvc.perform(post("/orders/{code}/cancel", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content("{\"buyerId\":1}"))
+                    .andExpect(status().is(error.getStatus().value())).andExpect(jsonPath("$.message").value(error.getMessage()));
+        }
     }
 }
