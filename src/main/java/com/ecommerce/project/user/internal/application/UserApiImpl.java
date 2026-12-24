@@ -1,6 +1,8 @@
 package com.ecommerce.project.user.internal.application;
 
 import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.request.AuthorizeBuyerReq;
+import com.ecommerce.project.user.api.response.AuthorizeBuyerRes;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
 import com.ecommerce.project.user.internal.domain.User;
@@ -27,6 +29,16 @@ public class UserApiImpl implements UserApi {
                         .map(this::isActiveSeller)
                         .orElse(false)
         );
+    }
+
+    @Override
+    public AuthorizeBuyerRes authorizeBuyer(final AuthorizeBuyerReq request) {
+        if (request == null || request.userId() == null) {
+            return new AuthorizeBuyerRes(false);
+        }
+        return new AuthorizeBuyerRes(userRepository.findById(request.userId())
+                .map(user -> user.getRole() == UserRole.BUYER && user.getStatus() == UserStatus.ACTIVE)
+                .orElse(false));
     }
 
     private boolean isActiveSeller(final User user) {
