@@ -7,6 +7,9 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase.Replace;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.context.jdbc.SqlConfig;
+import org.springframework.test.context.jdbc.SqlMergeMode;
 
 import static java.lang.annotation.ElementType.TYPE;
 import static java.lang.annotation.RetentionPolicy.RUNTIME;
@@ -17,5 +20,13 @@ import static java.lang.annotation.RetentionPolicy.RUNTIME;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = Replace.NONE)
 @Import(MySqlDataJpaTestConfiguration.class)
+@Sql(
+        scripts = "classpath:sql/cleanup.sql",
+        executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD,
+        config = @SqlConfig(
+                transactionMode = SqlConfig.TransactionMode.ISOLATED
+        )
+)
+@SqlMergeMode(SqlMergeMode.MergeMode.MERGE)
 public @interface MySqlDataJpaTest {
 }
