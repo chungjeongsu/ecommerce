@@ -9,6 +9,14 @@ import org.junit.jupiter.api.Test;
 class OrderItemTest {
 
     @Test
+    @DisplayName("주문 항목 금액이 long 범위를 초과하면 생성할 수 없다")
+    void order_item_amount_must_not_overflow() {
+        // when & then
+        assertThrows(IllegalArgumentException.class,
+                () -> OrderItem.of(1L, "고가 상품", "", Long.MAX_VALUE, 2));
+    }
+
+    @Test
     @DisplayName("주문 항목은 주문 당시 상품 정보와 수량을 보존한다")
     void order_item_preserves_ordered_product_information() {
         // given
