@@ -13,6 +13,18 @@ import org.junit.jupiter.api.Test;
 class OrderTest {
 
     @Test
+    @DisplayName("주문 항목 금액의 합이 long 범위를 초과하면 주문할 수 없다")
+    void order_total_amount_must_not_overflow() {
+        // given
+        LocalDateTime createdAt = LocalDateTime.of(2026, 11, 25, 10, 0);
+        OrderItem first = OrderItem.of(1L, "첫 상품", "", Long.MAX_VALUE, 1);
+        OrderItem second = OrderItem.of(2L, "둘째 상품", "", 1L, 1);
+        // when & then
+        assertThrows(IllegalArgumentException.class,
+                () -> Order.of(UUID.randomUUID(), 10L, List.of(first, second), createdAt, createdAt.plusMinutes(15)));
+    }
+
+    @Test
     @DisplayName("주문은 하나 이상의 주문 항목을 포함하고 준비 상태로 생성된다")
     void order_starts_ready_with_items() {
         // given
@@ -208,5 +220,55 @@ class OrderTest {
                 IllegalArgumentException.class,
                 () -> Order.of(UUID.randomUUID(), 10L, List.of(orderItem), createdAt, createdAt)
         );
+    }
+    @Test
+    @DisplayName("기한이 지난 준비 주문을 만료한다")
+    void expiresAfterDeadline() {
+        // given
+        var now = LocalDateTime.of(2026, 1, 1, 0, 0);
+        var order = Order.of(UUID.randomUUID(), 1L, List.of(OrderItem.of(1L, "상품", "", 100L, 1)), now, now.plusMinutes(1));
+        // when
+        order.expire(now.plusMinutes(2));
+        // then
+        assertEquals(OrderStatus.EXPIRED, order.getStatus());
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(value = OrderStatus.class, names = {"PAID", "CANCELLED", "EXPIRED"})
+    @DisplayName("종료된 주문은 다시 만료할 수 없고 상태가 유지된다")
+    void terminatedOrderCannotExpire(OrderStatus status) {
+        // given
+        var now = LocalDateTime.of(2026, 1, 1, 0, 0);
+        var deadline = now.plusMinutes(1);
+        var order = Order.of(UUID.randomUUID(), 1L, List.of(OrderItem.of(1L, "상품", "", 100L, 1)), now, deadline);
+        switch (status) {
+            case PAID -> order.pay();
+            case CANCELLED -> order.cancel();
+            case EXPIRED -> order.expire(deadline);
+            default -> throw new AssertionError();
+        }
+        // when & then
+        assertThrows(IllegalStateException.class, () -> order.expire(deadline.plusSeconds(1)));
+        assertEquals(status, order.getStatus());
+    }
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(value = OrderStatus.class, names = {"PAID", "CANCELLED", "EXPIRED"})
+    @DisplayName("종료된 주문은 결제하거나 취소할 수 없고 상태가 유지된다")
+    void terminatedOrderCannotPayOrCancel(OrderStatus status) {
+        // given
+        var now = LocalDateTime.of(2026, 1, 1, 0, 0);
+        var deadline = now.plusMinutes(1);
+        var order = Order.of(UUID.randomUUID(), 1L, List.of(OrderItem.of(1L, "상품", "", 100L, 1)), now, deadline);
+        switch (status) {
+            case PAID -> order.pay();
+            case CANCELLED -> order.cancel();
+            case EXPIRED -> order.expire(deadline);
+            default -> throw new AssertionError();
+        }
+        // when & then
+        assertThrows(IllegalStateException.class, order::pay);
+        assertEquals(status, order.getStatus());
+        assertThrows(IllegalStateException.class, order::cancel);
+        assertEquals(status, order.getStatus());
     }
 }

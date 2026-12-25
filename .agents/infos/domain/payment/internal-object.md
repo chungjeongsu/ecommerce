@@ -19,8 +19,8 @@ description: Payment Aggregate 내부 객체의 속성, 규칙 및 행위별 적
 ### 규칙
 
 - [PAY-OBJ-001] PaymentStatus는 `READY`, `IN_PROGRESS`, `UNKNOWN`, `DONE`, `ABORTED`, `EXPIRED` 중 하나다.
-- [PAY-OBJ-002] `READY → IN_PROGRESS` 전이만 허용한다.
-- [PAY-OBJ-003] 결제 기한이 지나면 `READY → EXPIRED`로 전이한다.
+- [PAY-OBJ-002] `READY` 상태에서는 `IN_PROGRESS` 또는 `EXPIRED` 상태로만 전이할 수 있다.
+- [PAY-OBJ-003] `READY` 결제는 자신의 만료 시각에 도달하거나 연결된 주문이 만료될 때 `EXPIRED`로 전이할 수 있다. 주문 만료에 따른 전이에서는 결제 자신의 만료 시각 도달 여부를 추가 조건으로 요구하지 않는다.
 - [PAY-OBJ-004] `IN_PROGRESS → DONE`, `ABORTED`, `UNKNOWN` 전이만 허용한다.
 - [PAY-OBJ-005] PG 승인 유효 시간이 지나면 `IN_PROGRESS → EXPIRED`로 전이한다.
 - [PAY-OBJ-006] `UNKNOWN → DONE`, `ABORTED`, `EXPIRED` 전이만 허용한다.

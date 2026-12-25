@@ -65,13 +65,13 @@ description: Payment 유스케이스의 규칙 및 행위별 적용 규칙을 �
 
 - [PAY-UC-052] Scheduler가 결제 기한이 지난 Order와 Payment를 조회한다.
 - [PAY-UC-053] 현재 시각은 Application에서 Domain으로 전달한다.
-- [PAY-UC-054] `READY` Payment는 `expiresAt`이 지나면 `EXPIRED`로 전환한다.
+- [PAY-UC-054] `READY` Payment는 자신의 만료 시각(`Payment.expiresAt`)에 도달하면 `EXPIRED`로 전환할 수 있다. 연결된 주문을 만료하는 경우에는 자신의 만료 시각과 무관하게 해당 주문의 모든 `READY` Payment를 함께 `EXPIRED`로 전환한다.
 - [PAY-UC-055] `IN_PROGRESS` 또는 `UNKNOWN` Payment는 PG API로 현재 상태를 조회한다.
 - [PAY-UC-056] PG 조회 결과가 결제 성공(`DONE`)이면 일반 승인 성공 흐름과 동일하게 처리한다.
 - [PAY-UC-057] PG 조회 결과가 최종 실패(`ABORTED`)이면 일반 승인 실패 흐름과 동일하게 처리한다.
-- [PAY-UC-058] PG가 결제 만료를 확인한 경우에만 `EXPIRED`로 전환한다.
+- [PAY-UC-058] `IN_PROGRESS` 또는 `UNKNOWN` Payment는 PG가 결제 만료를 확인한 경우에만 `EXPIRED`로 전환한다. `READY` Payment의 만료에는 PG 확인을 요구하지 않는다.
 - [PAY-UC-059] PG 결과가 불명확하면 Payment, Order, InventoryReservation 상태를 유지한다.
-- [PAY-UC-060] Payment 만료와 함께 Order를 `EXPIRED`로 전환하고 InventoryReservation을 `RELEASED`로 변경한다.
+- [PAY-UC-060] 주문의 만료 시각에 도달하고 해당 주문의 전체 결제 이력에 `IN_PROGRESS`, `UNKNOWN`, `DONE` 상태가 없으면 Order를 `EXPIRED`로 전환하고, 모든 `READY` Payment를 `EXPIRED`로, InventoryReservation을 `RELEASED`로 변경한다. 기존 `ABORTED`, `EXPIRED` 결제 이력은 변경하지 않는다. Payment 자신의 기한 도달에 따른 만료만으로 Order를 자동 만료하지 않는다.
 - [PAY-UC-061] Payment, Order, Inventory의 상태 변경은 하나의 트랜잭션으로 처리한다.
 - [PAY-UC-062] 로컬 후속 처리 실패 시 PG가 이미 `DONE`이면 승인 재요청이 아니라 결과 반영 트랜잭션을 재시도한다.
 - [PAY-UC-063] PG 승인 성공 시 Payment를 `DONE`으로 변경하고 Order를 `PAID`로 반영한 뒤 Inventory 예약을 확정한다.
