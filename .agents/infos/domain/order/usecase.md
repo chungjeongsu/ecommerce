@@ -37,6 +37,8 @@ description: Order 유스케이스의 규칙 및 행위별 적용 규칙을 정�
 - [ORD-UC-025] Product 또는 Variant가 변경·삭제되어도 기존 OrderItem에 보존한 상품 정보는 변경하지 않는다.
 - [ORD-UC-026] 주문 항목 변경은 지원하지 않는다.
 - [ORD-UC-027] 변경이 필요하면 결제 전에 기존 Order를 취소하고 새로운 Order를 생성한다.
+- [ORD-UC-028] Order가 `READY` 상태인 동안 모든 주문 항목의 InventoryReservation은 `RESERVED` 상태를 유지해야 한다.
+- [ORD-UC-029] 주문 취소·만료 시 해당 주문의 모든 InventoryReservation을 `RELEASED`로 변경한다. 주문 상태 변경과 전체 예약 해제는 하나의 트랜잭션으로 처리하며, 하나라도 실패하면 전체를 롤백한다.
 
 ## 행위
 
@@ -59,11 +61,14 @@ description: Order 유스케이스의 규칙 및 행위별 적용 규칙을 정�
 - ORD-UC-015
 - ORD-UC-016
 - ORD-UC-017
+- ORD-UC-028
 
 ### CancelOrderUseCase
 
 - ORD-UC-018
 - ORD-UC-019
+- ORD-UC-028
+- ORD-UC-029
 
 ### ExpireOrderUseCase
 
@@ -72,6 +77,8 @@ description: Order 유스케이스의 규칙 및 행위별 적용 규칙을 정�
 - ORD-UC-022
 - ORD-UC-023
 - ORD-UC-024
+- ORD-UC-028
+- ORD-UC-029
 
 ### UpdateOrderItemUseCase
 
