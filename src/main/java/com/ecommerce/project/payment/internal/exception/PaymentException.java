@@ -1,0 +1,16 @@
+package com.ecommerce.project.payment.internal.exception;
+
+import com.ecommerce.project.global.exception.ErrorCode;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+
+@Getter
+@RequiredArgsConstructor
+public enum PaymentException implements ErrorCode {
+    FORBIDDEN(HttpStatus.FORBIDDEN, "결제 권한이 없습니다."),
+    CONFLICT(HttpStatus.CONFLICT, "결제를 생성할 수 없는 주문입니다."),
+    STORAGE_CONFLICT(HttpStatus.CONFLICT, "결제 식별자를 저장할 수 없습니다.");
+    private final HttpStatus status;
+    private final String message;
+}
