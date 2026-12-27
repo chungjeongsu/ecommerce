@@ -140,6 +140,23 @@ class PaymentRepositoryTest {
         );
     }
 
+    @Test
+    @DisplayName("완료 결제 존재 여부는 주문과 상태를 함께 구분한다")
+    void completedPaymentIsScopedToOrder() {
+        // given
+        Payment completed = createPayment(1L, "completed-order", "completed-key");
+        completed.startApproval("completed-payment");
+        completed.complete();
+        paymentRepository.saveAndFlush(completed);
+        paymentRepository.saveAndFlush(createPayment(2L, "ready-order", "ready-key"));
+        entityManager.clear();
+
+        // when & then
+        assertEquals(true, paymentRepository.existsByOrderIdAndStatus(1L, PaymentStatus.DONE));
+        assertEquals(false, paymentRepository.existsByOrderIdAndStatus(2L, PaymentStatus.DONE));
+        assertEquals(false, paymentRepository.existsByOrderIdAndStatus(3L, PaymentStatus.DONE));
+    }
+
     private Payment createPayment(
             final Long orderId,
             final String pgOrderId,
