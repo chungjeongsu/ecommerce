@@ -61,6 +61,10 @@ public class ApprovePaymentUseCaseImpl {
     public ApprovePaymentResult applyResult(PaymentProcessingResult processing, PgPaymentRes pg) {
         var payment = lock(processing);
         if (pg == null || !Objects.equals(payment.getPgPaymentKey(), pg.pgPaymentKey()) || !Objects.equals(payment.getPgOrderId(), pg.pgOrderId()) || payment.getAmount() != pg.amount()) throw new BusinessException(PaymentException.RESULT_MISMATCH);
+        var all = payments.findByOrderIdOrderByIdAsc(processing.orderId());
+        if (pg != null && (pg.status() == PgPaymentRes.Status.EXPIRED || pg.status() == PgPaymentRes.Status.FINAL_FAILURE)
+                && all.stream().anyMatch(p -> !Objects.equals(p.getId(), payment.getId())
+                    && (p.getStatus() == PaymentStatus.IN_PROGRESS || p.getStatus() == PaymentStatus.UNKNOWN || p.getStatus() == PaymentStatus.DONE))) return result(payment);
         var status = payment.getStatus();
         if (status == PaymentStatus.DONE || status == PaymentStatus.ABORTED || status == PaymentStatus.EXPIRED) {
             if ((status == PaymentStatus.DONE && pg.status() == PgPaymentRes.Status.SUCCESS) || (status == PaymentStatus.ABORTED && pg.status() == PgPaymentRes.Status.FINAL_FAILURE) || (status == PaymentStatus.EXPIRED && pg.status() == PgPaymentRes.Status.EXPIRED)) return result(payment);
