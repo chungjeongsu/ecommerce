@@ -203,6 +203,28 @@ class PaymentRepositoryTest {
         assertEquals(List.of(stalled.getId()), second);
     }
 
+    @Test
+    @DisplayName("만료 후보는 기한과 미종료 상태를 확인하고 ID 커서로 이어 조회한다")
+    void expirationCandidates() {
+        // given
+        var ready = createPayment(20L, "expire-ready", "expire-ready-key");
+        var unknown = createPayment(21L, "expire-unknown", "expire-unknown-key");
+        unknown.startApproval("expire-key", CREATED_AT);
+        unknown.markUnknown();
+        var done = createPayment(22L, "expire-done", "expire-done-key");
+        done.startApproval("expire-done-payment", CREATED_AT);
+        done.complete();
+        paymentRepository.saveAllAndFlush(List.of(ready, unknown, done));
+        // when
+        var before = paymentRepository.findExpirationCandidates(0L, EXPIRES_AT.minusSeconds(1), org.springframework.data.domain.PageRequest.of(0, 1));
+        var first = paymentRepository.findExpirationCandidates(0L, EXPIRES_AT, org.springframework.data.domain.PageRequest.of(0, 1));
+        var next = paymentRepository.findExpirationCandidates(first.getFirst(), EXPIRES_AT.plusSeconds(1), org.springframework.data.domain.PageRequest.of(0, 10));
+        // then
+        assertEquals(List.of(), before);
+        assertEquals(List.of(ready.getId()), first);
+        assertEquals(List.of(unknown.getId()), next);
+    }
+
     private Payment createPayment(
             final Long orderId,
             final String pgOrderId,

@@ -16,6 +16,10 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     List<Long> findRecoveryCandidates(@Param("afterId") Long afterId,
             @Param("cutoff") java.time.LocalDateTime cutoff, org.springframework.data.domain.Pageable pageable);
 
+    @Query("select p.id from Payment p where p.id > :afterId and p.expiresAt <= :cutoff and p.status in (com.ecommerce.project.payment.internal.domain.PaymentStatus.READY, com.ecommerce.project.payment.internal.domain.PaymentStatus.IN_PROGRESS, com.ecommerce.project.payment.internal.domain.PaymentStatus.UNKNOWN) order by p.id")
+    List<Long> findExpirationCandidates(@Param("afterId") Long afterId,
+            @Param("cutoff") java.time.LocalDateTime cutoff, org.springframework.data.domain.Pageable pageable);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     boolean existsByOrderIdAndStatus(Long orderId, PaymentStatus status);
 
