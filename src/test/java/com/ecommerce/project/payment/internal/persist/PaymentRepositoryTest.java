@@ -178,6 +178,31 @@ class PaymentRepositoryTest {
         assertEquals(true, paymentRepository.findByOrderIdOrderByIdAsc(-1L).isEmpty());
     }
 
+    @Test
+    @DisplayName("미확정과 오래 진행 중인 결제만 ID 커서와 배치 크기로 조회한다")
+    void recoveryCandidates() {
+        // given
+        var unknown = createPayment(10L, "unknown", "unknown-key");
+        unknown.startApproval("unknown-payment", CREATED_AT.plusMinutes(10));
+        unknown.markUnknown();
+        var stalled = createPayment(11L, "stalled", "stalled-key");
+        stalled.startApproval("stalled-payment", CREATED_AT.plusMinutes(5));
+        var recent = createPayment(12L, "recent", "recent-key");
+        recent.startApproval("recent-payment", CREATED_AT.plusMinutes(6));
+        var done = createPayment(13L, "done", "done-key");
+        done.startApproval("done-payment", CREATED_AT);
+        done.complete();
+        paymentRepository.saveAllAndFlush(List.of(unknown, stalled, recent, done,
+                createPayment(14L, "ready", "ready-key")));
+        entityManager.clear();
+        // when
+        var first = paymentRepository.findRecoveryCandidates(0L, CREATED_AT.plusMinutes(5), org.springframework.data.domain.PageRequest.of(0, 1));
+        var second = paymentRepository.findRecoveryCandidates(first.getFirst(), CREATED_AT.plusMinutes(5), org.springframework.data.domain.PageRequest.of(0, 10));
+        // then
+        assertEquals(List.of(unknown.getId()), first);
+        assertEquals(List.of(stalled.getId()), second);
+    }
+
     private Payment createPayment(
             final Long orderId,
             final String pgOrderId,

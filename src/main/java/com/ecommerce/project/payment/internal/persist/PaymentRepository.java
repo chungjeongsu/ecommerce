@@ -12,6 +12,10 @@ import jakarta.persistence.LockModeType;
 
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
+    @Query("select p.id from Payment p where p.id > :afterId and (p.status = com.ecommerce.project.payment.internal.domain.PaymentStatus.UNKNOWN or (p.status = com.ecommerce.project.payment.internal.domain.PaymentStatus.IN_PROGRESS and coalesce(p.approvalStartedAt, p.createdAt) <= :cutoff)) order by p.id")
+    List<Long> findRecoveryCandidates(@Param("afterId") Long afterId,
+            @Param("cutoff") java.time.LocalDateTime cutoff, org.springframework.data.domain.Pageable pageable);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     boolean existsByOrderIdAndStatus(Long orderId, PaymentStatus status);
 
