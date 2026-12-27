@@ -18,7 +18,7 @@ SEPARATE_PLANS_PATH = SKILLS_PATH / "separate-plans"
 GITHUB_PATH = SKILLS_PATH / "github"
 REVIEW_SKILL_PATH = SKILLS_PATH / "review/SKILL.md"
 
-MODEL = "gpt-6.1-terra"
+MODEL = "gpt-6.1-sol"
 PERMISSIONS = 'default_permissions="review"'
 SESSION_TYPE = "review"
 

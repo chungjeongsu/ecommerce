@@ -9,6 +9,7 @@ import com.ecommerce.project.payment.internal.domain.PaymentStatus;
 import com.ecommerce.project.support.MySqlDataJpaTest;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -155,6 +156,26 @@ class PaymentRepositoryTest {
         assertEquals(true, paymentRepository.existsByOrderIdAndStatus(1L, PaymentStatus.DONE));
         assertEquals(false, paymentRepository.existsByOrderIdAndStatus(2L, PaymentStatus.DONE));
         assertEquals(false, paymentRepository.existsByOrderIdAndStatus(3L, PaymentStatus.DONE));
+    }
+
+    @Test
+    @DisplayName("결제의 주문을 찾고 같은 주문의 결제만 ID 순서로 잠금 조회한다")
+    void findsOrderAndLocksPaymentsInIdOrder() {
+        // given
+        Payment first = paymentRepository.saveAndFlush(createPayment(1L, "order-a", "key-a"));
+        paymentRepository.saveAndFlush(createPayment(2L, "order-b", "key-b"));
+        Payment second = paymentRepository.saveAndFlush(createPayment(1L, "order-c", "key-c"));
+        entityManager.clear();
+
+        // when
+        var orderId = paymentRepository.findOrderIdByPaymentId(first.getId());
+        var payments = paymentRepository.findByOrderIdOrderByIdAsc(1L);
+
+        // then
+        assertEquals(1L, orderId.orElseThrow());
+        assertEquals(List.of(first.getId(), second.getId()), payments.stream().map(Payment::getId).toList());
+        assertEquals(true, paymentRepository.findOrderIdByPaymentId(-1L).isEmpty());
+        assertEquals(true, paymentRepository.findByOrderIdOrderByIdAsc(-1L).isEmpty());
     }
 
     private Payment createPayment(
