@@ -68,6 +68,9 @@ public class Payment {
     @Column(name = "expires_at", nullable = false)
     private LocalDateTime expiresAt;
 
+    @Column(name = "approval_started_at")
+    private LocalDateTime approvalStartedAt;
+
     private Payment(
             final Long orderId,
             final long amount,
@@ -94,12 +97,18 @@ public class Payment {
     }
 
     public void startApproval(final String pgPaymentKey) {
+        startApproval(pgPaymentKey, createdAt);
+    }
+
+    public void startApproval(final String pgPaymentKey, final LocalDateTime startedAt) {
         ensureReady();
+        if (startedAt == null) throw new IllegalArgumentException("승인 시작 시각은 필수입니다.");
         this.pgPaymentKey = validateRequiredText(
                 pgPaymentKey,
                 MAX_PG_PAYMENT_KEY_LENGTH,
                 "PG 결제 키"
         );
+        this.approvalStartedAt = startedAt;
         status = PaymentStatus.IN_PROGRESS;
     }
 

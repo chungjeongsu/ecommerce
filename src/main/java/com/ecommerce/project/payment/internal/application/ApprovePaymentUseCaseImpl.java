@@ -53,7 +53,7 @@ public class ApprovePaymentUseCaseImpl {
         var now = LocalDateTime.now(clock);
         if (order.status() != PaymentOrderStatus.READY || order.totalAmount() != payment.getAmount() || !order.expiresAt().isAfter(now) || !payment.getExpiresAt().isAfter(now)
                 || all.stream().anyMatch(p -> !Objects.equals(p.getId(), payment.getId()) && (p.getStatus() == PaymentStatus.IN_PROGRESS || p.getStatus() == PaymentStatus.UNKNOWN || p.getStatus() == PaymentStatus.DONE))) throw new BusinessException(PaymentException.CONFLICT);
-        payment.startApproval(command.pgPaymentKey());
+        payment.startApproval(command.pgPaymentKey(), now);
         return new Start(new PaymentProcessingResult(payment.getId(), orderId, payment.getAmount(), payment.getPgPaymentKey(), payment.getPgOrderId(), payment.getPgApprovalIdempotencyKey()), null);
     }
 
@@ -64,6 +64,7 @@ public class ApprovePaymentUseCaseImpl {
         var status = payment.getStatus();
         if (status == PaymentStatus.DONE || status == PaymentStatus.ABORTED || status == PaymentStatus.EXPIRED) {
             if ((status == PaymentStatus.DONE && pg.status() == PgPaymentRes.Status.SUCCESS) || (status == PaymentStatus.ABORTED && pg.status() == PgPaymentRes.Status.FINAL_FAILURE) || (status == PaymentStatus.EXPIRED && pg.status() == PgPaymentRes.Status.EXPIRED)) return result(payment);
+            if (pg.status() == PgPaymentRes.Status.UNKNOWN || pg.status() == PgPaymentRes.Status.IN_PROGRESS) return result(payment);
             throw new BusinessException(PaymentException.CONFLICT);
         }
         switch (pg.status()) {
