@@ -17,7 +17,7 @@ SKILLS_PATH = REPOSITORY_PATH / ".agents/skills"
 SEPARATE_PLANS_PATH = SKILLS_PATH / "separate-plans"
 IMPLEMENTATION_SKILL_PATH = SKILLS_PATH / "implementation/SKILL.md"
 
-MODEL = "gpt-6.1-terra"
+MODEL = "gpt-6.1-sol"
 MODEL_REASONING_EFFORT = 'model_reasoning_effort="medium"'
 PERMISSIONS = 'default_permissions="implementation"'
 SESSION_TYPE = "implementation"

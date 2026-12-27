@@ -18,7 +18,7 @@ SEPARATE_PLANS_PATH = SKILLS_PATH / "separate-plans"
 GITHUB_PATH = SKILLS_PATH / "github"
 PUBLISH_SKILL_PATH = SKILLS_PATH / "publish/SKILL.md"
 
-MODEL = "gpt-6-luna"
+MODEL = "gpt-6.1-sol"
 PERMISSIONS = 'default_permissions="publish"'
 SESSION_TYPE = "publish"
 
