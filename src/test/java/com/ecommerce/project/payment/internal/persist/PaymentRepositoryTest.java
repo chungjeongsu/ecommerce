@@ -9,6 +9,7 @@ import com.ecommerce.project.payment.internal.domain.PaymentStatus;
 import com.ecommerce.project.support.MySqlDataJpaTest;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -141,6 +142,89 @@ class PaymentRepositoryTest {
     }
 
     @Test
+<<<<<<< HEAD
+    @DisplayName("완료 결제 존재 여부는 주문과 상태를 함께 구분한다")
+    void completedPaymentIsScopedToOrder() {
+        // given
+        Payment completed = createPayment(1L, "completed-order", "completed-key");
+        completed.startApproval("completed-payment");
+        completed.complete();
+        paymentRepository.saveAndFlush(completed);
+        paymentRepository.saveAndFlush(createPayment(2L, "ready-order", "ready-key"));
+        entityManager.clear();
+
+        // when & then
+        assertEquals(true, paymentRepository.existsByOrderIdAndStatus(1L, PaymentStatus.DONE));
+        assertEquals(false, paymentRepository.existsByOrderIdAndStatus(2L, PaymentStatus.DONE));
+        assertEquals(false, paymentRepository.existsByOrderIdAndStatus(3L, PaymentStatus.DONE));
+    }
+
+    @Test
+    @DisplayName("결제의 주문을 찾고 같은 주문의 결제만 ID 순서로 잠금 조회한다")
+    void findsOrderAndLocksPaymentsInIdOrder() {
+        // given
+        Payment first = paymentRepository.saveAndFlush(createPayment(1L, "order-a", "key-a"));
+        paymentRepository.saveAndFlush(createPayment(2L, "order-b", "key-b"));
+        Payment second = paymentRepository.saveAndFlush(createPayment(1L, "order-c", "key-c"));
+        entityManager.clear();
+
+        // when
+        var orderId = paymentRepository.findOrderIdByPaymentId(first.getId());
+        var payments = paymentRepository.findByOrderIdOrderByIdAsc(1L);
+
+        // then
+        assertEquals(1L, orderId.orElseThrow());
+        assertEquals(List.of(first.getId(), second.getId()), payments.stream().map(Payment::getId).toList());
+        assertEquals(true, paymentRepository.findOrderIdByPaymentId(-1L).isEmpty());
+        assertEquals(true, paymentRepository.findByOrderIdOrderByIdAsc(-1L).isEmpty());
+    }
+
+    @Test
+    @DisplayName("미확정과 오래 진행 중인 결제만 ID 커서와 배치 크기로 조회한다")
+    void recoveryCandidates() {
+        // given
+        var unknown = createPayment(10L, "unknown", "unknown-key");
+        unknown.startApproval("unknown-payment", CREATED_AT.plusMinutes(10));
+        unknown.markUnknown();
+        var stalled = createPayment(11L, "stalled", "stalled-key");
+        stalled.startApproval("stalled-payment", CREATED_AT.plusMinutes(5));
+        var recent = createPayment(12L, "recent", "recent-key");
+        recent.startApproval("recent-payment", CREATED_AT.plusMinutes(6));
+        var done = createPayment(13L, "done", "done-key");
+        done.startApproval("done-payment", CREATED_AT);
+        done.complete();
+        paymentRepository.saveAllAndFlush(List.of(unknown, stalled, recent, done,
+                createPayment(14L, "ready", "ready-key")));
+        entityManager.clear();
+        // when
+        var first = paymentRepository.findRecoveryCandidates(0L, CREATED_AT.plusMinutes(5), org.springframework.data.domain.PageRequest.of(0, 1));
+        var second = paymentRepository.findRecoveryCandidates(first.getFirst(), CREATED_AT.plusMinutes(5), org.springframework.data.domain.PageRequest.of(0, 10));
+        // then
+        assertEquals(List.of(unknown.getId()), first);
+        assertEquals(List.of(stalled.getId()), second);
+    }
+
+    @Test
+    @DisplayName("만료 후보는 기한과 미종료 상태를 확인하고 ID 커서로 이어 조회한다")
+    void expirationCandidates() {
+        // given
+        var ready = createPayment(20L, "expire-ready", "expire-ready-key");
+        var unknown = createPayment(21L, "expire-unknown", "expire-unknown-key");
+        unknown.startApproval("expire-key", CREATED_AT);
+        unknown.markUnknown();
+        var done = createPayment(22L, "expire-done", "expire-done-key");
+        done.startApproval("expire-done-payment", CREATED_AT);
+        done.complete();
+        paymentRepository.saveAllAndFlush(List.of(ready, unknown, done));
+        // when
+        var before = paymentRepository.findExpirationCandidates(0L, EXPIRES_AT.minusSeconds(1), org.springframework.data.domain.PageRequest.of(0, 1));
+        var first = paymentRepository.findExpirationCandidates(0L, EXPIRES_AT, org.springframework.data.domain.PageRequest.of(0, 1));
+        var next = paymentRepository.findExpirationCandidates(first.getFirst(), EXPIRES_AT.plusSeconds(1), org.springframework.data.domain.PageRequest.of(0, 10));
+        // then
+        assertEquals(List.of(), before);
+        assertEquals(List.of(ready.getId()), first);
+        assertEquals(List.of(unknown.getId()), next);
+=======
     @DisplayName("주문 결제 이력을 빠짐없이 ID 순서로 잠금 조회한다")
     void locksAllPaymentHistoryInIdOrder() {
         // given
@@ -152,6 +236,7 @@ class PaymentRepositoryTest {
         var payments = paymentRepository.findAllByOrderIdOrderByIdAsc(100L);
         // then
         assertEquals(java.util.List.of(first.getId(), second.getId()), payments.stream().map(Payment::getId).toList());
+>>>>>>> origin/main
     }
 
     private Payment createPayment(
