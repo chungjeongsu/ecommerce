@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 @Getter
 @RequiredArgsConstructor
 public enum UserErrorCode implements ErrorCode {
+    UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "인증에 실패했습니다."),
     DUPLICATE_USER(HttpStatus.CONFLICT, "이미 가입된 이메일과 역할입니다."),
     WITHDRAWN_EMAIL(HttpStatus.CONFLICT, "탈퇴 이력이 있는 이메일입니다.");
     private final HttpStatus status;

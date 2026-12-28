@@ -5,3 +5,8 @@ spring:
 
   flyway:
     enabled: true
+
+user:
+  session:
+    cookie-name: ECOMMERCE_SESSION
+    allowed-origins: ${USER_SESSION_ALLOWED_ORIGINS:}

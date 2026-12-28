@@ -5,6 +5,7 @@ import com.ecommerce.project.user.internal.domain.UserRole;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface UserRepository extends JpaRepository<User, Long> {
+    java.util.Optional<User> findByEmailAndRole(String email, UserRole role);
 
     // 가입과 탈퇴는 같은 이메일의 행을 ID 오름차순으로 잠근다.
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
