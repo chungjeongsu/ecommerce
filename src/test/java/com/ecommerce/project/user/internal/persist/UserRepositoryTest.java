@@ -19,6 +19,18 @@ import org.springframework.dao.DataIntegrityViolationException;
 @MySqlDataJpaTest
 class UserRepositoryTest {
 
+    @Test @DisplayName("로그인 조회는 이메일 원문과 역할을 모두 구분한다")
+    void login_lookup() {
+        // given
+        userRepository.saveAndFlush(User.of("구매자", "Login@domain", PASSWORD_HASH, UserRole.BUYER));
+        userRepository.saveAndFlush(User.of("판매자", "Login@domain", PASSWORD_HASH, UserRole.SELLER));
+        entityManager.clear();
+        // when & then
+        assertEquals(UserRole.BUYER,userRepository.findByEmailAndRole("Login@domain",UserRole.BUYER).orElseThrow().getRole());
+        assertEquals(UserRole.SELLER,userRepository.findByEmailAndRole("Login@domain",UserRole.SELLER).orElseThrow().getRole());
+        assertTrue(userRepository.findByEmailAndRole("login@domain",UserRole.BUYER).isEmpty());
+    }
+
     private static final String PASSWORD_HASH = "$2a$10$" + "a".repeat(53);
 
     @Autowired
