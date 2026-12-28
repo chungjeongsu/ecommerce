@@ -9,7 +9,7 @@ import com.ecommerce.project.inventory.api.ReleaseInventoryReservationApi;
 import com.ecommerce.project.order.internal.application.command.CancelOrderCommand;
 import com.ecommerce.project.order.internal.persist.OrderRepository;
 import com.ecommerce.project.payment.api.PrepareOrderTerminationApi;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeBuyerApi;
 import com.ecommerce.project.user.api.response.AuthorizeBuyerRes;
 import java.time.Clock;
 import java.util.UUID;
@@ -21,10 +21,10 @@ class CancelOrderUseCaseImplTest {
     void rejectsUnauthorizedBuyer() {
         // given
         var repository = mock(OrderRepository.class);
-        var users = mock(UserApi.class);
+        var users = mock(AuthorizeBuyerApi.class);
         var payment = mock(PrepareOrderTerminationApi.class);
         var inventory = mock(ReleaseInventoryReservationApi.class);
-        when(users.authorizeBuyer(any())).thenReturn(new AuthorizeBuyerRes(false));
+        when(users.execute(any())).thenReturn(new AuthorizeBuyerRes(false));
         var useCase = new CancelOrderUseCaseImpl(repository, users, payment, inventory, Clock.systemUTC());
         // when & then
         assertThatThrownBy(() -> useCase.execute(new CancelOrderCommand(1L, UUID.randomUUID()))).isInstanceOf(BusinessException.class);
@@ -35,13 +35,13 @@ class CancelOrderUseCaseImplTest {
     void cancelsAfterPaymentPreparation() {
         // given
         var repository = mock(OrderRepository.class);
-        var users = mock(UserApi.class);
+        var users = mock(AuthorizeBuyerApi.class);
         var payment = mock(PrepareOrderTerminationApi.class);
         var inventory = mock(ReleaseInventoryReservationApi.class);
         var order = mock(com.ecommerce.project.order.internal.domain.Order.class);
         var code = UUID.randomUUID();
         var expiry = java.time.LocalDateTime.of(2026, 1, 1, 1, 0);
-        when(users.authorizeBuyer(any())).thenReturn(new AuthorizeBuyerRes(true));
+        when(users.execute(any())).thenReturn(new AuthorizeBuyerRes(true));
         when(repository.findByOrderCode(code)).thenReturn(java.util.Optional.of(order));
         when(order.getBuyerId()).thenReturn(1L);
         when(order.getId()).thenReturn(42L);
@@ -69,10 +69,10 @@ class CancelOrderUseCaseImplTest {
     @Test @DisplayName("소유자가 다르면 403으로 거절한다")
     void rejectsOtherOwner() {
         // given
-        var repository = mock(OrderRepository.class); var users = mock(UserApi.class);
+        var repository = mock(OrderRepository.class); var users = mock(AuthorizeBuyerApi.class);
         var payment = mock(PrepareOrderTerminationApi.class); var inventory = mock(ReleaseInventoryReservationApi.class);
         var code = UUID.randomUUID(); var order = realOrder(code);
-        when(users.authorizeBuyer(any())).thenReturn(new AuthorizeBuyerRes(true));
+        when(users.execute(any())).thenReturn(new AuthorizeBuyerRes(true));
         when(repository.findByOrderCode(code)).thenReturn(java.util.Optional.of(order));
         var useCase = new CancelOrderUseCaseImpl(repository, users, payment, inventory, fixedClock());
         // when & then
@@ -84,9 +84,9 @@ class CancelOrderUseCaseImplTest {
     @Test @DisplayName("주문이 없으면 404로 거절한다")
     void rejectsMissingOrder() {
         // given
-        var repository = mock(OrderRepository.class); var users = mock(UserApi.class);
+        var repository = mock(OrderRepository.class); var users = mock(AuthorizeBuyerApi.class);
         var payment = mock(PrepareOrderTerminationApi.class); var inventory = mock(ReleaseInventoryReservationApi.class);
-        when(users.authorizeBuyer(any())).thenReturn(new AuthorizeBuyerRes(true));
+        when(users.execute(any())).thenReturn(new AuthorizeBuyerRes(true));
         var useCase = new CancelOrderUseCaseImpl(repository, users, payment, inventory, fixedClock());
         // when & then
         assertThatThrownBy(() -> useCase.execute(new CancelOrderCommand(1L, UUID.randomUUID())))
@@ -99,11 +99,11 @@ class CancelOrderUseCaseImplTest {
     @DisplayName("종료된 주문은 409로 거절한다")
     void rejectsNonReady(com.ecommerce.project.order.internal.domain.OrderStatus status) {
         // given
-        var repository = mock(OrderRepository.class); var users = mock(UserApi.class);
+        var repository = mock(OrderRepository.class); var users = mock(AuthorizeBuyerApi.class);
         var payment = mock(PrepareOrderTerminationApi.class); var inventory = mock(ReleaseInventoryReservationApi.class);
         var code = UUID.randomUUID(); var order = realOrder(code);
         switch (status) { case PAID -> order.pay(); case CANCELLED -> order.cancel(); case EXPIRED -> order.expire(order.getExpiresAt()); default -> throw new AssertionError(); }
-        when(users.authorizeBuyer(any())).thenReturn(new AuthorizeBuyerRes(true));
+        when(users.execute(any())).thenReturn(new AuthorizeBuyerRes(true));
         when(repository.findByOrderCode(code)).thenReturn(java.util.Optional.of(order));
         var useCase = new CancelOrderUseCaseImpl(repository, users, payment, inventory, fixedClock());
         // when & then
@@ -116,11 +116,11 @@ class CancelOrderUseCaseImplTest {
     @Test @DisplayName("결제 종료가 거절되면 주문과 재고를 변경하지 않는다")
     void rejectsBlockedPayment() {
         // given
-        var repository = mock(OrderRepository.class); var users = mock(UserApi.class);
+        var repository = mock(OrderRepository.class); var users = mock(AuthorizeBuyerApi.class);
         var payment = mock(PrepareOrderTerminationApi.class); var inventory = mock(ReleaseInventoryReservationApi.class);
         var code = UUID.randomUUID(); var order = spy(realOrder(code));
         org.springframework.test.util.ReflectionTestUtils.setField(order, "id", 42L);
-        when(users.authorizeBuyer(any())).thenReturn(new AuthorizeBuyerRes(true));
+        when(users.execute(any())).thenReturn(new AuthorizeBuyerRes(true));
         when(repository.findByOrderCode(code)).thenReturn(java.util.Optional.of(order));
         when(payment.prepare(any())).thenReturn(new com.ecommerce.project.payment.api.response.PrepareOrderTerminationRes(false, com.ecommerce.project.payment.api.response.PrepareOrderTerminationRes.BlockingReason.PG_RESULT_REQUIRED));
         var useCase = new CancelOrderUseCaseImpl(repository, users, payment, inventory, fixedClock());
@@ -133,11 +133,11 @@ class CancelOrderUseCaseImplTest {
     @Test @DisplayName("재고 해제 예외를 전파한다")
     void propagatesInventoryFailure() {
         // given
-        var repository = mock(OrderRepository.class); var users = mock(UserApi.class);
+        var repository = mock(OrderRepository.class); var users = mock(AuthorizeBuyerApi.class);
         var payment = mock(PrepareOrderTerminationApi.class); var inventory = mock(ReleaseInventoryReservationApi.class);
         var code = UUID.randomUUID(); var order = realOrder(code);
         org.springframework.test.util.ReflectionTestUtils.setField(order, "id", 42L);
-        when(users.authorizeBuyer(any())).thenReturn(new AuthorizeBuyerRes(true));
+        when(users.execute(any())).thenReturn(new AuthorizeBuyerRes(true));
         when(repository.findByOrderCode(code)).thenReturn(java.util.Optional.of(order));
         when(payment.prepare(any())).thenReturn(new com.ecommerce.project.payment.api.response.PrepareOrderTerminationRes(true, null));
         var failure = new IllegalStateException("inventory"); doThrow(failure).when(inventory).execute(any());

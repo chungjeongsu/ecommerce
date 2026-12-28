@@ -16,7 +16,7 @@ import com.ecommerce.project.inventory.internal.persist.InventoryRepository;
 import com.ecommerce.project.product.api.GetInventoryVariantApi;
 import com.ecommerce.project.product.api.request.GetInventoryVariantReq;
 import com.ecommerce.project.product.api.response.GetInventoryVariantRes;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
 import java.util.Optional;
@@ -31,7 +31,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class CreateInventoryUseCaseImplTest {
     @Mock InventoryRepository inventoryRepository;
-    @Mock UserApi userApi;
+    @Mock AuthorizeSellerApi authorizeSellerApi;
     @Mock GetInventoryVariantApi getInventoryVariantApi;
     @InjectMocks CreateInventoryUseCaseImpl useCase;
 
@@ -39,7 +39,7 @@ class CreateInventoryUseCaseImplTest {
     @DisplayName("활성 Variant의 재고를 활성 상태로 생성한다")
     void creates_active_inventory() {
         // given
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(getInventoryVariantApi.execute(new GetInventoryVariantReq(2L)))
                 .thenReturn(new GetInventoryVariantRes(1L, true, true));
         when(inventoryRepository.findByVariantId(2L)).thenReturn(Optional.empty());
@@ -57,7 +57,7 @@ class CreateInventoryUseCaseImplTest {
     @DisplayName("중지된 Variant의 재고를 종료 상태로 생성한다")
     void creates_closed_inventory_for_stopped_variant() {
         // given
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(getInventoryVariantApi.execute(new GetInventoryVariantReq(2L)))
                 .thenReturn(new GetInventoryVariantRes(1L, true, false));
         when(inventoryRepository.findByVariantId(2L)).thenReturn(Optional.empty());
@@ -74,7 +74,7 @@ class CreateInventoryUseCaseImplTest {
     @DisplayName("기존 Variant 재고가 있으면 중복 오류를 반환한다")
     void rejects_duplicate_inventory() {
         // given
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(getInventoryVariantApi.execute(new GetInventoryVariantReq(2L)))
                 .thenReturn(new GetInventoryVariantRes(1L, true, true));
         when(inventoryRepository.findByVariantId(2L)).thenReturn(Optional.of(Inventory.of(2L, 3)));
@@ -90,7 +90,7 @@ class CreateInventoryUseCaseImplTest {
     @DisplayName("권한 없는 판매자는 재고를 생성할 수 없다")
     void rejects_unauthorized_seller() {
         // given
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(false));
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(false));
 
         // when & then
         BusinessException error = assertThrows(BusinessException.class,
@@ -103,7 +103,7 @@ class CreateInventoryUseCaseImplTest {
     @DisplayName("다른 판매자의 Variant에는 재고를 생성할 수 없다")
     void rejects_other_sellers_variant() {
         // given
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(getInventoryVariantApi.execute(new GetInventoryVariantReq(2L)))
                 .thenReturn(new GetInventoryVariantRes(3L, true, true));
 
@@ -118,7 +118,7 @@ class CreateInventoryUseCaseImplTest {
     @DisplayName("동시 생성 경합의 Variant 고유 제약 위반은 중복 오류로 반환한다")
     void maps_unique_violation_to_duplicate_error() {
         // given
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(getInventoryVariantApi.execute(new GetInventoryVariantReq(2L)))
                 .thenReturn(new GetInventoryVariantRes(1L, true, true));
         when(inventoryRepository.findByVariantId(2L)).thenReturn(Optional.empty());

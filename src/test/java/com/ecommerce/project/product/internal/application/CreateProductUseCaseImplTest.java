@@ -15,7 +15,7 @@ import com.ecommerce.project.product.internal.domain.ProductStatus;
 import com.ecommerce.project.product.internal.exception.ProductErrorCode;
 import com.ecommerce.project.product.internal.persist.ProductRepository;
 import com.ecommerce.project.global.exception.BusinessException;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
 import java.util.Optional;
@@ -35,7 +35,7 @@ class CreateProductUseCaseImplTest {
     private ProductRepository productRepository;
 
     @Mock
-    private UserApi userApi;
+    private AuthorizeSellerApi authorizeSellerApi;
 
     @InjectMocks
     private CreateProductUseCaseImpl useCase;
@@ -49,7 +49,7 @@ class CreateProductUseCaseImplTest {
         // given
         CreateProductCommand command = new CreateProductCommand(1L, "노트북 거치대", "알루미늄 거치대");
         Product product = Product.of(1L, command.name(), command.description());
-        when(userApi.authorizeSeller(any(AuthorizeSellerReq.class)))
+        when(authorizeSellerApi.execute(any(AuthorizeSellerReq.class)))
                 .thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findBySellerIdAndName(1L, command.name()))
                 .thenReturn(Optional.empty());
@@ -59,7 +59,7 @@ class CreateProductUseCaseImplTest {
         CreateProductResult result = useCase.execute(command);
 
         // then
-        verify(userApi).authorizeSeller(authorizationRequestCaptor.capture());
+        verify(authorizeSellerApi).execute(authorizationRequestCaptor.capture());
         assertEquals(1L, authorizationRequestCaptor.getValue().userId());
         verify(productRepository).save(any(Product.class));
         assertEquals(1L, result.sellerId());
@@ -72,7 +72,7 @@ class CreateProductUseCaseImplTest {
     void rejects_unauthorized_seller() {
         // given
         CreateProductCommand command = new CreateProductCommand(1L, "노트북 거치대", null);
-        when(userApi.authorizeSeller(any(AuthorizeSellerReq.class)))
+        when(authorizeSellerApi.execute(any(AuthorizeSellerReq.class)))
                 .thenReturn(new AuthorizeSellerRes(false));
 
         // when & then
@@ -87,7 +87,7 @@ class CreateProductUseCaseImplTest {
     void rejects_null_command() {
         // when & then
         assertThrows(IllegalArgumentException.class, () -> useCase.execute(null));
-        verify(userApi, never()).authorizeSeller(any());
+        verify(authorizeSellerApi, never()).execute(any());
         verify(productRepository, never()).save(any(Product.class));
     }
 
@@ -96,7 +96,7 @@ class CreateProductUseCaseImplTest {
     void rejects_null_authorization_response() {
         // given
         CreateProductCommand command = new CreateProductCommand(1L, "노트북 거치대", null);
-        when(userApi.authorizeSeller(any(AuthorizeSellerReq.class))).thenReturn(null);
+        when(authorizeSellerApi.execute(any(AuthorizeSellerReq.class))).thenReturn(null);
 
         // when & then
         BusinessException exception = assertThrows(BusinessException.class, () -> useCase.execute(command));
@@ -110,7 +110,7 @@ class CreateProductUseCaseImplTest {
     void rejects_duplicated_product_name_for_seller() {
         // given
         CreateProductCommand command = new CreateProductCommand(1L, "노트북 거치대", null);
-        when(userApi.authorizeSeller(any(AuthorizeSellerReq.class)))
+        when(authorizeSellerApi.execute(any(AuthorizeSellerReq.class)))
                 .thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findBySellerIdAndName(1L, command.name()))
                 .thenReturn(Optional.of(Product.of(1L, command.name(), null)));
@@ -126,7 +126,7 @@ class CreateProductUseCaseImplTest {
     void checks_duplicate_with_trimmed_product_name() {
         // given
         CreateProductCommand command = new CreateProductCommand(1L, " 노트북 거치대 ", null);
-        when(userApi.authorizeSeller(any(AuthorizeSellerReq.class)))
+        when(authorizeSellerApi.execute(any(AuthorizeSellerReq.class)))
                 .thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findBySellerIdAndName(eq(1L), eq("노트북 거치대")))
                 .thenReturn(Optional.of(Product.of(1L, "노트북 거치대", null)));

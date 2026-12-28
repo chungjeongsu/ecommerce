@@ -10,7 +10,7 @@ import com.ecommerce.project.inventory.internal.application.usecase.UpdateInvent
 import com.ecommerce.project.inventory.internal.application.command.UpdateInventoryCommand;
 import com.ecommerce.project.product.api.GetInventoryVariantApi;
 import com.ecommerce.project.product.api.response.GetInventoryVariantRes;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
 import com.ecommerce.project.inventory.api.request.ConfirmInventoryReservationReq;
 import com.ecommerce.project.inventory.api.request.ReserveInventoryReq;
@@ -47,7 +47,7 @@ class ReleaseInventoryReservationApiIntegrationTest {
     @Autowired PlatformTransactionManager transactionManager;
     @Autowired ReserveInventoryApiImpl reserveApi;
     @MockitoBean GetOrderableVariantApi orderableVariantApi;
-    @MockitoBean UserApi userApi;
+    @MockitoBean AuthorizeSellerApi authorizeSellerApi;
     @MockitoBean GetInventoryVariantApi inventoryVariantApi;
     @Autowired UpdateInventoryUseCase updateUseCase;
 

@@ -12,7 +12,7 @@ import com.ecommerce.project.order.internal.application.command.CreateOrderComma
 import com.ecommerce.project.order.internal.config.OrderProperties;
 import com.ecommerce.project.order.internal.persist.OrderRepository;
 import com.ecommerce.project.product.api.GetOrderableVariantApi;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeBuyerApi;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
@@ -25,11 +25,11 @@ class CreateOrderUseCaseImplTest {
     void createsOrderUsingFixedClockAndDuration() {
         // given
         var repository = mock(OrderRepository.class);
-        var users = mock(UserApi.class);
+        var users = mock(AuthorizeBuyerApi.class);
         var products = mock(GetOrderableVariantApi.class);
         var inventory = mock(ReserveInventoryApi.class);
         var clock = Clock.fixed(java.time.Instant.parse("2026-01-02T03:04:05Z"), java.time.ZoneOffset.UTC);
-        when(users.authorizeBuyer(any())).thenReturn(new com.ecommerce.project.user.api.response.AuthorizeBuyerRes(true));
+        when(users.execute(any())).thenReturn(new com.ecommerce.project.user.api.response.AuthorizeBuyerRes(true));
         when(products.execute(any())).thenReturn(new com.ecommerce.project.product.api.response.GetOrderableVariantRes(1L, 2L, "상품", 100, List.of()));
         var stop = new IllegalStateException("저장 확인");
         when(repository.saveAndFlush(any())).thenThrow(stop);
@@ -47,7 +47,7 @@ class CreateOrderUseCaseImplTest {
     void rejectsDuplicateVariant() {
         // given
         var repository = mock(OrderRepository.class);
-        var users = mock(UserApi.class);
+        var users = mock(AuthorizeBuyerApi.class);
         var products = mock(GetOrderableVariantApi.class);
         var inventory = mock(ReserveInventoryApi.class);
         var useCase = new CreateOrderUseCaseImpl(repository, users, products, inventory, Clock.systemUTC(), new OrderProperties(Duration.ofMinutes(30)));
@@ -68,10 +68,10 @@ class CreateOrderUseCaseImplTest {
     void rejectsUnauthorizedBuyer() {
         // given
         var repository = mock(OrderRepository.class);
-        var users = mock(UserApi.class);
+        var users = mock(AuthorizeBuyerApi.class);
         var products = mock(GetOrderableVariantApi.class);
         var inventory = mock(ReserveInventoryApi.class);
-        when(users.authorizeBuyer(any())).thenReturn(new com.ecommerce.project.user.api.response.AuthorizeBuyerRes(false));
+        when(users.execute(any())).thenReturn(new com.ecommerce.project.user.api.response.AuthorizeBuyerRes(false));
         var useCase = new CreateOrderUseCaseImpl(repository, users, products, inventory, Clock.systemUTC(), new OrderProperties(Duration.ofMinutes(30)));
         // when & then
         assertThatThrownBy(() -> useCase.execute(new CreateOrderCommand(1L, List.of(new CreateOrderCommand.Item(2L, 1)))))
@@ -84,10 +84,10 @@ class CreateOrderUseCaseImplTest {
     void propagatesProductFailure() {
         // given
         var repository = mock(OrderRepository.class);
-        var users = mock(UserApi.class);
+        var users = mock(AuthorizeBuyerApi.class);
         var products = mock(GetOrderableVariantApi.class);
         var inventory = mock(ReserveInventoryApi.class);
-        when(users.authorizeBuyer(any())).thenReturn(new com.ecommerce.project.user.api.response.AuthorizeBuyerRes(true));
+        when(users.execute(any())).thenReturn(new com.ecommerce.project.user.api.response.AuthorizeBuyerRes(true));
         var failure = new IllegalStateException("상품 조회 실패");
         when(products.execute(any())).thenThrow(failure);
         var useCase = new CreateOrderUseCaseImpl(repository, users, products, inventory, Clock.systemUTC(), new OrderProperties(Duration.ofMinutes(30)));

@@ -11,7 +11,7 @@ import com.ecommerce.project.order.internal.exception.OrderErrorCode;
 import com.ecommerce.project.order.internal.persist.OrderRepository;
 import com.ecommerce.project.product.api.GetOrderableVariantApi;
 import com.ecommerce.project.product.api.request.GetOrderableVariantReq;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeBuyerApi;
 import com.ecommerce.project.user.api.request.AuthorizeBuyerReq;
 import java.time.*;
 import java.util.*;
@@ -22,11 +22,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.interceptor.TransactionAspectSupport;
 @Service @RequiredArgsConstructor
 public class CreateOrderUseCaseImpl implements CreateOrderUseCase {
-    private final OrderRepository repository; private final UserApi users; private final GetOrderableVariantApi products;
+    private final OrderRepository repository; private final AuthorizeBuyerApi users; private final GetOrderableVariantApi products;
     private final ReserveInventoryApi inventory; private final Clock clock; private final OrderProperties properties;
     @Override @Transactional public CreateOrderResult execute(CreateOrderCommand command) {
         validate(command);
-        var authorization = users.authorizeBuyer(new AuthorizeBuyerReq(command.buyerId()));
+        var authorization = users.execute(new AuthorizeBuyerReq(command.buyerId()));
         if (authorization == null || !authorization.authorized()) throw new BusinessException(OrderErrorCode.BUYER_NOT_AUTHORIZED);
         List<OrderItem> items = new ArrayList<>();
         for (var item : command.items()) {

@@ -12,7 +12,7 @@ import com.ecommerce.project.order.internal.exception.OrderErrorCode;
 import com.ecommerce.project.order.internal.persist.OrderRepository;
 import com.ecommerce.project.payment.api.PrepareOrderTerminationApi;
 import com.ecommerce.project.payment.api.request.PrepareOrderTerminationReq;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeBuyerApi;
 import com.ecommerce.project.user.api.request.AuthorizeBuyerReq;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -26,7 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class CancelOrderUseCaseImpl implements CancelOrderUseCase {
     private final OrderRepository repository;
-    private final UserApi users;
+    private final AuthorizeBuyerApi users;
     private final PrepareOrderTerminationApi payment;
     private final ReleaseInventoryReservationApi inventory;
     private final Clock clock;
@@ -52,7 +52,7 @@ public class CancelOrderUseCaseImpl implements CancelOrderUseCase {
     }
 
     private void authorizeBuyer(CancelOrderCommand command) {
-        var authorization = users.authorizeBuyer(new AuthorizeBuyerReq(command.buyerId()));
+        var authorization = users.execute(new AuthorizeBuyerReq(command.buyerId()));
         if (authorization == null || !authorization.authorized()) {
             throw new BusinessException(OrderErrorCode.BUYER_NOT_AUTHORIZED);
         }

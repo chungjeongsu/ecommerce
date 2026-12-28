@@ -6,7 +6,7 @@ import com.ecommerce.project.global.exception.BusinessException;
 import com.ecommerce.project.order.api.request.GetPayableOrderReq;
 import com.ecommerce.project.order.internal.domain.*;
 import com.ecommerce.project.order.internal.persist.OrderRepository;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeBuyerApi;
 import com.ecommerce.project.user.api.response.AuthorizeBuyerRes;
 import java.time.*;
 import java.util.*;
@@ -17,13 +17,13 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 class GetPayableOrderApiImplTest {
     OrderRepository repository = mock(OrderRepository.class);
-    UserApi users = mock(UserApi.class);
+    AuthorizeBuyerApi users = mock(AuthorizeBuyerApi.class);
     LocalDateTime expiry = LocalDateTime.of(2026, 1, 1, 12, 0);
     UUID code = UUID.randomUUID();
     Order order = Order.of(code, 1L, List.of(OrderItem.of(2L, "상품", null, 1250, 2)), expiry.minusHours(1), expiry);
     GetPayableOrderReq request = new GetPayableOrderReq(1L, code);
     GetPayableOrderApiImpl api(LocalDateTime now) { return new GetPayableOrderApiImpl(repository, users, Clock.fixed(now.toInstant(ZoneOffset.UTC), ZoneOffset.UTC)); }
-    @BeforeEach void setup() { ReflectionTestUtils.setField(order, "id", 42L); when(users.authorizeBuyer(any())).thenReturn(new AuthorizeBuyerRes(true)); when(repository.findByOrderCode(code)).thenReturn(Optional.of(order)); }
+    @BeforeEach void setup() { ReflectionTestUtils.setField(order, "id", 42L); when(users.execute(any())).thenReturn(new AuthorizeBuyerRes(true)); when(repository.findByOrderCode(code)).thenReturn(Optional.of(order)); }
     @Test @DisplayName("기한 직전 주문의 공개 값이 정확하다") void success() {
         // given
         var api = api(expiry.minusNanos(1));
@@ -46,7 +46,7 @@ class GetPayableOrderApiImplTest {
     }
     @Test @DisplayName("구매 권한이 없으면 거절한다") void unauthorized() {
         // given
-        when(users.authorizeBuyer(any())).thenReturn(new AuthorizeBuyerRes(false));
+        when(users.execute(any())).thenReturn(new AuthorizeBuyerRes(false));
         // when & then
         assertThatThrownBy(() -> api(expiry.minusSeconds(1)).execute(request)).isInstanceOf(BusinessException.class);
         verifyNoInteractions(repository);

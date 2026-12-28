@@ -14,7 +14,7 @@ import com.ecommerce.project.product.internal.domain.OptionValue;
 import com.ecommerce.project.product.internal.domain.Product;
 import com.ecommerce.project.product.internal.exception.ProductErrorCode;
 import com.ecommerce.project.product.internal.persist.ProductRepository;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
 import java.util.List;
@@ -30,7 +30,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 @ExtendWith(MockitoExtension.class)
 class RenameOptionValueUseCaseImplTest {
     @Mock private ProductRepository productRepository;
-    @Mock private UserApi userApi;
+    @Mock private AuthorizeSellerApi authorizeSellerApi;
     @InjectMocks private RenameOptionValueUseCaseImpl useCase;
 
     @Test
@@ -43,7 +43,7 @@ class RenameOptionValueUseCaseImplTest {
         ReflectionTestUtils.setField(option, "id", 20L);
         ReflectionTestUtils.setField(black, "id", 30L);
         product.addVariant(10000, List.of(option.getOptionValues().get(0)));
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
         when(productRepository.saveAndFlush(product)).thenReturn(product);
 
@@ -66,7 +66,7 @@ class RenameOptionValueUseCaseImplTest {
         ReflectionTestUtils.setField(option, "id", 20L);
         ReflectionTestUtils.setField(silver, "id", 30L);
         product.addVariant(10000, List.of(silver));
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
 
         // when & then
@@ -84,7 +84,7 @@ class RenameOptionValueUseCaseImplTest {
         Product product = Product.of(1L, "노트북 거치대", null);
         Option option = product.addOption("Color", "Silver");
         ReflectionTestUtils.setField(option, "id", 20L);
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
 
         // when & then

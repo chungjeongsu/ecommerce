@@ -13,7 +13,7 @@ import com.ecommerce.project.product.internal.domain.Option;
 import com.ecommerce.project.product.internal.domain.Product;
 import com.ecommerce.project.product.internal.exception.ProductErrorCode;
 import com.ecommerce.project.product.internal.persist.ProductRepository;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
 import java.util.List;
@@ -30,7 +30,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 class AddOptionUseCaseImplTest {
 
     @Mock private ProductRepository productRepository;
-    @Mock private UserApi userApi;
+    @Mock private AuthorizeSellerApi authorizeSellerApi;
     @InjectMocks private AddOptionUseCaseImpl useCase;
 
     @Test
@@ -43,7 +43,7 @@ class AddOptionUseCaseImplTest {
         ReflectionTestUtils.setField(persistedOption, "id", 30L);
         ReflectionTestUtils.setField(persistedOption.getOptionValues().get(0), "id", 31L);
         ReflectionTestUtils.setField(persistedOption.getOptionValues().get(1), "id", 32L);
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L)))
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L)))
                 .thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
         when(productRepository.saveAndFlush(product)).thenReturn(persisted);
@@ -65,7 +65,7 @@ class AddOptionUseCaseImplTest {
     void rejects_non_owner() {
         // given
         Product product = Product.of(2L, "노트북 거치대", null);
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L)))
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L)))
                 .thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
 
@@ -80,7 +80,7 @@ class AddOptionUseCaseImplTest {
     @DisplayName("판매자 권한이 없으면 상품을 조회하거나 옵션을 저장하지 않는다")
     void rejects_unauthorized_seller() {
         // given
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L)))
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L)))
                 .thenReturn(new AuthorizeSellerRes(false));
 
         // when & then
@@ -96,7 +96,7 @@ class AddOptionUseCaseImplTest {
     void rejects_invalid_values_atomically() {
         // given
         Product product = Product.of(1L, "노트북 거치대", null);
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L)))
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L)))
                 .thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
 
@@ -115,7 +115,7 @@ class AddOptionUseCaseImplTest {
         Product product = Product.of(1L, "노트북 거치대", null);
         var color = product.addOption("색상", "실버");
         product.addVariant(10000, List.of(color.getOptionValues().get(0)));
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L)))
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L)))
                 .thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
 
