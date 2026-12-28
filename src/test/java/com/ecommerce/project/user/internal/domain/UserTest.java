@@ -133,8 +133,18 @@ class UserTest {
 
         // then
         assertEquals(CHANGED_PASSWORD_HASH, user.getPasswordHash());
-        assertThrows(IllegalArgumentException.class, () -> user.changePasswordHash("password"));
-        assertEquals(CHANGED_PASSWORD_HASH, user.getPasswordHash());
+        for (String valid : new String[] {"$2a$04$" + "a".repeat(53), "$2y$31$" + "a".repeat(53)}) {
+            user.changePasswordHash(valid);
+            assertEquals(valid, user.getPasswordHash());
+        }
+        user.changePasswordHash(CHANGED_PASSWORD_HASH);
+        for (String invalid : new String[] {null, "", "password", "$2a$10$short",
+                "$2a$03$" + "a".repeat(53), "$2a$32$" + "a".repeat(53),
+                "$2x$10$" + "a".repeat(53), "$2a$10$" + "a".repeat(52),
+                "$2a$10$" + "a".repeat(54), "$2a$10$" + "!".repeat(53)}) {
+            assertThrows(IllegalArgumentException.class, () -> user.changePasswordHash(invalid));
+            assertEquals(CHANGED_PASSWORD_HASH, user.getPasswordHash());
+        }
     }
 
     @Test
