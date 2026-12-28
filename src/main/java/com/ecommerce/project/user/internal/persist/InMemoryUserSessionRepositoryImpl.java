@@ -54,8 +54,20 @@ public final class InMemoryUserSessionRepositoryImpl implements UserSessionRepos
  }
  @Override public void deleteAll(long userId) {
   locks.withLock(userId, () -> {
-   var list=byUser.remove(userId);
+   var list=byUser.get(userId);
    if(list!=null) list.forEach(sessions::remove);
+   byUser.remove(userId);
+   blocked.remove(userId);
+   return null;
+  });
+ }
+ @Override public boolean block(long userId) {
+  return locks.withLock(userId, () -> !blocked.add(userId));
+ }
+ @Override public void restoreBlock(long userId, boolean previouslyBlocked) {
+  locks.withLock(userId, () -> {
+   if(previouslyBlocked) blocked.add(userId);
+   else blocked.remove(userId);
    return null;
   });
  }

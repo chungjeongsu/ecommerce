@@ -29,6 +29,16 @@ public class UserController {
 
     private final UpdateUserUseCase updateUserUseCase;
     private final ChangePasswordUseCase changePasswordUseCase;
+    private final com.ecommerce.project.user.internal.application.usecase.WithdrawUserUseCase withdrawUserUseCase;
+    private final com.ecommerce.project.user.internal.presentation.auth.UserSessionCookie cookies;
+
+    @DeleteMapping("/users/me")
+    public ResponseEntity<Void> withdraw(@CurrentUser final AuthenticatedUser user) {
+        withdrawUserUseCase.execute(new com.ecommerce.project.user.internal.application.command.WithdrawUserCommand(user.userId()));
+        return ResponseEntity.noContent().header("Set-Cookie", cookies.delete())
+                .header("Cache-Control", "no-store").build();
+    }
+
 
     @PatchMapping("/users/me/password")
     public ResponseEntity<Void> changePassword(

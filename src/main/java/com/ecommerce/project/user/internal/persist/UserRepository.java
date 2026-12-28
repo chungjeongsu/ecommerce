@@ -7,6 +7,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface UserRepository extends JpaRepository<User, Long> {
     java.util.Optional<User> findByEmailAndRole(String email, UserRole role);
 
+    // 잠금 전 식별용 조회는 Entity를 로딩하지 않아 잠금 후 최신 상태를 읽는다.
+    @org.springframework.data.jpa.repository.Query("select u.email from User u where u.id = :userId")
+    java.util.Optional<String> findEmailById(@org.springframework.data.repository.query.Param("userId") Long userId);
+
     // 가입과 탈퇴는 같은 이메일의 행을 ID 오름차순으로 잠근다.
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @org.springframework.data.jpa.repository.Query("select u from User u where u.email = :email order by u.id")

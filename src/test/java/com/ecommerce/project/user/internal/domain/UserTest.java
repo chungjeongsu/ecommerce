@@ -159,6 +159,11 @@ class UserTest {
         // then
         assertEquals(UserStatus.WITHDRAWN, user.getStatus());
         assertThrows(IllegalStateException.class, user::withdraw);
+        org.junit.jupiter.api.Assertions.assertNull(user.getId());
+        assertEquals("사용자", user.getName());
+        assertEquals("user@example.com", user.getEmail());
+        assertEquals(VALID_PASSWORD_HASH, user.getPasswordHash());
+        assertEquals(UserRole.BUYER, user.getRole());
         assertEquals(UserStatus.WITHDRAWN, user.getStatus());
     }
     @Test
