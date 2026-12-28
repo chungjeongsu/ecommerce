@@ -1,4 +1,7 @@
 package com.ecommerce.project.user.internal.presentation.controller;
+import com.ecommerce.project.user.internal.application.usecase.ChangePasswordUseCase;
+import com.ecommerce.project.user.internal.application.command.ChangePasswordCommand;
+import com.ecommerce.project.user.internal.presentation.request.ChangePasswordReq;
 import com.ecommerce.project.user.internal.application.usecase.UpdateUserUseCase;
 import com.ecommerce.project.user.internal.application.command.UpdateUserCommand;
 import com.ecommerce.project.user.internal.presentation.request.UpdateUserReq;
@@ -25,6 +28,16 @@ public class UserController {
     private final GetCurrentUserUseCase getCurrentUserUseCase;
 
     private final UpdateUserUseCase updateUserUseCase;
+    private final ChangePasswordUseCase changePasswordUseCase;
+
+    @PatchMapping("/users/me/password")
+    public ResponseEntity<Void> changePassword(
+            @CurrentUser AuthenticatedUser user,
+            @Valid @RequestBody ChangePasswordReq request) {
+        changePasswordUseCase.execute(new ChangePasswordCommand(
+                user.userId(), request.currentPassword(), request.newPassword()));
+        return ResponseEntity.noContent().build();
+    }
 
     @PatchMapping("/users/me")
     public UpdateUserRes update(
