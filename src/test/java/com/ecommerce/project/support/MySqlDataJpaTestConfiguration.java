@@ -10,6 +10,7 @@ import org.testcontainers.containers.MySQLContainer;
 public class MySqlDataJpaTestConfiguration {
 
     private static final MySQLContainer<?> mySQL = new MySQLContainer<>("mysql:8.4")
+                .withCommand("--max-connections=300")
                 .withDatabaseName("ecommerce_test")
                 .withUsername("test")
                 .withPassword("test");
