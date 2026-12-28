@@ -1,0 +1,13 @@
+package com.ecommerce.project.user.internal.exception;
+import com.ecommerce.project.global.exception.ErrorCode;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+@Getter
+@RequiredArgsConstructor
+public enum UserErrorCode implements ErrorCode {
+    DUPLICATE_USER(HttpStatus.CONFLICT, "이미 가입된 이메일과 역할입니다."),
+    WITHDRAWN_EMAIL(HttpStatus.CONFLICT, "탈퇴 이력이 있는 이메일입니다.");
+    private final HttpStatus status;
+    private final String message;
+}
