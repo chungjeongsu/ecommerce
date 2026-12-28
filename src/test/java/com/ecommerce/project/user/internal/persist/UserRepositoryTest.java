@@ -94,4 +94,19 @@ class UserRepositoryTest {
                 )
         );
     }
+    @Test
+    @DisplayName("이메일 잠금 조회는 ID 순서로 모든 역할과 탈퇴 이력을 반환한다")
+    void locks_email_rows_in_id_order() {
+        // given
+        User buyer = User.of("구매자", "lock@domain", PASSWORD_HASH, UserRole.BUYER);
+        buyer.withdraw();
+        userRepository.saveAndFlush(buyer);
+        User seller = userRepository.saveAndFlush(User.of("판매자", "lock@domain", PASSWORD_HASH, UserRole.SELLER));
+        // when
+        var locked = userRepository.findAllByEmailForUpdate("lock@domain");
+        // then
+        assertEquals(java.util.List.of(buyer.getId(), seller.getId()), locked.stream().map(User::getId).toList());
+        assertTrue(userRepository.existsByEmailAndStatus("lock@domain", UserStatus.WITHDRAWN));
+        assertFalse(userRepository.existsByEmailAndStatus("Lock@domain", UserStatus.WITHDRAWN));
+    }
 }
