@@ -3,6 +3,13 @@ import com.ecommerce.project.user.internal.application.command.RegisterUserComma
 import com.ecommerce.project.user.internal.application.usecase.RegisterUserUseCase;
 import com.ecommerce.project.user.internal.presentation.request.RegisterUserReq;
 import com.ecommerce.project.user.internal.presentation.response.RegisterUserRes;
+import com.ecommerce.project.user.internal.application.command.GetCurrentUserCommand;
+import com.ecommerce.project.user.internal.application.usecase.GetCurrentUserUseCase;
+import com.ecommerce.project.user.internal.presentation.auth.AuthenticatedUser;
+import com.ecommerce.project.user.internal.presentation.auth.CurrentUser;
+import com.ecommerce.project.user.internal.presentation.response.GetCurrentUserRes;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -11,6 +18,14 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class UserController {
     private final RegisterUserUseCase registerUserUseCase;
+    private final GetCurrentUserUseCase getCurrentUserUseCase;
+
+    @GetMapping("/users/me")
+    public ResponseEntity<GetCurrentUserRes> me(@CurrentUser AuthenticatedUser user) {
+        var result = getCurrentUserUseCase.execute(new GetCurrentUserCommand(user.userId()));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(GetCurrentUserRes.from(result));
+    }
+
     @PostMapping("/users")
     @ResponseStatus(HttpStatus.CREATED)
     public RegisterUserRes register(@Valid @RequestBody RegisterUserReq request) {
