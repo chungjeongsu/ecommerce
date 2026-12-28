@@ -13,7 +13,7 @@ import com.ecommerce.project.product.internal.domain.Product;
 import com.ecommerce.project.product.internal.domain.ProductStatus;
 import com.ecommerce.project.product.internal.exception.ProductErrorCode;
 import com.ecommerce.project.product.internal.persist.ProductRepository;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
 import java.util.List;
@@ -29,7 +29,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 @ExtendWith(MockitoExtension.class)
 class ChangeProductStatusUseCaseImplTest {
     @Mock private ProductRepository productRepository;
-    @Mock private UserApi userApi;
+    @Mock private AuthorizeSellerApi authorizeSellerApi;
     @InjectMocks private ChangeProductStatusUseCaseImpl useCase;
 
     @Test
@@ -40,7 +40,7 @@ class ChangeProductStatusUseCaseImplTest {
         var variant = product.addVariant(10000, List.of());
         product.activateVariant(variant);
         ReflectionTestUtils.setField(product, "id", 10L);
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
         when(productRepository.saveAndFlush(product)).thenReturn(product);
 
@@ -57,7 +57,7 @@ class ChangeProductStatusUseCaseImplTest {
     void rejects_resume_without_active_variant() {
         // given
         Product product = Product.of(1L, "노트북 거치대", null);
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
 
         // when & then
@@ -72,7 +72,7 @@ class ChangeProductStatusUseCaseImplTest {
     void rejects_non_owner() {
         // given
         Product product = Product.of(2L, "노트북 거치대", null);
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
 
         // when & then

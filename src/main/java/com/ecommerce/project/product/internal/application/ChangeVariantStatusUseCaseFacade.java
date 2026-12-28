@@ -8,7 +8,7 @@ import com.ecommerce.project.product.internal.application.command.ChangeVariantS
 import com.ecommerce.project.product.internal.application.result.ChangeVariantStatusResult;
 import com.ecommerce.project.product.internal.domain.VariantStatus;
 import com.ecommerce.project.product.internal.persist.ProductRepository;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,10 +18,10 @@ public class ChangeVariantStatusUseCaseFacade extends ChangeVariantStatusUseCase
 
     public ChangeVariantStatusUseCaseFacade(
             final ProductRepository productRepository,
-            final UserApi userApi,
+            final AuthorizeSellerApi authorizeSellerApi,
             final StartClosingInventoryApi startClosingInventoryApi
     ) {
-        super(productRepository, userApi);
+        super(productRepository, authorizeSellerApi);
         this.startClosingInventoryApi = startClosingInventoryApi;
     }
 

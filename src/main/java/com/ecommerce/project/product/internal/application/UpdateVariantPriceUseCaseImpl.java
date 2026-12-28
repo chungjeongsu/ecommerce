@@ -8,7 +8,7 @@ import com.ecommerce.project.product.internal.domain.Product;
 import com.ecommerce.project.product.internal.domain.Variant;
 import com.ecommerce.project.product.internal.exception.ProductErrorCode;
 import com.ecommerce.project.product.internal.persist.ProductRepository;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
 import lombok.RequiredArgsConstructor;
@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class UpdateVariantPriceUseCaseImpl implements UpdateVariantPriceUseCase {
 
     private final ProductRepository productRepository;
-    private final UserApi userApi;
+    private final AuthorizeSellerApi authorizeSellerApi;
 
     @Override
     @Transactional
@@ -56,7 +56,7 @@ public class UpdateVariantPriceUseCaseImpl implements UpdateVariantPriceUseCase 
     }
 
     private void ensureAuthorized(final Long sellerId) {
-        AuthorizeSellerRes authorization = userApi.authorizeSeller(new AuthorizeSellerReq(sellerId));
+        AuthorizeSellerRes authorization = authorizeSellerApi.execute(new AuthorizeSellerReq(sellerId));
         if (authorization == null || !authorization.authorized()) {
             throw new BusinessException(ProductErrorCode.SELLER_NOT_AUTHORIZED);
         }

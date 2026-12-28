@@ -16,7 +16,7 @@ import com.ecommerce.project.product.internal.domain.Variant;
 import com.ecommerce.project.product.internal.domain.VariantStatus;
 import com.ecommerce.project.product.internal.exception.ProductErrorCode;
 import com.ecommerce.project.product.internal.persist.ProductRepository;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
 import java.util.List;
@@ -35,7 +35,7 @@ class ChangeVariantStatusUseCaseImplTest {
     private ProductRepository productRepository;
 
     @Mock
-    private UserApi userApi;
+    private AuthorizeSellerApi authorizeSellerApi;
 
     @Mock
     private Product product;
@@ -116,7 +116,7 @@ class ChangeVariantStatusUseCaseImplTest {
     void rejects_unauthorized_seller() {
         // given
         ChangeVariantStatusCommand command = new ChangeVariantStatusCommand(1L, 10L, VariantStatus.ACTIVE);
-        when(userApi.authorizeSeller(any(AuthorizeSellerReq.class)))
+        when(authorizeSellerApi.execute(any(AuthorizeSellerReq.class)))
                 .thenReturn(new AuthorizeSellerRes(false));
 
         // when & then
@@ -159,7 +159,7 @@ class ChangeVariantStatusUseCaseImplTest {
                 ProductErrorCode.INVALID_VARIANT_STATUS_CHANGE_REQUEST,
                 () -> useCase.execute(new ChangeVariantStatusCommand(1L, 10L, null))
         );
-        verify(userApi, never()).authorizeSeller(any(AuthorizeSellerReq.class));
+        verify(authorizeSellerApi, never()).execute(any(AuthorizeSellerReq.class));
     }
 
     @Test
@@ -180,7 +180,7 @@ class ChangeVariantStatusUseCaseImplTest {
     }
 
     private void givenAuthorizedSeller() {
-        when(userApi.authorizeSeller(any(AuthorizeSellerReq.class)))
+        when(authorizeSellerApi.execute(any(AuthorizeSellerReq.class)))
                 .thenReturn(new AuthorizeSellerRes(true));
     }
 

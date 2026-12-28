@@ -16,7 +16,7 @@ import com.ecommerce.project.product.internal.domain.Product;
 import com.ecommerce.project.product.internal.domain.Variant;
 import com.ecommerce.project.product.internal.domain.VariantStatus;
 import com.ecommerce.project.product.internal.persist.ProductRepository;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
 import java.util.List;
@@ -35,7 +35,7 @@ class AddVariantUseCaseImplTest {
     private ProductRepository productRepository;
 
     @Mock
-    private UserApi userApi;
+    private AuthorizeSellerApi authorizeSellerApi;
 
     @InjectMocks
     private AddVariantUseCaseImpl useCase;
@@ -45,7 +45,7 @@ class AddVariantUseCaseImplTest {
     void null_command_cannot_add_variant() {
         // when & then
         assertThrows(IllegalArgumentException.class, () -> useCase.execute(null));
-        verify(userApi, never()).authorizeSeller(any(AuthorizeSellerReq.class));
+        verify(authorizeSellerApi, never()).execute(any(AuthorizeSellerReq.class));
         verify(productRepository, never()).findForChange(any());
     }
 
@@ -57,7 +57,7 @@ class AddVariantUseCaseImplTest {
 
         // when & then
         assertThrows(IllegalArgumentException.class, () -> useCase.execute(command));
-        verify(userApi, never()).authorizeSeller(any());
+        verify(authorizeSellerApi, never()).execute(any());
     }
 
     @Test
@@ -68,7 +68,7 @@ class AddVariantUseCaseImplTest {
 
         // when & then
         assertThrows(IllegalArgumentException.class, () -> useCase.execute(command));
-        verify(userApi, never()).authorizeSeller(any());
+        verify(authorizeSellerApi, never()).execute(any());
     }
 
     @Test
@@ -79,7 +79,7 @@ class AddVariantUseCaseImplTest {
 
         // when & then
         assertThrows(IllegalArgumentException.class, () -> useCase.execute(command));
-        verify(userApi, never()).authorizeSeller(any());
+        verify(authorizeSellerApi, never()).execute(any());
     }
 
     @Test
@@ -87,7 +87,7 @@ class AddVariantUseCaseImplTest {
     void null_authorization_cannot_add_variant() {
         // given
         AddVariantCommand command = new AddVariantCommand(1L, 10L, 10_000, List.of());
-        when(userApi.authorizeSeller(any(AuthorizeSellerReq.class))).thenReturn(null);
+        when(authorizeSellerApi.execute(any(AuthorizeSellerReq.class))).thenReturn(null);
 
         // when & then
         assertThrows(BusinessException.class, () -> useCase.execute(command));
@@ -99,7 +99,7 @@ class AddVariantUseCaseImplTest {
     void unauthorized_seller_cannot_add_variant() {
         // given
         AddVariantCommand command = new AddVariantCommand(1L, 10L, 10_000, List.of());
-        when(userApi.authorizeSeller(any(AuthorizeSellerReq.class)))
+        when(authorizeSellerApi.execute(any(AuthorizeSellerReq.class)))
                 .thenReturn(new AuthorizeSellerRes(false));
 
         // when & then
@@ -112,7 +112,7 @@ class AddVariantUseCaseImplTest {
     void missing_product_cannot_add_variant() {
         // given
         AddVariantCommand command = new AddVariantCommand(1L, 10L, 10_000, List.of());
-        when(userApi.authorizeSeller(any(AuthorizeSellerReq.class)))
+        when(authorizeSellerApi.execute(any(AuthorizeSellerReq.class)))
                 .thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findForChange(10L)).thenReturn(Optional.empty());
 
@@ -127,7 +127,7 @@ class AddVariantUseCaseImplTest {
         Product product = org.mockito.Mockito.mock(Product.class);
         OptionValue optionValue = org.mockito.Mockito.mock(OptionValue.class);
         AddVariantCommand command = new AddVariantCommand(1L, 10L, 10_000, List.of(99L));
-        when(userApi.authorizeSeller(any(AuthorizeSellerReq.class)))
+        when(authorizeSellerApi.execute(any(AuthorizeSellerReq.class)))
                 .thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
         when(product.getSellerId()).thenReturn(1L);
@@ -147,7 +147,7 @@ class AddVariantUseCaseImplTest {
         OptionValue optionValue = org.mockito.Mockito.mock(OptionValue.class);
         Variant variant = org.mockito.Mockito.mock(Variant.class);
         AddVariantCommand command = new AddVariantCommand(1L, 10L, 10_000, List.of(1L));
-        when(userApi.authorizeSeller(any(AuthorizeSellerReq.class)))
+        when(authorizeSellerApi.execute(any(AuthorizeSellerReq.class)))
                 .thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
         when(product.getSellerId()).thenReturn(1L);
@@ -177,7 +177,7 @@ class AddVariantUseCaseImplTest {
         // given
         Product product = Product.of(1L, "테스트상품", null);
         AddVariantCommand command = new AddVariantCommand(1L, 10L, 10_000, List.of(1L, 1L));
-        when(userApi.authorizeSeller(any(AuthorizeSellerReq.class)))
+        when(authorizeSellerApi.execute(any(AuthorizeSellerReq.class)))
                 .thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
 
@@ -192,7 +192,7 @@ class AddVariantUseCaseImplTest {
         // given
         Product product = Product.of(1L, "노트북 거치대", null);
         AddVariantCommand command = new AddVariantCommand(1L, 10L, 10_000, List.of());
-        when(userApi.authorizeSeller(any(AuthorizeSellerReq.class)))
+        when(authorizeSellerApi.execute(any(AuthorizeSellerReq.class)))
                 .thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
         when(productRepository.saveAndFlush(product)).thenReturn(product);
@@ -212,7 +212,7 @@ class AddVariantUseCaseImplTest {
         // given
         Product product = Product.of(2L, "노트북 거치대", null);
         AddVariantCommand command = new AddVariantCommand(1L, 10L, 10_000, List.of());
-        when(userApi.authorizeSeller(any(AuthorizeSellerReq.class)))
+        when(authorizeSellerApi.execute(any(AuthorizeSellerReq.class)))
                 .thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
 

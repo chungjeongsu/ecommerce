@@ -16,7 +16,7 @@ import com.ecommerce.project.product.internal.domain.Variant;
 import com.ecommerce.project.product.internal.domain.VariantStatus;
 import com.ecommerce.project.product.internal.exception.ProductErrorCode;
 import com.ecommerce.project.product.internal.persist.ProductRepository;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
 import java.util.List;
@@ -35,7 +35,7 @@ class UpdateVariantPriceUseCaseImplTest {
     private ProductRepository productRepository;
 
     @Mock
-    private UserApi userApi;
+    private AuthorizeSellerApi authorizeSellerApi;
 
     @Mock
     private Product product;
@@ -102,7 +102,7 @@ class UpdateVariantPriceUseCaseImplTest {
     void rejects_unauthorized_seller() {
         // given
         UpdateVariantPriceCommand command = new UpdateVariantPriceCommand(1L, 10L, 12000);
-        when(userApi.authorizeSeller(any(AuthorizeSellerReq.class)))
+        when(authorizeSellerApi.execute(any(AuthorizeSellerReq.class)))
                 .thenReturn(new AuthorizeSellerRes(false));
 
         // when & then
@@ -140,11 +140,11 @@ class UpdateVariantPriceUseCaseImplTest {
                 ProductErrorCode.INVALID_VARIANT_PRICE_UPDATE_REQUEST,
                 () -> useCase.execute(new UpdateVariantPriceCommand(1L, 10L, null))
         );
-        verify(userApi, never()).authorizeSeller(any(AuthorizeSellerReq.class));
+        verify(authorizeSellerApi, never()).execute(any(AuthorizeSellerReq.class));
     }
 
     private void authorizeSeller() {
-        when(userApi.authorizeSeller(any(AuthorizeSellerReq.class)))
+        when(authorizeSellerApi.execute(any(AuthorizeSellerReq.class)))
                 .thenReturn(new AuthorizeSellerRes(true));
     }
 

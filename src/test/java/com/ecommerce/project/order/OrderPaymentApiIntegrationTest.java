@@ -1,7 +1,6 @@
 package com.ecommerce.project.order;
 
 import static org.junit.jupiter.api.Assertions.*;
-<<<<<<< HEAD
 
 import com.ecommerce.project.order.api.*;
 import com.ecommerce.project.order.api.request.*;
@@ -15,7 +14,6 @@ import java.util.concurrent.*;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-=======
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -24,7 +22,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.ecommerce.project.global.exception.BusinessException;
 import com.ecommerce.project.order.internal.application.command.CancelOrderCommand;
 import com.ecommerce.project.order.internal.application.usecase.CancelOrderUseCase;
-import com.ecommerce.project.order.internal.persist.OrderRepository;
 import org.springframework.http.HttpStatus;
 import com.ecommerce.project.inventory.api.ConfirmInventoryReservationApi;
 import com.ecommerce.project.inventory.api.ReleaseInventoryReservationApi;
@@ -42,91 +39,25 @@ import com.ecommerce.project.payment.internal.persist.PaymentRepository;
 import com.ecommerce.project.product.internal.domain.Product;
 import com.ecommerce.project.product.internal.domain.ProductStatus;
 import com.ecommerce.project.product.internal.persist.ProductRepository;
-import com.ecommerce.project.support.MySqlSpringBootTest;
 import com.ecommerce.project.user.internal.domain.User;
 import com.ecommerce.project.user.internal.domain.UserRole;
 import com.ecommerce.project.user.internal.persist.UserRepository;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.util.List;
-import java.util.UUID;
-import org.junit.jupiter.api.Test;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
->>>>>>> origin/main
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @MySqlSpringBootTest
-<<<<<<< HEAD
-class OrderPaymentApiIntegrationTest {
-    @Autowired OrderRepository repository;
-    @Autowired PlatformTransactionManager manager;
-    @Autowired GetPaymentOrderApi get;
-    @Autowired MarkOrderPaidApi pay;
-    @Autowired CancelOrderByPaymentApi cancel;
-    @Autowired ExpireOrderByPaymentApi expire;
-
-    @Test
-    @DisplayName("상위 트랜잭션이 실패하면 결제 완료 취소 만료가 각각 롤백된다")
-    void transitionsRollbackWithCaller() {
-        // given
-        var tx = new TransactionTemplate(manager);
-        var now = LocalDateTime.of(2026, 1, 1, 0, 0);
-        Long id = tx.execute(s -> repository.save(Order.of(UUID.randomUUID(), 10L, List.of(OrderItem.of(1L, "상품", null, 10000, 1)), now, now.plusMinutes(10))).getId());
-        List<Runnable> changes = List.of(() -> pay.execute(new MarkOrderPaidReq(id)), () -> cancel.execute(new CancelOrderByPaymentReq(id)), () -> expire.execute(new ExpireOrderByPaymentReq(id, now.plusMinutes(10))));
-        // when & then
-        for (Runnable change : changes) {
-            assertThrows(IllegalStateException.class, () -> tx.executeWithoutResult(s -> { change.run(); throw new IllegalStateException(); }));
-            assertEquals(OrderStatus.READY, tx.execute(s -> repository.findById(id).orElseThrow().getStatus()));
-        }
-    }
-
-    @Test
-    @DisplayName("조회가 획득한 주문 잠금은 호출자 트랜잭션 종료까지 다른 변경을 대기시킨다")
-    void lockHeldUntilCallerCompletes() throws Exception {
-        // given
-        var tx = new TransactionTemplate(manager);
-        var now = LocalDateTime.of(2026, 1, 1, 0, 0);
-        Long id = tx.execute(s -> repository.save(Order.of(UUID.randomUUID(), 10L, List.of(OrderItem.of(1L, "상품", null, 10000, 1)), now, now.plusMinutes(10))).getId());
-        var locked = new CountDownLatch(1);
-        var release = new CountDownLatch(1);
-        var started = new CountDownLatch(1);
-        var executor = Executors.newFixedThreadPool(2);
-        try {
-            var first = executor.submit(() -> tx.executeWithoutResult(s -> {
-                get.execute(new GetPaymentOrderReq(id));
-                locked.countDown();
-                try { if (!release.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("timeout"); }
-                catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException(e); }
-            }));
-            assertTrue(locked.await(10, TimeUnit.SECONDS));
-            // when
-            var second = executor.submit(() -> { started.countDown(); pay.execute(new MarkOrderPaidReq(id)); });
-            assertTrue(started.await(10, TimeUnit.SECONDS));
-            // then
-            assertThrows(TimeoutException.class, () -> second.get(300, TimeUnit.MILLISECONDS));
-            release.countDown();
-            first.get(10, TimeUnit.SECONDS);
-            second.get(10, TimeUnit.SECONDS);
-            assertEquals(OrderStatus.PAID, tx.execute(s -> repository.findById(id).orElseThrow().getStatus()));
-        } finally {
-            release.countDown();
-            executor.shutdownNow();
-        }
-    }
-=======
 @AutoConfigureMockMvc
 class OrderPaymentApiIntegrationTest {
     @Autowired PrepareOrderPaymentResultApi prepareOrderPaymentResultApi;
@@ -356,5 +287,58 @@ class OrderPaymentApiIntegrationTest {
         assertThrows(IllegalTransactionStateException.class, () -> applyOrderPaymentResultApi.execute(request));
     }
 
->>>>>>> origin/main
+
+    @Autowired GetPaymentOrderApi get;
+    @Autowired MarkOrderPaidApi pay;
+    @Autowired CancelOrderByPaymentApi cancel;
+    @Autowired ExpireOrderByPaymentApi expire;
+
+    @Test
+    @DisplayName("상위 트랜잭션이 실패하면 결제 완료 취소 만료가 각각 롤백된다")
+    void transitionsRollbackWithCaller() {
+        // given
+        var tx = new TransactionTemplate(transactionManager);
+        var now = LocalDateTime.of(2026, 1, 1, 0, 0);
+        Long id = tx.execute(s -> orders.save(Order.of(UUID.randomUUID(), 10L, List.of(OrderItem.of(1L, "상품", null, 10000, 1)), now, now.plusMinutes(10))).getId());
+        List<Runnable> changes = List.of(() -> pay.execute(new MarkOrderPaidReq(id)), () -> cancel.execute(new CancelOrderByPaymentReq(id)), () -> expire.execute(new ExpireOrderByPaymentReq(id, now.plusMinutes(10))));
+        // when & then
+        for (Runnable change : changes) {
+            assertThrows(IllegalStateException.class, () -> tx.executeWithoutResult(s -> { change.run(); throw new IllegalStateException(); }));
+            assertEquals(OrderStatus.READY, tx.execute(s -> orders.findById(id).orElseThrow().getStatus()));
+        }
+    }
+
+    @Test
+    @DisplayName("조회가 획득한 주문 잠금은 호출자 트랜잭션 종료까지 다른 변경을 대기시킨다")
+    void lockHeldUntilCallerCompletes() throws Exception {
+        // given
+        var tx = new TransactionTemplate(transactionManager);
+        var now = LocalDateTime.of(2026, 1, 1, 0, 0);
+        Long id = tx.execute(s -> orders.save(Order.of(UUID.randomUUID(), 10L, List.of(OrderItem.of(1L, "상품", null, 10000, 1)), now, now.plusMinutes(10))).getId());
+        var locked = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var started = new CountDownLatch(1);
+        var executor = Executors.newFixedThreadPool(2);
+        try {
+            var first = executor.submit(() -> tx.executeWithoutResult(s -> {
+                get.execute(new GetPaymentOrderReq(id));
+                locked.countDown();
+                try { if (!release.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("timeout"); }
+                catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException(e); }
+            }));
+            assertTrue(locked.await(10, TimeUnit.SECONDS));
+            // when
+            var second = executor.submit(() -> { started.countDown(); pay.execute(new MarkOrderPaidReq(id)); });
+            assertTrue(started.await(10, TimeUnit.SECONDS));
+            // then
+            assertThrows(TimeoutException.class, () -> second.get(300, TimeUnit.MILLISECONDS));
+            release.countDown();
+            first.get(10, TimeUnit.SECONDS);
+            second.get(10, TimeUnit.SECONDS);
+            assertEquals(OrderStatus.PAID, tx.execute(s -> orders.findById(id).orElseThrow().getStatus()));
+        } finally {
+            release.countDown();
+            executor.shutdownNow();
+        }
+    }
 }

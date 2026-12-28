@@ -11,7 +11,7 @@ import com.ecommerce.project.inventory.internal.persist.InventoryRepository;
 import com.ecommerce.project.product.api.GetInventoryVariantApi;
 import com.ecommerce.project.product.api.request.GetInventoryVariantReq;
 import com.ecommerce.project.product.api.response.GetInventoryVariantRes;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
 import java.util.Optional;
@@ -25,7 +25,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class ResumeInventoryUseCaseImplTest {
     @Mock InventoryRepository repository;
-    @Mock UserApi userApi;
+    @Mock AuthorizeSellerApi authorizeSellerApi;
     @Mock GetInventoryVariantApi variantApi;
     @InjectMocks ResumeInventoryUseCaseImpl useCase;
 
@@ -38,7 +38,7 @@ class ResumeInventoryUseCaseImplTest {
         inventory.confirmReservation(confirmed);
         inventory.releaseReservation(released);
         inventory.startClosingAndCloseIfFinished();
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(variantApi.execute(new GetInventoryVariantReq(2L))).thenReturn(new GetInventoryVariantRes(1L, true, true));
         when(repository.findByVariantIdForUpdate(2L)).thenReturn(Optional.of(inventory));
         when(repository.saveAndFlush(inventory)).thenReturn(inventory);
@@ -63,7 +63,7 @@ class ResumeInventoryUseCaseImplTest {
     @Test @DisplayName("중지된 Variant의 재고는 재개할 수 없다")
     void rejects_stopped_variant() {
         // given
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(variantApi.execute(new GetInventoryVariantReq(2L))).thenReturn(new GetInventoryVariantRes(1L, true, false));
         // when & then
         var error = assertThrows(BusinessException.class, () -> useCase.execute(new ResumeInventoryCommand(1L, 2L)));
@@ -76,7 +76,7 @@ class ResumeInventoryUseCaseImplTest {
         // given
         Inventory inventory = Inventory.of(2L, 10);
         inventory.startClosing();
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(variantApi.execute(new GetInventoryVariantReq(2L))).thenReturn(new GetInventoryVariantRes(1L, true, true));
         when(repository.findByVariantIdForUpdate(2L)).thenReturn(Optional.of(inventory));
         // when & then

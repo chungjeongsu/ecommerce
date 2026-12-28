@@ -10,7 +10,7 @@ import com.ecommerce.project.inventory.internal.application.usecase.UpdateInvent
 import com.ecommerce.project.inventory.internal.application.command.UpdateInventoryCommand;
 import com.ecommerce.project.product.api.GetInventoryVariantApi;
 import com.ecommerce.project.product.api.response.GetInventoryVariantRes;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
 import com.ecommerce.project.inventory.api.request.ConfirmInventoryReservationReq;
 import com.ecommerce.project.inventory.api.request.ReserveInventoryReq;
@@ -46,7 +46,7 @@ class ConfirmInventoryReservationApiIntegrationTest {
     @Autowired PlatformTransactionManager transactionManager;
     @Autowired ReserveInventoryApiImpl reserveApi;
     @MockitoBean GetOrderableVariantApi orderableVariantApi;
-    @MockitoBean UserApi userApi;
+    @MockitoBean AuthorizeSellerApi authorizeSellerApi;
     @MockitoBean GetInventoryVariantApi inventoryVariantApi;
     @Autowired UpdateInventoryUseCase updateUseCase;
 
@@ -201,7 +201,7 @@ class ConfirmInventoryReservationApiIntegrationTest {
             inventory.reserve(905L, 9051L, 3);
             repository.saveAndFlush(inventory);
         });
-        when(userApi.authorizeSeller(any())).thenReturn(new AuthorizeSellerRes(true));
+        when(authorizeSellerApi.execute(any())).thenReturn(new AuthorizeSellerRes(true));
         when(inventoryVariantApi.execute(any())).thenReturn(new GetInventoryVariantRes(1L, true, true));
         CountDownLatch confirmed = new CountDownLatch(1);
         CountDownLatch commit = new CountDownLatch(1);

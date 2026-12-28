@@ -9,7 +9,7 @@ import com.ecommerce.project.product.internal.domain.OptionValue;
 import com.ecommerce.project.product.internal.domain.Product;
 import com.ecommerce.project.product.internal.exception.ProductErrorCode;
 import com.ecommerce.project.product.internal.persist.ProductRepository;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
 import lombok.RequiredArgsConstructor;
@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AddOptionValueUseCaseImpl implements AddOptionValueUseCase {
 
     private final ProductRepository productRepository;
-    private final UserApi userApi;
+    private final AuthorizeSellerApi authorizeSellerApi;
 
     @Override
     @Transactional
@@ -30,7 +30,7 @@ public class AddOptionValueUseCaseImpl implements AddOptionValueUseCase {
                 || !isPositive(command.optionId()) || command.name() == null) {
             throw new BusinessException(ProductErrorCode.INVALID_ADD_OPTION_VALUE_REQUEST);
         }
-        AuthorizeSellerRes authorization = userApi.authorizeSeller(new AuthorizeSellerReq(command.sellerId()));
+        AuthorizeSellerRes authorization = authorizeSellerApi.execute(new AuthorizeSellerReq(command.sellerId()));
         if (authorization == null || !authorization.authorized()) {
             throw new BusinessException(ProductErrorCode.SELLER_NOT_AUTHORIZED);
         }

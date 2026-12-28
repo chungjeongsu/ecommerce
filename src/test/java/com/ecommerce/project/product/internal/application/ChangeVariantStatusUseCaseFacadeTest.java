@@ -16,7 +16,7 @@ import com.ecommerce.project.product.internal.domain.Product;
 import com.ecommerce.project.product.internal.domain.Variant;
 import com.ecommerce.project.product.internal.domain.VariantStatus;
 import com.ecommerce.project.product.internal.persist.ProductRepository;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
 import java.util.List;
@@ -32,13 +32,13 @@ import org.springframework.test.util.ReflectionTestUtils;
 @ExtendWith(MockitoExtension.class)
 class ChangeVariantStatusUseCaseFacadeTest {
     @Mock private ProductRepository productRepository;
-    @Mock private UserApi userApi;
+    @Mock private AuthorizeSellerApi authorizeSellerApi;
     @Mock private StartClosingInventoryApi inventoryApi;
     private ChangeVariantStatusUseCaseFacade facade;
 
     @BeforeEach
     void setUp() {
-        facade = new ChangeVariantStatusUseCaseFacade(productRepository, userApi, inventoryApi);
+        facade = new ChangeVariantStatusUseCaseFacade(productRepository, authorizeSellerApi, inventoryApi);
     }
 
     @Test
@@ -49,7 +49,7 @@ class ChangeVariantStatusUseCaseFacadeTest {
         Variant variant = product.addVariant(10000, List.of());
         ReflectionTestUtils.setField(variant, "id", 20L);
         product.activateVariant(variant);
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findByVariantIdForChange(20L)).thenReturn(Optional.of(product));
         when(inventoryApi.execute(new StartClosingInventoryReq(20L))).thenReturn(new StartClosingInventoryRes(true));
         when(productRepository.saveAndFlush(product)).thenReturn(product);
@@ -71,7 +71,7 @@ class ChangeVariantStatusUseCaseFacadeTest {
         Variant variant = product.addVariant(10000, List.of());
         ReflectionTestUtils.setField(variant, "id", 20L);
         product.activateVariant(variant);
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findByVariantIdForChange(20L)).thenReturn(Optional.of(product));
         when(inventoryApi.execute(new StartClosingInventoryReq(20L)))
                 .thenThrow(new IllegalStateException("Inventory 마감 실패"));

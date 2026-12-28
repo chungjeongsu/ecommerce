@@ -11,7 +11,7 @@ import com.ecommerce.project.inventory.internal.persist.InventoryRepository;
 import com.ecommerce.project.product.api.GetInventoryVariantApi;
 import com.ecommerce.project.product.api.request.GetInventoryVariantReq;
 import com.ecommerce.project.product.api.response.GetInventoryVariantRes;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -24,7 +24,7 @@ import org.springframework.validation.annotation.Validated;
 @RequiredArgsConstructor
 public class UpdateInventoryUseCaseImpl implements UpdateInventoryUseCase {
     private final InventoryRepository inventoryRepository;
-    private final UserApi userApi;
+    private final AuthorizeSellerApi authorizeSellerApi;
     private final GetInventoryVariantApi getInventoryVariantApi;
 
     @Override
@@ -32,7 +32,7 @@ public class UpdateInventoryUseCaseImpl implements UpdateInventoryUseCase {
     public UpdateInventoryResult execute(final UpdateInventoryCommand command) {
         ensureValidCommand(command);
 
-        var authorization = userApi.authorizeSeller(new AuthorizeSellerReq(command.sellerId()));
+        var authorization = authorizeSellerApi.execute(new AuthorizeSellerReq(command.sellerId()));
         if (authorization == null || !authorization.authorized()) {
             throw new BusinessException(InventoryErrorCode.SELLER_NOT_AUTHORIZED);
         }

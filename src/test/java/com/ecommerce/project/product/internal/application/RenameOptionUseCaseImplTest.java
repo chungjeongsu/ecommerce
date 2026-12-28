@@ -13,7 +13,7 @@ import com.ecommerce.project.product.internal.domain.Option;
 import com.ecommerce.project.product.internal.domain.Product;
 import com.ecommerce.project.product.internal.exception.ProductErrorCode;
 import com.ecommerce.project.product.internal.persist.ProductRepository;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
 import java.util.Optional;
@@ -29,7 +29,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 class RenameOptionUseCaseImplTest {
 
     @Mock private ProductRepository productRepository;
-    @Mock private UserApi userApi;
+    @Mock private AuthorizeSellerApi authorizeSellerApi;
     @InjectMocks private RenameOptionUseCaseImpl useCase;
 
     @Test
@@ -39,7 +39,7 @@ class RenameOptionUseCaseImplTest {
         Product product = Product.of(1L, "노트북 거치대", null);
         Option option = product.addOption("색상", "실버");
         ReflectionTestUtils.setField(option, "id", 20L);
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L)))
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L)))
                 .thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
         when(productRepository.saveAndFlush(product)).thenReturn(product);
@@ -61,7 +61,7 @@ class RenameOptionUseCaseImplTest {
         Product product = Product.of(1L, "노트북 거치대", null);
         Option option = product.addOption("색상", "실버");
         ReflectionTestUtils.setField(option, "id", 20L);
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L)))
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L)))
                 .thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
 
@@ -81,7 +81,7 @@ class RenameOptionUseCaseImplTest {
         Option color = product.addOption("Color", "Silver");
         ReflectionTestUtils.setField(color, "id", 20L);
         product.addOption("Size", "Medium");
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L)))
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L)))
                 .thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
 
@@ -97,7 +97,7 @@ class RenameOptionUseCaseImplTest {
     @DisplayName("권한이 없는 판매자는 상품을 조회하거나 변경하지 않는다")
     void rejects_unauthorized_seller() {
         // given
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L)))
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L)))
                 .thenReturn(new AuthorizeSellerRes(false));
 
         // when & then

@@ -8,7 +8,7 @@ import com.ecommerce.project.order.internal.domain.Order;
 import com.ecommerce.project.order.internal.domain.OrderStatus;
 import com.ecommerce.project.order.internal.exception.OrderErrorCode;
 import com.ecommerce.project.order.internal.persist.OrderRepository;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeBuyerApi;
 import com.ecommerce.project.user.api.request.AuthorizeBuyerReq;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -25,7 +25,7 @@ import org.springframework.validation.annotation.Validated;
 @RequiredArgsConstructor
 public class GetPayableOrderApiImpl implements GetPayableOrderApi {
     private final OrderRepository repository;
-    private final UserApi users;
+    private final AuthorizeBuyerApi users;
     private final Clock clock;
 
     @Override
@@ -37,7 +37,7 @@ public class GetPayableOrderApiImpl implements GetPayableOrderApi {
         return toResponse(order);
     }
     private void authorize(GetPayableOrderReq request) {
-        var result = users.authorizeBuyer(new AuthorizeBuyerReq(request.buyerId()));
+        var result = users.execute(new AuthorizeBuyerReq(request.buyerId()));
         if (result == null || !result.authorized()) throw new BusinessException(OrderErrorCode.BUYER_NOT_AUTHORIZED);
     }
     private Order findOrder(GetPayableOrderReq request) {

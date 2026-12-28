@@ -66,7 +66,6 @@ class OrderRepositoryTest {
         assertEquals(2, foundOrder.getItems().size());
         assertEquals(160_000L, foundOrder.getTotalAmount());
     }
-<<<<<<< HEAD
     @Test
     @DisplayName("잠금 조회로 주문 항목과 금액을 읽는다")
     void locking_query_loads_order_items() {
@@ -82,7 +81,8 @@ class OrderRepositoryTest {
         // then
         assertEquals(2, found.getItems().size());
         assertEquals(160_000L, found.getTotalAmount());
-=======
+    }
+
 
     @Test
     @DisplayName("주문 번호로 잠근 주문과 항목을 조회한다")
@@ -231,6 +231,5 @@ class OrderRepositoryTest {
         var ids = orderRepository.findExpiredCandidateIds(now);
         // then
         assertEquals(List.of(), ids);
->>>>>>> origin/main
     }
 }
