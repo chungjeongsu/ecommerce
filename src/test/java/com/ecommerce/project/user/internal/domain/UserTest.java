@@ -151,4 +151,18 @@ class UserTest {
         assertThrows(IllegalStateException.class, user::withdraw);
         assertEquals(UserStatus.WITHDRAWN, user.getStatus());
     }
+    @Test
+    @DisplayName("가입 이름의 양 끝 길이를 허용하고 판매자도 활성 상태로 생성한다")
+    void registration_name_boundaries() {
+        // given
+        String email = "seller@domain";
+        // when
+        User minimum = User.of(" ab ", email, VALID_PASSWORD_HASH, UserRole.SELLER);
+        User maximum = User.of("abcdef", email, VALID_PASSWORD_HASH, UserRole.SELLER);
+        // then
+        assertEquals("ab", minimum.getName());
+        assertEquals("abcdef", maximum.getName());
+        assertEquals(UserStatus.ACTIVE, minimum.getStatus());
+        assertEquals(UserStatus.ACTIVE, maximum.getStatus());
+    }
 }
