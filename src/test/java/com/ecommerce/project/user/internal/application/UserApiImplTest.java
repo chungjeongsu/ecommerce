@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.ecommerce.project.user.api.request.AuthorizeBuyerReq;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
 import com.ecommerce.project.user.internal.domain.User;
@@ -50,5 +51,27 @@ class UserApiImplTest {
 
         // then
         assertFalse(result.authorized());
+    }
+    @Test
+    @DisplayName("활성 구매자만 구매 권한을 가진다")
+    void only_active_buyer_is_authorized() {
+        // given
+        String hash = "$2a$10$" + "a".repeat(53);
+        User buyer = User.of("구매자", "buyer@example.com", hash, UserRole.BUYER);
+        User seller = User.of("판매자", "seller@example.com", hash, UserRole.SELLER);
+        User withdrawn = User.of("탈퇴자", "withdrawn@example.com", hash, UserRole.BUYER);
+        withdrawn.withdraw();
+        when(userRepository.findById(1L)).thenReturn(Optional.of(buyer));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(seller));
+        when(userRepository.findById(3L)).thenReturn(Optional.of(withdrawn));
+        when(userRepository.findById(4L)).thenReturn(Optional.empty());
+
+        // when & then
+        assertTrue(userApi.authorizeBuyer(new AuthorizeBuyerReq(1L)).authorized());
+        assertFalse(userApi.authorizeBuyer(new AuthorizeBuyerReq(2L)).authorized());
+        assertFalse(userApi.authorizeBuyer(new AuthorizeBuyerReq(3L)).authorized());
+        assertFalse(userApi.authorizeBuyer(new AuthorizeBuyerReq(4L)).authorized());
+        assertFalse(userApi.authorizeBuyer(new AuthorizeBuyerReq(null)).authorized());
+        assertFalse(userApi.authorizeBuyer(null).authorized());
     }
 }

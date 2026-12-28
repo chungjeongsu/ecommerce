@@ -28,11 +28,11 @@ description: Order 유스케이스의 규칙 및 행위별 적용 규칙을 정�
 - [ORD-UC-018] 구매자만 자신의 주문을 취소할 수 있다.
 - [ORD-UC-019] 결제 진행 중이거나 결과가 `UNKNOWN`이면 주문을 취소·종료하지 않는다.
 
-- [ORD-UC-020] 결제 기한이 지난 주문만 만료할 수 있다.
+- [ORD-UC-020] 주문의 만료 시각(`Order.expiresAt`)에 도달한 주문만 만료할 수 있다.
 - [ORD-UC-021] 현재 시각은 Application에서 Domain으로 전달한다.
-- [ORD-UC-022] 결제 진행 중이거나 결과가 `UNKNOWN`이면 주문을 만료하지 않는다.
+- [ORD-UC-022] 해당 주문의 전체 결제 이력 중 `IN_PROGRESS`, `UNKNOWN`, `DONE` 상태가 하나라도 있으면 주문 만료 시각이 지나도 주문을 만료하지 않는다. 차단 상태가 없으면 `READY` 결제의 개별 만료 시각과 무관하게 주문을 만료할 수 있다. 결제 이력이 없거나 `ABORTED`, `EXPIRED` 이력이 있는 것은 주문 만료를 막지 않는다
 - [ORD-UC-023] 만료된 주문의 재고 예약을 `RELEASED`로 전환한다.
-- [ORD-UC-024] 결제 기한이 지난 주문은 Scheduler를 통해 주기적으로 처리할 수 있다.
+- [ORD-UC-024] 주문의 만료 시각(`Order.expiresAt`)에 도달한 주문은 Scheduler를 통해 주기적으로 만료 처리할 수 있다.
 
 - [ORD-UC-025] Product 또는 Variant가 변경·삭제되어도 기존 OrderItem에 보존한 상품 정보는 변경하지 않는다.
 - [ORD-UC-026] 주문 항목 변경은 지원하지 않는다.

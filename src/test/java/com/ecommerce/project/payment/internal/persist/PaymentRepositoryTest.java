@@ -142,6 +142,7 @@ class PaymentRepositoryTest {
     }
 
     @Test
+<<<<<<< HEAD
     @DisplayName("완료 결제 존재 여부는 주문과 상태를 함께 구분한다")
     void completedPaymentIsScopedToOrder() {
         // given
@@ -223,6 +224,19 @@ class PaymentRepositoryTest {
         assertEquals(List.of(), before);
         assertEquals(List.of(ready.getId()), first);
         assertEquals(List.of(unknown.getId()), next);
+=======
+    @DisplayName("주문 결제 이력을 빠짐없이 ID 순서로 잠금 조회한다")
+    void locksAllPaymentHistoryInIdOrder() {
+        // given
+        Payment first = paymentRepository.saveAndFlush(createPayment(100L, "history-1", "history-key-1"));
+        paymentRepository.saveAndFlush(createPayment(101L, "history-other", "history-key-other"));
+        Payment second = paymentRepository.saveAndFlush(createPayment(100L, "history-2", "history-key-2"));
+        entityManager.clear();
+        // when
+        var payments = paymentRepository.findAllByOrderIdOrderByIdAsc(100L);
+        // then
+        assertEquals(java.util.List.of(first.getId(), second.getId()), payments.stream().map(Payment::getId).toList());
+>>>>>>> origin/main
     }
 
     private Payment createPayment(
