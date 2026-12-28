@@ -173,4 +173,92 @@ class InMemoryUserSessionRepositoryImplTest {
   }
  }
 
+ @Test @DisplayName("차단 복구는 기존 차단 상태와 두 장치 세션을 보존한다")
+ void restorePreviousBlock() {
+  // given
+  var store=new InMemoryUserSessionRepositoryImpl(new UserSessionLock(),new Time(),()->UUID.randomUUID().toString());
+  String first=store.issue(1,UserRole.BUYER), second=store.issue(1,UserRole.BUYER);
+  // when
+  boolean previous=store.block(1);
+  // then
+  assertFalse(previous); assertTrue(store.authenticate(first).isEmpty());
+  assertThrows(com.ecommerce.project.global.exception.BusinessException.class,()->store.issue(1,UserRole.BUYER));
+  store.restoreBlock(1,previous);
+  assertTrue(store.authenticate(first).isPresent()); assertTrue(store.authenticate(second).isPresent());
+  assertFalse(store.block(1)); assertTrue(store.block(1));
+  store.restoreBlock(1,true);
+  assertTrue(store.authenticate(first).isEmpty());
+ }
+
+ @Test @DisplayName("전체 삭제는 모든 장치와 인덱스 및 차단 메타데이터를 정리하고 다른 사용자를 보존한다")
+ void deleteAllDevices() {
+  // given
+  var store=new InMemoryUserSessionRepositoryImpl(new UserSessionLock(),new Time(),()->UUID.randomUUID().toString());
+  String first=store.issue(1,UserRole.BUYER), second=store.issue(1,UserRole.BUYER), other=store.issue(2,UserRole.SELLER);
+  store.block(1);
+  // when
+  store.deleteAll(1); store.deleteAll(1);
+  // then
+  assertTrue(store.authenticate(first).isEmpty()); assertTrue(store.authenticate(second).isEmpty());
+  assertTrue(store.authenticate(other).isPresent());
+  assertEquals(Set.of(other),((Map<?,?>)org.springframework.test.util.ReflectionTestUtils.getField(store,"sessions")).keySet());
+  assertEquals(Map.of(2L,Set.of(other)),org.springframework.test.util.ReflectionTestUtils.getField(store,"byUser"));
+  assertTrue(((Set<?>)org.springframework.test.util.ReflectionTestUtils.getField(store,"blocked")).isEmpty());
+ }
+
+ @SuppressWarnings("unchecked")
+ @Test @DisplayName("일부 세션 정리가 실패해도 차단과 목록을 유지하며 반복 정리로 복구한다")
+ void cleanupFailureRetry() {
+  // given
+  var store=new InMemoryUserSessionRepositoryImpl(new UserSessionLock(),new Time(),()->UUID.randomUUID().toString());
+  String first=store.issue(1,UserRole.BUYER), second=store.issue(1,UserRole.BUYER), other=store.issue(2,UserRole.SELLER);
+  var original=(Map<String,UserSessionRecord>)org.springframework.test.util.ReflectionTestUtils.getField(store,"sessions");
+  var fails=new AtomicBoolean(true);
+  var failing=new ConcurrentHashMap<String,UserSessionRecord>(original) {
+   @Override public UserSessionRecord remove(Object key) {
+    if(fails.getAndSet(false)) throw new IllegalStateException("정리 실패");
+    return super.remove(key);
+   }
+  };
+  org.springframework.test.util.ReflectionTestUtils.setField(store,"sessions",failing);
+  store.block(1);
+  // when & then
+  assertThrows(IllegalStateException.class,()->store.deleteAll(1));
+  assertTrue(store.authenticate(first).isEmpty()); assertTrue(store.authenticate(second).isEmpty());
+  assertThrows(com.ecommerce.project.global.exception.BusinessException.class,()->store.issue(1,UserRole.BUYER));
+  assertTrue(((Map<?,?>)org.springframework.test.util.ReflectionTestUtils.getField(store,"byUser")).containsKey(1L));
+  store.deleteAll(1); store.deleteAll(1);
+  assertTrue(store.authenticate(first).isEmpty()); assertTrue(store.authenticate(second).isEmpty());
+  assertTrue(store.authenticate(other).isPresent());
+  assertEquals(Map.of(2L,Set.of(other)),org.springframework.test.util.ReflectionTestUtils.getField(store,"byUser"));
+  assertTrue(((Set<?>)org.springframework.test.util.ReflectionTestUtils.getField(store,"blocked")).isEmpty());
+ }
+
+ @Test @DisplayName("갱신과 로그아웃이 실제 공통 잠금에서 대기하는 동안 전체 삭제해도 세션이 부활하지 않는다")
+ void revokeWhileRefreshAndLogoutWait() throws Exception {
+  // given
+  var locks=new UserSessionLock(); var store=new InMemoryUserSessionRepositoryImpl(locks,new Time(),()->UUID.randomUUID().toString());
+  String first=store.issue(1,UserRole.BUYER), second=store.issue(1,UserRole.BUYER), other=store.issue(2,UserRole.SELLER);
+  var stripes=(java.util.concurrent.locks.ReentrantLock[])org.springframework.test.util.ReflectionTestUtils.getField(locks,"locks");
+  var refreshThread=new AtomicReference<Thread>(); var logoutThread=new AtomicReference<Thread>();
+  try(var pool=Executors.newFixedThreadPool(2)) {
+   var work=locks.withLock(1,()->{
+    var refresh=pool.submit(()->{refreshThread.set(Thread.currentThread());return store.authenticate(first);});
+    var logout=pool.submit(()->{logoutThread.set(Thread.currentThread());store.delete(second);});
+    long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
+    while(refreshThread.get()==null || logoutThread.get()==null || !stripes[1].hasQueuedThread(refreshThread.get()) || !stripes[1].hasQueuedThread(logoutThread.get())) {
+     assertTrue(System.nanoTime()<deadline,"갱신과 로그아웃 모두 최초 조회를 마치고 공통 잠금에서 대기해야 한다"); Thread.onSpinWait();
+    }
+    // when
+    store.block(1); store.deleteAll(1);
+    return List.of(refresh,logout);
+   });
+   // then
+   assertTrue(((Optional<?>)work.get(0).get(5,TimeUnit.SECONDS)).isEmpty()); work.get(1).get(5,TimeUnit.SECONDS);
+   assertTrue(store.authenticate(first).isEmpty()); assertTrue(store.authenticate(second).isEmpty()); assertTrue(store.authenticate(other).isPresent());
+   assertEquals(Map.of(2L,Set.of(other)),org.springframework.test.util.ReflectionTestUtils.getField(store,"byUser"));
+   assertEquals(Set.of(other),((Map<?,?>)org.springframework.test.util.ReflectionTestUtils.getField(store,"sessions")).keySet());
+  }
+ }
+
 }
