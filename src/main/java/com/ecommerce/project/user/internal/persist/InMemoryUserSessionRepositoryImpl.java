@@ -35,6 +35,30 @@ public final class InMemoryUserSessionRepositoryImpl implements UserSessionRepos
    sessions.put(id,refreshed); return Optional.of(refreshed);
   });
  }
+ @Override public void delete(String id) {
+  if(id==null || id.isBlank()) return;
+  var owner=sessions.get(id);
+  if(owner==null) return;
+  locks.withLock(owner.userId(), () -> {
+   var current=sessions.get(id);
+   if(current!=null && current.userId()==owner.userId()) {
+    sessions.remove(id);
+    var list=byUser.get(owner.userId());
+    if(list!=null) {
+     list.remove(id);
+     if(list.isEmpty()) byUser.remove(owner.userId());
+    }
+   }
+   return null;
+  });
+ }
+ @Override public void deleteAll(long userId) {
+  locks.withLock(userId, () -> {
+   var list=byUser.remove(userId);
+   if(list!=null) list.forEach(sessions::remove);
+   return null;
+  });
+ }
  private boolean expired(UserSessionRecord r,Instant now) {
   return !now.isBefore(r.lastAccessAt().plus(Duration.ofMinutes(30))) || !now.isBefore(r.issuedAt().plus(Duration.ofHours(8)));
  }

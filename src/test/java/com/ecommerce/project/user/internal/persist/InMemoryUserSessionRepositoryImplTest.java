@@ -120,13 +120,56 @@ class InMemoryUserSessionRepositoryImplTest {
      assertTrue(System.nanoTime()<deadline,"최초 소유자 조회 후 사용자 잠금 대기에 도달해야 한다");
      Thread.onSpinWait();
     }
-    // when: TASK-003의 삭제와 동일한 공통 잠금 규약을 시뮬레이션한다.
-    try {((Map<String,UserSessionRecord>)a.get(store)).remove(id);((Map<Long,Set<String>>)b.get(store)).remove(1L);}catch(IllegalAccessException e){throw new IllegalStateException(e);}
+    // when: 최초 조회 후 잠금 대기 중인 인증보다 삭제를 먼저 완료한다.
+    store.delete(id);
     return future;
    });
    // then
    assertTrue(pending.get(5,TimeUnit.SECONDS).isEmpty()); assertTrue(store.authenticate(id).isEmpty());
    assertTrue(((Map<?,?>)a.get(store)).isEmpty()); assertTrue(((Map<?,?>)b.get(store)).isEmpty());
+  }
+ }
+
+ @Test @DisplayName("현재 세션만 삭제하고 반복 삭제와 누락 및 만료 삭제는 멱등이며 빈 목록을 정리한다")
+ void deleteCurrent() {
+  // given
+  Time time=new Time(); var store=new InMemoryUserSessionRepositoryImpl(new UserSessionLock(),time,()->UUID.randomUUID().toString());
+  String first=store.issue(1,UserRole.BUYER), device=store.issue(1,UserRole.BUYER), other=store.issue(2,UserRole.SELLER);
+  // when
+  store.delete(first); store.delete(first); store.delete(null); store.delete(""); store.delete("missing");
+  // then
+  assertTrue(store.authenticate(first).isEmpty());
+  assertTrue(store.authenticate(device).isPresent()); assertTrue(store.authenticate(other).isPresent());
+  store.delete(device);
+  var users=(Map<?,?>)org.springframework.test.util.ReflectionTestUtils.getField(store,"byUser");
+  assertFalse(users.containsKey(1L));
+  time.now=time.now.plusSeconds(1800); store.delete(other);
+  assertTrue(users.isEmpty());
+  assertTrue(((Map<?,?>)org.springframework.test.util.ReflectionTestUtils.getField(store,"sessions")).isEmpty());
+ }
+ @Test @DisplayName("최초 조회 후 잠금 대기한 단건 삭제와 전체 삭제는 세션을 재생성하지 않고 두 인덱스를 정리한다")
+ void deleteAllRace() throws Exception {
+  // given
+  var locks=new UserSessionLock(); var store=new InMemoryUserSessionRepositoryImpl(locks,new Time(),()->UUID.randomUUID().toString());
+  String id=store.issue(1,UserRole.BUYER); store.issue(1,UserRole.BUYER); String other=store.issue(2,UserRole.SELLER);
+  var stripes=(java.util.concurrent.locks.ReentrantLock[])org.springframework.test.util.ReflectionTestUtils.getField(locks,"locks");
+  var worker=new AtomicReference<Thread>();
+  try(var pool=Executors.newSingleThreadExecutor()) {
+   var pending=locks.withLock(1,()->{
+    var future=pool.submit(()->{worker.set(Thread.currentThread());store.delete(id);});
+    long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
+    while(worker.get()==null || !stripes[1].hasQueuedThread(worker.get())) {
+     assertTrue(System.nanoTime()<deadline,"단건 삭제가 최초 조회 후 잠금에서 대기해야 한다"); Thread.onSpinWait();
+    }
+    // when
+    store.deleteAll(1);
+    return future;
+   });
+   pending.get(5,TimeUnit.SECONDS);
+   // then
+   assertTrue(store.authenticate(id).isEmpty()); assertTrue(store.authenticate(other).isPresent());
+   assertEquals(Set.of(other),((Map<?,?>)org.springframework.test.util.ReflectionTestUtils.getField(store,"sessions")).keySet());
+   assertEquals(Map.of(2L,Set.of(other)),org.springframework.test.util.ReflectionTestUtils.getField(store,"byUser"));
   }
  }
 
