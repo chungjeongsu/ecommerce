@@ -24,7 +24,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class UserSessionAuthenticationIntegrationTest {
  @RestController static class Probe {
   @GetMapping("/users/me/probe") AuthenticatedUser probe(@CurrentUser AuthenticatedUser user) { return user; }
-  @PostMapping("/auth/logout") String logoutProbe() {return "logout-public";}
   @GetMapping("/products/session-probe") String publicProbe() {return "public";}
  }
  @Autowired MockMvc mvc;
@@ -57,7 +56,7 @@ class UserSessionAuthenticationIntegrationTest {
    }
   } finally {groups.remove(602L);}
  }
- @Test @DisplayName("회원가입과 테스트 전용 로그아웃 공개 경로는 잘못된 Cookie가 있어도 인증을 우회한다")
+ @Test @DisplayName("회원가입과 로그아웃 공개 경로는 잘못된 Cookie가 있어도 인증을 우회한다")
  void registrationAndLogoutBypassAuthentication() throws Exception {
   // given
   clearInvocations(probe);
@@ -68,8 +67,8 @@ class UserSessionAuthenticationIntegrationTest {
     .andExpect(status().isCreated()).andExpect(jsonPath("$.email").value("public@domain"));
   mvc.perform(post("/auth/logout").header("Origin","https://shop.example")
     .cookie(new Cookie("ECOMMERCE_SESSION","invalid")))
-    .andExpect(status().isOk()).andExpect(content().string("logout-public"));
-  verify(probe,times(1)).logoutProbe();
+    .andExpect(status().isNoContent()).andExpect(header().string("Set-Cookie",org.hamcrest.Matchers.containsString("Max-Age=0")));
+  verifyNoInteractions(probe);
   verifyNoInteractions(resolve);
  }
  @Test @DisplayName("실제 필터와 Resolver는 요청당 메모리 인증 한 번과 SQL 0회로 사용자를 격리한다")
