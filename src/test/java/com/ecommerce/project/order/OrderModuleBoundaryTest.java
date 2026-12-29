@@ -59,6 +59,24 @@ class OrderModuleBoundaryTest {
         assertThat(violations).isEmpty();
     }
 
+    @Test
+    @DisplayName("사용자 공개 계약은 내부 타입을 노출하지 않는다")
+    void userContractsDoNotReferenceInternalTypes() throws IOException {
+        // given
+        List<String> violations = new ArrayList<>();
+        // when
+        try (Stream<Path> files = Files.walk(ROOT.resolve("user/api"))) {
+            for (Path file : files.filter(p -> p.toString().endsWith(".java")).toList()) {
+                Matcher references = REFERENCE.matcher(withoutCommentsAndStrings(Files.readString(file)));
+                while (references.find()) {
+                    if (references.group(2).equals("internal")) violations.add(file + ": " + references.group());
+                }
+            }
+        }
+        // then
+        assertThat(violations).isEmpty();
+    }
+
     private static String withoutCommentsAndStrings(String source) {
         return source.replaceAll("(?s)/\\*.*?\\*/|//[^\\r\\n]*|\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'", " ");
     }

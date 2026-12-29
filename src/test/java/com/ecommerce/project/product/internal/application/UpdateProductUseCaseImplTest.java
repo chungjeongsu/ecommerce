@@ -16,7 +16,7 @@ import com.ecommerce.project.product.internal.domain.Product;
 import com.ecommerce.project.product.internal.domain.ProductStatus;
 import com.ecommerce.project.product.internal.exception.ProductErrorCode;
 import com.ecommerce.project.product.internal.persist.ProductRepository;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
 import java.util.Optional;
@@ -37,7 +37,7 @@ class UpdateProductUseCaseImplTest {
     private ProductRepository productRepository;
 
     @Mock
-    private UserApi userApi;
+    private AuthorizeSellerApi authorizeSellerApi;
 
     @InjectMocks
     private UpdateProductUseCaseImpl useCase;
@@ -108,7 +108,7 @@ class UpdateProductUseCaseImplTest {
 
         // when & then
         assertProductError(ProductErrorCode.INVALID_UPDATE_REQUEST, () -> useCase.execute(command));
-        verify(userApi, never()).authorizeSeller(any(AuthorizeSellerReq.class));
+        verify(authorizeSellerApi, never()).execute(any(AuthorizeSellerReq.class));
     }
 
     @Test
@@ -156,7 +156,7 @@ class UpdateProductUseCaseImplTest {
         // given
         UpdateProductCommand command = new UpdateProductCommand(
                 1L, 10L, JsonNullable.of("새 상품"), JsonNullable.undefined());
-        when(userApi.authorizeSeller(any(AuthorizeSellerReq.class)))
+        when(authorizeSellerApi.execute(any(AuthorizeSellerReq.class)))
                 .thenReturn(new AuthorizeSellerRes(false));
 
         // when & then
@@ -245,7 +245,7 @@ class UpdateProductUseCaseImplTest {
     }
 
     private void authorizeSeller() {
-        when(userApi.authorizeSeller(any(AuthorizeSellerReq.class)))
+        when(authorizeSellerApi.execute(any(AuthorizeSellerReq.class)))
                 .thenReturn(new AuthorizeSellerRes(true));
     }
 

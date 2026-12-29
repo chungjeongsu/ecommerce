@@ -14,7 +14,7 @@ import com.ecommerce.project.product.internal.domain.OptionValue;
 import com.ecommerce.project.product.internal.domain.Product;
 import com.ecommerce.project.product.internal.exception.ProductErrorCode;
 import com.ecommerce.project.product.internal.persist.ProductRepository;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
 import java.util.Optional;
@@ -30,7 +30,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 class AddOptionValueUseCaseImplTest {
 
     @Mock private ProductRepository productRepository;
-    @Mock private UserApi userApi;
+    @Mock private AuthorizeSellerApi authorizeSellerApi;
     @InjectMocks private AddOptionValueUseCaseImpl useCase;
 
     @Test
@@ -40,7 +40,7 @@ class AddOptionValueUseCaseImplTest {
         Product product = Product.of(1L, "노트북 거치대", null);
         Option option = product.addOption("색상", "실버");
         ReflectionTestUtils.setField(option, "id", 20L);
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
         when(productRepository.saveAndFlush(product)).thenAnswer(invocation -> {
             OptionValue added = option.getOptionValues().get(1);
@@ -64,7 +64,7 @@ class AddOptionValueUseCaseImplTest {
         Product product = Product.of(1L, "노트북 거치대", null);
         Option option = product.addOption("색상", "실버");
         ReflectionTestUtils.setField(option, "id", 20L);
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
 
         // when & then
@@ -82,7 +82,7 @@ class AddOptionValueUseCaseImplTest {
         Product product = Product.of(1L, "노트북 거치대", null);
         Option option = product.addOption("Color", "Silver");
         ReflectionTestUtils.setField(option, "id", 20L);
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
 
         // when & then
@@ -97,7 +97,7 @@ class AddOptionValueUseCaseImplTest {
     @DisplayName("권한 없는 판매자는 옵션값을 추가할 수 없다")
     void rejects_unauthorized_seller() {
         // given
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(false));
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(false));
 
         // when & then
         BusinessException error = assertThrows(BusinessException.class,

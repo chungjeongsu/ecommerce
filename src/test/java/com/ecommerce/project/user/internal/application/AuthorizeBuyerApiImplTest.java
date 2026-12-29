@@ -70,6 +70,17 @@ class AuthorizeBuyerApiImplTest {
     }
 
     @Test
+    @DisplayName("DB 조회 장애는 권한 거부로 숨기지 않고 전파한다")
+    void databaseFailure() {
+        // given
+        RuntimeException failure = new RuntimeException("database unavailable");
+        when(repository.findById(1L)).thenThrow(failure);
+        // when & then
+        assertSame(failure, assertThrows(RuntimeException.class,
+                () -> api.execute(new AuthorizeBuyerReq(1L))));
+    }
+
+    @Test
     @DisplayName("요청이나 사용자 ID가 없으면 권한이 없다")
     void invalidRequest() {
         // when & then

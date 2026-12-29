@@ -4,10 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.ecommerce.project.support.MySqlDataJpaTest;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeBuyerApi;
 import com.ecommerce.project.user.api.request.AuthorizeBuyerReq;
-import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
-import com.ecommerce.project.user.internal.application.UserApiImpl;
+import com.ecommerce.project.user.internal.application.AuthorizeBuyerApiImpl;
 import com.ecommerce.project.user.internal.domain.User;
 import com.ecommerce.project.user.internal.domain.UserRole;
 import com.ecommerce.project.user.internal.persist.UserRepository;
@@ -18,9 +17,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 
 @MySqlDataJpaTest
-@Import(UserApiImpl.class)
+@Import(AuthorizeBuyerApiImpl.class)
 class AuthorizeBuyerApiIntegrationTest {
-    @Autowired UserApi userApi;
+    @Autowired AuthorizeBuyerApi buyerApi;
     @Autowired UserRepository repository;
     @Autowired EntityManager entityManager;
 
@@ -34,17 +33,22 @@ class AuthorizeBuyerApiIntegrationTest {
         User withdrawn = User.of("탈퇴자", "withdrawn@example.com", hash, UserRole.BUYER);
         withdrawn.withdraw();
         repository.saveAndFlush(withdrawn);
+        User withdrawnOther = User.of("탈퇴자", "other@example.com", hash, UserRole.SELLER);
+        withdrawnOther.withdraw();
+        repository.saveAndFlush(withdrawnOther);
+        Long withdrawnOtherId = withdrawnOther.getId();
         Long buyerId = buyer.getId();
         Long sellerId = seller.getId();
         Long withdrawnId = withdrawn.getId();
         entityManager.clear();
 
         // when & then
-        assertTrue(userApi.authorizeBuyer(new AuthorizeBuyerReq(buyerId)).authorized());
-        assertFalse(userApi.authorizeBuyer(new AuthorizeBuyerReq(sellerId)).authorized());
-        assertFalse(userApi.authorizeBuyer(new AuthorizeBuyerReq(withdrawnId)).authorized());
-        assertFalse(userApi.authorizeBuyer(new AuthorizeBuyerReq(Long.MAX_VALUE)).authorized());
-        assertTrue(userApi.authorizeSeller(new AuthorizeSellerReq(sellerId)).authorized());
-        assertFalse(userApi.authorizeSeller(new AuthorizeSellerReq(buyerId)).authorized());
+        assertFalse(buyerApi.execute(null).authorized());
+        assertFalse(buyerApi.execute(new AuthorizeBuyerReq(null)).authorized());
+        assertFalse(buyerApi.execute(new AuthorizeBuyerReq(withdrawnOtherId)).authorized());
+        assertTrue(buyerApi.execute(new AuthorizeBuyerReq(buyerId)).authorized());
+        assertFalse(buyerApi.execute(new AuthorizeBuyerReq(sellerId)).authorized());
+        assertFalse(buyerApi.execute(new AuthorizeBuyerReq(withdrawnId)).authorized());
+        assertFalse(buyerApi.execute(new AuthorizeBuyerReq(Long.MAX_VALUE)).authorized());
     }
 }

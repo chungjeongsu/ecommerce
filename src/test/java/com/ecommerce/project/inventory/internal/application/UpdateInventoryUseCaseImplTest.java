@@ -16,7 +16,7 @@ import com.ecommerce.project.inventory.internal.persist.InventoryRepository;
 import com.ecommerce.project.product.api.GetInventoryVariantApi;
 import com.ecommerce.project.product.api.request.GetInventoryVariantReq;
 import com.ecommerce.project.product.api.response.GetInventoryVariantRes;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
 import java.util.Optional;
@@ -30,7 +30,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class UpdateInventoryUseCaseImplTest {
     @Mock InventoryRepository inventoryRepository;
-    @Mock UserApi userApi;
+    @Mock AuthorizeSellerApi authorizeSellerApi;
     @Mock GetInventoryVariantApi getInventoryVariantApi;
     @InjectMocks UpdateInventoryUseCaseImpl useCase;
 
@@ -40,7 +40,7 @@ class UpdateInventoryUseCaseImplTest {
         // given
         Inventory inventory = Inventory.of(2L, 10);
         var reservation = inventory.reserve(10L, 20L, 3);
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(getInventoryVariantApi.execute(new GetInventoryVariantReq(2L)))
                 .thenReturn(new GetInventoryVariantRes(1L, true, true));
         when(inventoryRepository.findByVariantIdForUpdate(2L)).thenReturn(Optional.of(inventory));
@@ -62,7 +62,7 @@ class UpdateInventoryUseCaseImplTest {
     @DisplayName("권한이 없는 사용자는 재고 수량을 변경할 수 없다")
     void rejects_unauthorized_seller() {
         // given
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(false));
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(false));
 
         // when & then
         BusinessException error = assertThrows(BusinessException.class,
@@ -75,7 +75,7 @@ class UpdateInventoryUseCaseImplTest {
     @DisplayName("다른 판매자의 Variant 재고는 변경할 수 없다")
     void rejects_variant_owned_by_another_seller() {
         // given
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(getInventoryVariantApi.execute(new GetInventoryVariantReq(2L)))
                 .thenReturn(new GetInventoryVariantRes(3L, true, true));
 
@@ -133,7 +133,7 @@ class UpdateInventoryUseCaseImplTest {
     }
 
     private void authorizeSellerAndVariant() {
-        when(userApi.authorizeSeller(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(getInventoryVariantApi.execute(new GetInventoryVariantReq(2L)))
                 .thenReturn(new GetInventoryVariantRes(1L, true, true));
     }

@@ -9,7 +9,7 @@ import com.ecommerce.project.product.internal.domain.OptionValue;
 import com.ecommerce.project.product.internal.domain.Product;
 import com.ecommerce.project.product.internal.domain.Variant;
 import com.ecommerce.project.product.internal.persist.ProductRepository;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
 import java.util.List;
@@ -22,13 +22,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class AddVariantUseCaseImpl implements AddVariantUseCase {
 
     private final ProductRepository productRepository;
-    private final UserApi userApi;
+    private final AuthorizeSellerApi authorizeSellerApi;
 
     @Override
     @Transactional
     public AddVariantResult execute(final AddVariantCommand command) {
         ensureCommand(command);
-        AuthorizeSellerRes authorization = userApi.authorizeSeller(new AuthorizeSellerReq(command.sellerId()));
+        AuthorizeSellerRes authorization = authorizeSellerApi.execute(new AuthorizeSellerReq(command.sellerId()));
         ensureAuthorized(authorization);
         Product product = productRepository.findForChange(command.productId())
                 .orElseThrow(() -> new IllegalArgumentException("상품을 찾을 수 없습니다."));

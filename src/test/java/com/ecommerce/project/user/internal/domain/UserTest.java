@@ -133,8 +133,18 @@ class UserTest {
 
         // then
         assertEquals(CHANGED_PASSWORD_HASH, user.getPasswordHash());
-        assertThrows(IllegalArgumentException.class, () -> user.changePasswordHash("password"));
-        assertEquals(CHANGED_PASSWORD_HASH, user.getPasswordHash());
+        for (String valid : new String[] {"$2a$04$" + "a".repeat(53), "$2y$31$" + "a".repeat(53)}) {
+            user.changePasswordHash(valid);
+            assertEquals(valid, user.getPasswordHash());
+        }
+        user.changePasswordHash(CHANGED_PASSWORD_HASH);
+        for (String invalid : new String[] {null, "", "password", "$2a$10$short",
+                "$2a$03$" + "a".repeat(53), "$2a$32$" + "a".repeat(53),
+                "$2x$10$" + "a".repeat(53), "$2a$10$" + "a".repeat(52),
+                "$2a$10$" + "a".repeat(54), "$2a$10$" + "!".repeat(53)}) {
+            assertThrows(IllegalArgumentException.class, () -> user.changePasswordHash(invalid));
+            assertEquals(CHANGED_PASSWORD_HASH, user.getPasswordHash());
+        }
     }
 
     @Test
@@ -149,6 +159,25 @@ class UserTest {
         // then
         assertEquals(UserStatus.WITHDRAWN, user.getStatus());
         assertThrows(IllegalStateException.class, user::withdraw);
+        org.junit.jupiter.api.Assertions.assertNull(user.getId());
+        assertEquals("사용자", user.getName());
+        assertEquals("user@example.com", user.getEmail());
+        assertEquals(VALID_PASSWORD_HASH, user.getPasswordHash());
+        assertEquals(UserRole.BUYER, user.getRole());
         assertEquals(UserStatus.WITHDRAWN, user.getStatus());
+    }
+    @Test
+    @DisplayName("가입 이름의 양 끝 길이를 허용하고 판매자도 활성 상태로 생성한다")
+    void registration_name_boundaries() {
+        // given
+        String email = "seller@domain";
+        // when
+        User minimum = User.of(" ab ", email, VALID_PASSWORD_HASH, UserRole.SELLER);
+        User maximum = User.of("abcdef", email, VALID_PASSWORD_HASH, UserRole.SELLER);
+        // then
+        assertEquals("ab", minimum.getName());
+        assertEquals("abcdef", maximum.getName());
+        assertEquals(UserStatus.ACTIVE, minimum.getStatus());
+        assertEquals(UserStatus.ACTIVE, maximum.getStatus());
     }
 }

@@ -11,7 +11,7 @@ import com.ecommerce.project.inventory.internal.persist.InventoryRepository;
 import com.ecommerce.project.product.api.GetInventoryVariantApi;
 import com.ecommerce.project.product.api.request.GetInventoryVariantReq;
 import com.ecommerce.project.product.api.response.GetInventoryVariantRes;
-import com.ecommerce.project.user.api.UserApi;
+import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -24,7 +24,7 @@ import org.springframework.validation.annotation.Validated;
 @RequiredArgsConstructor
 public class CreateInventoryUseCaseImpl implements CreateInventoryUseCase {
     private final InventoryRepository inventoryRepository;
-    private final UserApi userApi;
+    private final AuthorizeSellerApi authorizeSellerApi;
     private final GetInventoryVariantApi getInventoryVariantApi;
 
     @Override
@@ -36,7 +36,7 @@ public class CreateInventoryUseCaseImpl implements CreateInventoryUseCase {
         if (command.totalQuantity() < 0) {
             throw new IllegalArgumentException("총 재고 수량은 0 이상이어야 합니다.");
         }
-        var authorization = userApi.authorizeSeller(new AuthorizeSellerReq(command.sellerId()));
+        var authorization = authorizeSellerApi.execute(new AuthorizeSellerReq(command.sellerId()));
         if (authorization == null || !authorization.authorized()) {
             throw new BusinessException(InventoryErrorCode.SELLER_NOT_AUTHORIZED);
         }

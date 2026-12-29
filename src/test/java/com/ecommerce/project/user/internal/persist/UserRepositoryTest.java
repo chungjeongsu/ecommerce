@@ -19,6 +19,18 @@ import org.springframework.dao.DataIntegrityViolationException;
 @MySqlDataJpaTest
 class UserRepositoryTest {
 
+    @Test @DisplayName("로그인 조회는 이메일 원문과 역할을 모두 구분한다")
+    void login_lookup() {
+        // given
+        userRepository.saveAndFlush(User.of("구매자", "Login@domain", PASSWORD_HASH, UserRole.BUYER));
+        userRepository.saveAndFlush(User.of("판매자", "Login@domain", PASSWORD_HASH, UserRole.SELLER));
+        entityManager.clear();
+        // when & then
+        assertEquals(UserRole.BUYER,userRepository.findByEmailAndRole("Login@domain",UserRole.BUYER).orElseThrow().getRole());
+        assertEquals(UserRole.SELLER,userRepository.findByEmailAndRole("Login@domain",UserRole.SELLER).orElseThrow().getRole());
+        assertTrue(userRepository.findByEmailAndRole("login@domain",UserRole.BUYER).isEmpty());
+    }
+
     private static final String PASSWORD_HASH = "$2a$10$" + "a".repeat(53);
 
     @Autowired
@@ -93,5 +105,20 @@ class UserRepositoryTest {
                         User.of("다른이름", email, PASSWORD_HASH, UserRole.BUYER)
                 )
         );
+    }
+    @Test
+    @DisplayName("이메일 잠금 조회는 ID 순서로 모든 역할과 탈퇴 이력을 반환한다")
+    void locks_email_rows_in_id_order() {
+        // given
+        User buyer = User.of("구매자", "lock@domain", PASSWORD_HASH, UserRole.BUYER);
+        buyer.withdraw();
+        userRepository.saveAndFlush(buyer);
+        User seller = userRepository.saveAndFlush(User.of("판매자", "lock@domain", PASSWORD_HASH, UserRole.SELLER));
+        // when
+        var locked = userRepository.findAllByEmailForUpdate("lock@domain");
+        // then
+        assertEquals(java.util.List.of(buyer.getId(), seller.getId()), locked.stream().map(User::getId).toList());
+        assertTrue(userRepository.existsByEmailAndStatus("lock@domain", UserStatus.WITHDRAWN));
+        assertFalse(userRepository.existsByEmailAndStatus("Lock@domain", UserStatus.WITHDRAWN));
     }
 }

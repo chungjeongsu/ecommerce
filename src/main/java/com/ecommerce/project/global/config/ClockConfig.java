@@ -1,11 +1,13 @@
-package com.ecommerce.project.payment.internal.config;
+package com.ecommerce.project.global.config;
 
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
-public class PaymentConfig {
+public class ClockConfig {
     @Bean
-    public Clock paymentClock() { return Clock.systemDefaultZone(); }
+    public Clock clock() {
+        return Clock.systemDefaultZone();
+    }
 }
