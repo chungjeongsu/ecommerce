@@ -28,7 +28,7 @@ description: Payment 유스케이스의 규칙 및 행위별 적용 규칙을 �
 - [PAY-UC-018] PG 결과를 확인할 수 없으면 `UNKNOWN`으로 관리한다.
 - [PAY-UC-019] PG 승인 성공 결과 반영은 하나의 트랜잭션으로 처리한다.
 - [PAY-UC-020] Payment는 Order와 Inventory의 내부 구현을 직접 참조하지 않는다.
-- [PAY-UC-021] Order와 Inventory의 공개 API를 통해 후속 상태 변경을 요청한다.
+- [PAY-UC-021] PG 결과별로 필요한 후속 처리를 요청한다. 승인 성공 시 주문의 결제 완료 여부는 Payment에서 조회하며, 주문 취소·만료가 필요한 결과에서는 Order에 해당 전이를 요청한다.
 - [PAY-UC-022] 후속 상태 변경 중 하나라도 실패하면 결과 반영 트랜잭션 전체를 롤백한다.
 - [PAY-UC-023] 로컬 결과 반영 트랜잭션이 실패하면 `paymentId`, `orderId`, `pgOrderId`, `pgPaymentKey`, PG 상태와 실패 단계를 포함한 `ERROR` 로그를 남긴다.
 - [PAY-UC-024] 로컬 트랜잭션 실패만으로 Payment를 `ABORTED`로 변경하지 않는다.
@@ -48,7 +48,7 @@ description: Payment 유스케이스의 규칙 및 행위별 적용 규칙을 �
 - [PAY-UC-036] 최종 결과 확인 전 결제를 임의로 실패 처리하지 않는다.
 - [PAY-UC-037] Payment가 `UNKNOWN`인 동안 Order는 `READY`를 유지한다.
 - [PAY-UC-038] Payment가 `UNKNOWN`인 동안 Inventory의 `RESERVED` 예약은 유지한다.
-- [PAY-UC-039] Payment 결과가 확정되기 전에는 Order 만료와 Inventory 예약 해제를 수행하지 않는다.
+- [PAY-UC-039] 승인이 시작되어 결제 상태가 `IN_PROGRESS` 또는 `UNKNOWN`이면 PG 결과를 확인할 때까지 주문 만료와 예약 해제를 보류한다.
 - [PAY-UC-040] Webhook으로 받은 PG 결과도 동일한 Payment 상태 전이 규칙을 사용한다.
 - [PAY-UC-041] 이미 최종 상태인 Payment에 동일하거나 늦게 도착한 결과는 후속 처리를 반복하지 않는다.
 - [PAY-UC-042] Webhook API는 PG에서 전달되는 모든 Webhook 이벤트를 수신한다.
@@ -65,16 +65,16 @@ description: Payment 유스케이스의 규칙 및 행위별 적용 규칙을 �
 
 - [PAY-UC-052] Scheduler가 결제 기한이 지난 Order와 Payment를 조회한다.
 - [PAY-UC-053] 현재 시각은 Application에서 Domain으로 전달한다.
-- [PAY-UC-054] `READY` Payment는 자신의 만료 시각(`Payment.expiresAt`)에 도달하면 `EXPIRED`로 전환할 수 있다. 연결된 주문을 만료하는 경우에는 자신의 만료 시각과 무관하게 해당 주문의 모든 `READY` Payment를 함께 `EXPIRED`로 전환한다.
+- [PAY-UC-054] Payment는 `READY` 결제를 자신의 만료 시각(`Payment.expiresAt`)에 따라 만료한다. 승인 시작 시점에 주문이 만료됐거나 주문 기한이 지났으면 승인을 거절한다.
 - [PAY-UC-055] `IN_PROGRESS` 또는 `UNKNOWN` Payment는 PG API로 현재 상태를 조회한다.
 - [PAY-UC-056] PG 조회 결과가 결제 성공(`DONE`)이면 일반 승인 성공 흐름과 동일하게 처리한다.
 - [PAY-UC-057] PG 조회 결과가 최종 실패(`ABORTED`)이면 일반 승인 실패 흐름과 동일하게 처리한다.
 - [PAY-UC-058] `IN_PROGRESS` 또는 `UNKNOWN` Payment는 PG가 결제 만료를 확인한 경우에만 `EXPIRED`로 전환한다. `READY` Payment의 만료에는 PG 확인을 요구하지 않는다.
 - [PAY-UC-059] PG 결과가 불명확하면 Payment, Order, InventoryReservation 상태를 유지한다.
-- [PAY-UC-060] 주문의 만료 시각에 도달하고 해당 주문의 전체 결제 이력에 `IN_PROGRESS`, `UNKNOWN`, `DONE` 상태가 없으면 Order를 `EXPIRED`로 전환하고, 모든 `READY` Payment를 `EXPIRED`로, InventoryReservation을 `RELEASED`로 변경한다. 기존 `ABORTED`, `EXPIRED` 결제 이력은 변경하지 않는다. Payment 자신의 기한 도달에 따른 만료만으로 Order를 자동 만료하지 않는다.
+- [PAY-UC-060] 주문 기한에 도달하면 Order는 전체 결제 이력을 확인한다. 차단 상태(`IN_PROGRESS`, `UNKNOWN`, `DONE`)가 없으면 주문 만료와 예약 해제를 함께 처리한다. 이때 승인 전 결제는 Payment가 자신의 기한에 따라 별도로 만료한다.
 - [PAY-UC-061] Payment, Order, Inventory의 상태 변경은 하나의 트랜잭션으로 처리한다.
 - [PAY-UC-062] 로컬 후속 처리 실패 시 PG가 이미 `DONE`이면 승인 재요청이 아니라 결과 반영 트랜잭션을 재시도한다.
-- [PAY-UC-063] PG 승인 성공 시 Payment를 `DONE`으로 변경하고 Order를 `PAID`로 반영한 뒤 Inventory 예약을 확정한다.
+- [PAY-UC-063] PG 승인 성공 시 Payment를 `DONE`으로 변경한다. 이 성공을 Order에 별도 저장하지 않는다. 현행 예약 확정 규칙에 따라 Inventory 예약을 확정한다.
 - [PAY-UC-064] PG 승인 최종 실패 시 Payment를 `ABORTED`로 변경하고 Order를 `CANCELLED`로 반영한 뒤 Inventory 예약을 해제한다.
 
 ## 행위
