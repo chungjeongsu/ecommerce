@@ -74,10 +74,10 @@ description: Product Aggregate 내부 객체의 속성, 규칙 및 행위별 적
 ### 규칙
 
 - [PRD-OBJ-005] 가격은 0원 이상이어야 한다.
-- [PRD-OBJ-006] 상태는 `ACTIVE` 또는 `STOPPED`이다.
-- [PRD-OBJ-007] Variant 생성 성공 시 요청된 가격과 옵션값 조합을 가진 Variant가 생성된다.
-- [PRD-OBJ-008] Variant 판매 중지는 `ACTIVE` 상태에서만 가능하며, 성공 시 `STOPPED`로 전환한다.
-- [PRD-OBJ-009] Variant 판매 재개는 `STOPPED` 상태에서만 가능하며, 성공 시 `ACTIVE`로 전환한다.
+- [PRD-OBJ-006] Variant 상태는 `ACTIVE`(미삭제) 또는 `DELETED`(논리 삭제)이며 판매 허용 여부를 표현하지 않는다.
+- [PRD-OBJ-007] Variant 생성 성공 시 요청된 가격과 옵션값 조합을 가진 Variant가 `ACTIVE` 상태로 생성된다.
+- [PRD-OBJ-008] Variant 삭제는 `ACTIVE → DELETED`로 처리하고 기존 식별자와 상품·옵션·재고 참조를 보존한다.
+- [PRD-OBJ-009] Variant 복구는 `DELETED → ACTIVE`로 처리하며 연결된 Inventory의 상태를 변경하지 않는다.
 - [PRD-OBJ-012] Variant 가격 변경 성공 시 요청된 가격으로 변경한다.
 
 ### 행위
@@ -93,30 +93,42 @@ description: Product Aggregate 내부 객체의 속성, 규칙 및 행위별 적
 - PRD-OBJ-005
 - PRD-OBJ-012
 
-#### Variant 판매 중지
+#### Variant 삭제
 
 - PRD-OBJ-008
 
-#### Variant 판매 재개
+#### Variant 복구
 
 - PRD-OBJ-009
 
+## VariantStatus
+
+### 값
+
+- ACTIVE: 미삭제
+- DELETED: 논리 삭제
+
+### 규칙
+
+- PRD-OBJ-006
+- PRD-OBJ-008
+- PRD-OBJ-009
 
 ## ProductStatus
 
 ### 값
 
-- ON_SALE
-- STOPPED
+- ACTIVE: 미삭제
+- DELETED: 논리 삭제
 
 ### 규칙
 
-- [PRD-OBJ-014] ProductStatus는 `ON_SALE` 또는 `STOPPED` 상태만 가진다.
-- [PRD-OBJ-015] ProductStatus는 `ON_SALE ↔ STOPPED` 전이만 허용한다.
+- [PRD-OBJ-014] ProductStatus는 `ACTIVE`(미삭제) 또는 `DELETED`(논리 삭제)이며 판매 허용 여부를 표현하지 않는다.
+- [PRD-OBJ-015] ProductStatus는 삭제 시 `ACTIVE → DELETED`, 복구 시 `DELETED → ACTIVE` 전이를 허용한다. 복구해도 Inventory는 자동으로 재개되지 않는다.
 
 ### 행위
 
-#### 상품 판매 상태 변경
+#### 상품 삭제·복구
 
 - PRD-OBJ-014
 - PRD-OBJ-015
