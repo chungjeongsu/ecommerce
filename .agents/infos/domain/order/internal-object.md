@@ -42,14 +42,14 @@ description: Order Aggregate 내부 객체의 속성, 규칙 및 행위별 적�
 
 ### 값
 
-- READY (접수됨)
+- ACCEPTED (접수됨)
 - CANCELLED
 - EXPIRED
 
 ### 규칙
 
 - [ORD-OBJ-006] 주문 생성과 재고 예약이 같은 트랜잭션에서 처리되므로 영속 상태로 `CREATED`를 저장하지 않는다.
-- [ORD-OBJ-007] 접수된 주문은 취소·만료 조건을 충족하면 `CANCELLED` 또는 `EXPIRED`로 전이한다. 결제 완료 여부는 해당 주문의 Payment 중 `DONE`이 있는지로 판단한다.
+- [ORD-OBJ-007] 접수된 주문은 ACCEPTED 상태이며 취소·만료 조건을 충족하면 `CANCELLED` 또는 `EXPIRED`로 전이한다. 결제 성공 후에도 ACCEPTED를 유지하며 결제 완료 여부는 해당 주문의 Payment 중 `DONE`이 있는지로 판단한다.
 - [ORD-OBJ-008] 재고 예약 실패 시 Order를 저장하지 않고 전체 트랜잭션을 롤백한다.
 
 ### 행위
