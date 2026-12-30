@@ -56,7 +56,7 @@ class CreateOrderTransactionIntegrationTest {
                 List.of(new CreateOrderCommand.Item(first, 3, 10000L), new CreateOrderCommand.Item(second, 4, 10000L)))));
         // then
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
-            assertEquals("READY", jdbc.queryForObject("select order_status from orders where order_id = ?", String.class, result.orderId()));
+            assertEquals("ACCEPTED", jdbc.queryForObject("select order_status from orders where order_id = ?", String.class, result.orderId()));
             var rows = jdbc.queryForList("select i.variant_id, i.product_name, i.option_combination, i.unit_price, i.quantity, r.order_id, r.order_item_id, i.order_item_id as item_id, r.quantity as reserved_quantity, r.inventory_reservation_status from order_item i join inventory v on v.variant_id = i.variant_id join inventory_reservation r on r.inventory_id = v.inventory_id and r.order_item_id = i.order_item_id where i.order_id = ? order by i.variant_id", result.orderId());
             assertEquals(2, rows.size());
             for (var row : rows) {
@@ -156,7 +156,7 @@ class CreateOrderTransactionIntegrationTest {
             assertEquals(1, results.stream().filter(CreateOrderFailureResult.class::isInstance).count());
             new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
                 var after = counts();
-                for (int i = 0; i < 3; i++) assertEquals(before.get(i) + 1, after.get(i));
+                for (int i = 0; i < 2; i++) assertEquals(before.get(i) + 1, after.get(i));
                 Inventory inventory = inventories.findByVariantId(id).orElseThrow();
                 assertEquals(1, inventory.getReservedQuantity());
                 assertEquals(0, inventory.getAvailableQuantity());

@@ -20,7 +20,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     @org.springframework.data.jpa.repository.Query("select o from Order o where o.id = :id")
     Optional<Order> findLockedById(@org.springframework.data.repository.query.Param("id") Long id);
 
-    @org.springframework.data.jpa.repository.Query("select o.id from Order o where o.status = com.ecommerce.project.order.internal.domain.OrderStatus.READY and o.expiresAt <= :currentTime order by o.expiresAt asc, o.id asc")
+    @org.springframework.data.jpa.repository.Query("select o.id from Order o where o.status = com.ecommerce.project.order.internal.domain.OrderStatus.ACCEPTED and o.expiresAt <= :currentTime order by o.expiresAt asc, o.id asc")
     List<Long> findExpiredCandidateIds(@org.springframework.data.repository.query.Param("currentTime") LocalDateTime currentTime);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

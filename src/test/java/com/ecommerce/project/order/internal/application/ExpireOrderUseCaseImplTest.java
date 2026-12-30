@@ -23,7 +23,7 @@ class ExpireOrderUseCaseImplTest {
         var order = mock(Order.class);
         var now = LocalDateTime.of(2026, 1, 1, 0, 0);
         when(repository.findLockedById(1L)).thenReturn(Optional.of(order));
-        when(order.getStatus()).thenReturn(OrderStatus.READY);
+        when(order.getStatus()).thenReturn(OrderStatus.ACCEPTED);
         when(order.getExpiresAt()).thenReturn(now.plusSeconds(1));
         var useCase = new ExpireOrderUseCaseImpl(repository, payment, inventory);
         // when
@@ -46,7 +46,7 @@ class ExpireOrderUseCaseImplTest {
     }
 
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.EnumSource(value = OrderStatus.class, names = {"PAID", "CANCELLED", "EXPIRED"})
+    @org.junit.jupiter.params.provider.EnumSource(value = OrderStatus.class, names = {"CANCELLED", "EXPIRED"})
     @DisplayName("준비 상태가 아닌 주문은 건너뛴다")
     void skipsNonReady(OrderStatus status) {
         // given
@@ -76,7 +76,7 @@ class ExpireOrderUseCaseImplTest {
         var deadline = LocalDateTime.of(2026, 1, 1, 0, 0);
         var now = deadline.plusSeconds(seconds);
         when(repository.findLockedById(1L)).thenReturn(Optional.of(order));
-        when(order.getStatus()).thenReturn(OrderStatus.READY);
+        when(order.getStatus()).thenReturn(OrderStatus.ACCEPTED);
         when(order.getExpiresAt()).thenReturn(deadline);
         when(order.getId()).thenReturn(1L);
         when(payment.prepare(any())).thenReturn(new com.ecommerce.project.payment.api.response.PrepareOrderTerminationRes(true, null));
@@ -100,7 +100,7 @@ class ExpireOrderUseCaseImplTest {
         var order = mock(Order.class);
         var now = LocalDateTime.of(2026, 1, 1, 0, 0);
         when(repository.findLockedById(1L)).thenReturn(Optional.of(order));
-        when(order.getStatus()).thenReturn(OrderStatus.READY);
+        when(order.getStatus()).thenReturn(OrderStatus.ACCEPTED);
         when(order.getExpiresAt()).thenReturn(now);
         when(order.getId()).thenReturn(1L);
         when(payment.prepare(any())).thenReturn(new com.ecommerce.project.payment.api.response.PrepareOrderTerminationRes(false, com.ecommerce.project.payment.api.response.PrepareOrderTerminationRes.BlockingReason.PG_RESULT_REQUIRED));
@@ -121,7 +121,7 @@ class ExpireOrderUseCaseImplTest {
         var order = mock(Order.class);
         var now = LocalDateTime.of(2026, 1, 1, 0, 0);
         when(repository.findLockedById(1L)).thenReturn(Optional.of(order));
-        when(order.getStatus()).thenReturn(OrderStatus.READY);
+        when(order.getStatus()).thenReturn(OrderStatus.ACCEPTED);
         when(order.getExpiresAt()).thenReturn(now);
         when(order.getId()).thenReturn(1L);
         when(payment.prepare(any())).thenReturn(new com.ecommerce.project.payment.api.response.PrepareOrderTerminationRes(true, null));

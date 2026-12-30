@@ -1,6 +1,9 @@
 package com.ecommerce.project.order.internal.application;
 
 import com.ecommerce.project.global.exception.BusinessException;
+import com.ecommerce.project.inventory.api.GetOrderReservationStatusApi;
+import com.ecommerce.project.inventory.api.request.GetOrderReservationStatusReq;
+
 import com.ecommerce.project.order.api.GetPayableOrderApi;
 import com.ecommerce.project.order.api.request.GetPayableOrderReq;
 import com.ecommerce.project.order.api.response.GetPayableOrderRes;
@@ -27,6 +30,7 @@ public class GetPayableOrderApiImpl implements GetPayableOrderApi {
     private final OrderRepository repository;
     private final AuthorizeBuyerApi users;
     private final Clock clock;
+    private final GetOrderReservationStatusApi reservations;
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
@@ -34,7 +38,9 @@ public class GetPayableOrderApiImpl implements GetPayableOrderApi {
         authorize(request);
         Order order = findOrder(request);
         ensurePayable(order, request);
-        return toResponse(order);
+        boolean reserved = reservations.execute(new GetOrderReservationStatusReq(order.getId(), order.getItems().stream()
+                .map(item -> new GetOrderReservationStatusReq.Item(item.getId(), item.getVariantId(), item.getQuantity())).toList())).reserved();
+        return new GetPayableOrderRes(order.getId(), order.getOrderCode(), order.getTotalAmount(), order.getExpiresAt(), reserved);
     }
     private void authorize(GetPayableOrderReq request) {
         var result = users.execute(new AuthorizeBuyerReq(request.buyerId()));
@@ -45,9 +51,6 @@ public class GetPayableOrderApiImpl implements GetPayableOrderApi {
     }
     private void ensurePayable(Order order, GetPayableOrderReq request) {
         if (!order.getBuyerId().equals(request.buyerId())) throw new BusinessException(OrderErrorCode.ORDER_NOT_OWNED);
-        if (order.getStatus() != OrderStatus.READY || !LocalDateTime.now(clock).isBefore(order.getExpiresAt())) throw new BusinessException(OrderErrorCode.ORDER_NOT_PAYABLE);
-    }
-    private GetPayableOrderRes toResponse(Order order) {
-        return new GetPayableOrderRes(order.getId(), order.getOrderCode(), order.getTotalAmount(), order.getExpiresAt(), true);
+        if (order.getStatus() != OrderStatus.ACCEPTED || !LocalDateTime.now(clock).isBefore(order.getExpiresAt())) throw new BusinessException(OrderErrorCode.ORDER_NOT_PAYABLE);
     }
 }

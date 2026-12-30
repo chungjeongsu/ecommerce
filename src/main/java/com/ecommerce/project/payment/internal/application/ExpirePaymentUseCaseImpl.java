@@ -36,7 +36,7 @@ public class ExpirePaymentUseCaseImpl {
                 .orElseThrow(() -> new BusinessException(PaymentException.NOT_FOUND));
         var now = LocalDateTime.now(clock);
         boolean due = !payment.getExpiresAt().isAfter(now);
-        if (order.status() == com.ecommerce.project.order.api.response.PaymentOrderStatus.READY
+        if (order.status() == com.ecommerce.project.order.api.response.PaymentOrderStatus.ACCEPTED
                 && due && payment.getStatus() == PaymentStatus.READY
                 && !order.expiresAt().isAfter(now)
                 && all.stream().noneMatch(p -> !Objects.equals(p.getId(), id)
@@ -47,7 +47,8 @@ public class ExpirePaymentUseCaseImpl {
             release.execute(new ReleaseInventoryReservationReq(orderId));
         }
         if (due && payment.getStatus() == PaymentStatus.READY
-                && order.status() != com.ecommerce.project.order.api.response.PaymentOrderStatus.READY) {
+                && (order.status() != com.ecommerce.project.order.api.response.PaymentOrderStatus.ACCEPTED
+                    || all.stream().anyMatch(p -> p.getStatus() == PaymentStatus.DONE))) {
             payment.expire(now);
         }
         return new Snapshot(new PaymentProcessingResult(id, orderId, payment.getAmount(), payment.getPgPaymentKey(),

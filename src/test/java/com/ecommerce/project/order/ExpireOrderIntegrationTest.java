@@ -101,7 +101,7 @@ class ExpireOrderIntegrationTest {
         // when
         assertTrue(run(f, f.deadline().minusNanos(1000)));
         // then
-        state(f, "READY", "RESERVED");
+        state(f, "ACCEPTED", "RESERVED");
         assertFalse(run(f, f.deadline().plusSeconds(seconds)));
         state(f, "EXPIRED", "RELEASED");
     }
@@ -133,9 +133,10 @@ class ExpireOrderIntegrationTest {
         // given
         var f = order(); payment(f, "READY", true); payment(f, status, true);
         // when
+        assertEquals(Boolean.TRUE, tx().execute(s -> orders.findExpiredCandidateIds(f.deadline()).contains(f.id())));
         assertTrue(run(f, f.deadline()));
         // then
-        state(f, "READY", "RESERVED", PaymentStatus.READY, PaymentStatus.valueOf(status));
+        state(f, "ACCEPTED", "RESERVED", PaymentStatus.READY, PaymentStatus.valueOf(status));
     }
     @Test @DisplayName("마감 중 재고는 마지막 예약 해제로 종료된다")
     void closing() {
@@ -156,7 +157,7 @@ class ExpireOrderIntegrationTest {
         doAnswer(i -> { i.callRealMethod(); throw new IllegalStateException("해제 후 실패"); }).when((ReleaseInventoryReservationApi) AopTestUtils.getUltimateTargetObject(release)).execute(any());
         // when & then
         assertThrows(IllegalStateException.class, () -> run(f, f.deadline()));
-        state(f, "READY", "RESERVED", PaymentStatus.READY, PaymentStatus.READY);
+        state(f, "ACCEPTED", "RESERVED", PaymentStatus.READY, PaymentStatus.READY);
         tx().executeWithoutResult(s -> f.variants().forEach(v -> assertEquals("CLOSING", inventories.findByVariantId(v).orElseThrow().getStatus().name())));
     }
     @ParameterizedTest

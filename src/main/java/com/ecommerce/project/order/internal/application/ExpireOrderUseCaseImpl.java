@@ -46,7 +46,7 @@ public class ExpireOrderUseCaseImpl implements ExpireOrderUseCase {
                 .orElseThrow(() -> new BusinessException(OrderErrorCode.ORDER_NOT_FOUND));
     }
     private boolean isEligible(Order order, ExpireOrderCommand command) {
-        return order.getStatus() == OrderStatus.READY && !command.currentTime().isBefore(order.getExpiresAt());
+        return order.getStatus() == OrderStatus.ACCEPTED && !command.currentTime().isBefore(order.getExpiresAt());
     }
     private boolean preparePayment(Order order, ExpireOrderCommand command) {
         return payment.prepare(new PrepareOrderTerminationReq(order.getId(), PrepareOrderTerminationReq.Purpose.EXPIRE,

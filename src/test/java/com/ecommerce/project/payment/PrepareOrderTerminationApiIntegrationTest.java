@@ -130,7 +130,7 @@ class PrepareOrderTerminationApiIntegrationTest {
         var tx = new TransactionTemplate(transactionManager);
         var ids = tx.execute(s -> {
             var result = new java.util.ArrayList<Long>();
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < 2; i++) {
                 var payment = Payment.of(990034L, 1000L, "deadline-pg-" + i, "deadline-key-" + i,
                         now.minusHours(1), now.plusMinutes(i - 1));
                 result.add(repository.saveAndFlush(payment).getId());

@@ -47,7 +47,7 @@ class CancelOrderUseCaseImplTest {
         when(order.getId()).thenReturn(42L);
         when(order.getOrderCode()).thenReturn(code);
         when(order.getExpiresAt()).thenReturn(expiry);
-        when(order.getStatus()).thenReturn(com.ecommerce.project.order.internal.domain.OrderStatus.READY, com.ecommerce.project.order.internal.domain.OrderStatus.CANCELLED);
+        when(order.getStatus()).thenReturn(com.ecommerce.project.order.internal.domain.OrderStatus.ACCEPTED, com.ecommerce.project.order.internal.domain.OrderStatus.CANCELLED);
         when(payment.prepare(any())).thenReturn(new com.ecommerce.project.payment.api.response.PrepareOrderTerminationRes(true, null));
         var useCase = new CancelOrderUseCaseImpl(repository, users, payment, inventory, fixedClock());
         // when
@@ -95,14 +95,14 @@ class CancelOrderUseCaseImplTest {
     }
 
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.EnumSource(value = com.ecommerce.project.order.internal.domain.OrderStatus.class, names = {"PAID", "CANCELLED", "EXPIRED"})
+    @org.junit.jupiter.params.provider.EnumSource(value = com.ecommerce.project.order.internal.domain.OrderStatus.class, names = {"CANCELLED", "EXPIRED"})
     @DisplayName("종료된 주문은 409로 거절한다")
     void rejectsNonReady(com.ecommerce.project.order.internal.domain.OrderStatus status) {
         // given
         var repository = mock(OrderRepository.class); var users = mock(AuthorizeBuyerApi.class);
         var payment = mock(PrepareOrderTerminationApi.class); var inventory = mock(ReleaseInventoryReservationApi.class);
         var code = UUID.randomUUID(); var order = realOrder(code);
-        switch (status) { case PAID -> order.pay(); case CANCELLED -> order.cancel(); case EXPIRED -> order.expire(order.getExpiresAt()); default -> throw new AssertionError(); }
+        switch (status) { case CANCELLED -> order.cancel(); case EXPIRED -> order.expire(order.getExpiresAt()); default -> throw new AssertionError(); }
         when(users.execute(any())).thenReturn(new AuthorizeBuyerRes(true));
         when(repository.findByOrderCode(code)).thenReturn(java.util.Optional.of(order));
         var useCase = new CancelOrderUseCaseImpl(repository, users, payment, inventory, fixedClock());

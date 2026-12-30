@@ -262,14 +262,14 @@ class InventorySalesConcurrencyIntegrationTest {
                 competitor.get(10, TimeUnit.SECONDS);
                 caller.get(10, TimeUnit.SECONDS);
                 assertThat(jdbc.queryForObject("select name from product where product_id=?", String.class, ids[0])).isEqualTo(rollback ? "Before" : "After");
-                assertThat(jdbc.queryForObject("select order_status from orders where order_id=?", String.class, ids[3])).isEqualTo(rollback ? "READY" : "CANCELLED");
+                assertThat(jdbc.queryForObject("select order_status from orders where order_id=?", String.class, ids[3])).isEqualTo(rollback ? "ACCEPTED" : "CANCELLED");
                 assertThat(jdbc.queryForObject("select payment_status from payment where payment_id=?", String.class, ids[4])).isEqualTo(rollback ? "READY" : "ABORTED");
                 assertThat(jdbc.queryForObject("select total_quantity from inventory where inventory_id=?", Integer.class, ids[2])).isEqualTo(!closing && !rollback ? 11 : 10);
                 jdbc.update("update inventory set total_quantity=10 where inventory_id=?", ids[2]);
                 jdbc.update("delete from inventory_reservation where inventory_id=?", ids[2]);
                 jdbc.update("update inventory set inventory_status='ACTIVE' where inventory_id=?", ids[2]);
                 jdbc.update("update product set name='Before' where product_id=?", ids[0]);
-                jdbc.update("update orders set order_status='READY' where order_id=?", ids[3]);
+                jdbc.update("update orders set order_status='ACCEPTED' where order_id=?", ids[3]);
                 jdbc.update("update payment set payment_status='READY' where payment_id=?", ids[4]);
             }
         }

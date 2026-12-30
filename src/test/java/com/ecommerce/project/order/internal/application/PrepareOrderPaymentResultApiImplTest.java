@@ -29,10 +29,9 @@ class PrepareOrderPaymentResultApiImplTest {
             var order = Order.of(UUID.randomUUID(), 1L, List.of(OrderItem.of(2L, "테스트상품", null, 1250, 2)), expiry.minusHours(1), expiry);
             ReflectionTestUtils.setField(order, "id", 42L);
             switch (status) {
-                case PAID -> order.pay();
                 case CANCELLED -> order.cancel();
                 case EXPIRED -> order.expire(expiry);
-                case READY -> { }
+                case ACCEPTED -> { }
             }
             when(repository.findLockedById(42L)).thenReturn(Optional.of(order));
             // when

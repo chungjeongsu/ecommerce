@@ -128,7 +128,7 @@ class CreateOrderApiIntegrationTest {
         assertEquals(2, rows.size());
         for (int index = 0; index < 2; index++) {
             var row = rows.get(index);
-            assertEquals("READY", row.get("order_status"));
+            assertEquals("ACCEPTED", row.get("order_status"));
             assertEquals(index == 0 ? "기존상품" : "변경상품", row.get("product_name"));
             long price = ((Number) row.get("unit_price")).longValue();
             int quantity = ((Number) row.get("quantity")).intValue();
@@ -226,7 +226,7 @@ class CreateOrderApiIntegrationTest {
             assertEquals(1, results.stream().filter(code -> code == 409).count());
             new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
                 var after = counts();
-                for (int i = 0; i < 3; i++) assertEquals(before.get(i) + 1, after.get(i));
+                for (int i = 0; i < 2; i++) assertEquals(before.get(i) + 1, after.get(i));
                 Inventory inventory = inventories.findByVariantId(id).orElseThrow();
                 assertEquals(1, inventory.getReservedQuantity());
                 assertEquals(0, inventory.getAvailableQuantity());

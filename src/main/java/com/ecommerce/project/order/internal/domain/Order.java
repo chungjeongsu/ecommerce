@@ -69,21 +69,16 @@ public class Order {
         this.createdAt = validateCreatedAt(createdAt);
         this.expiresAt = validateExpiresAt(this.createdAt, expiresAt);
         this.items = validateItems(items);
-        this.status = OrderStatus.READY;
-    }
-
-    public void pay() {
-        ensureReady();
-        status = OrderStatus.PAID;
+        this.status = OrderStatus.ACCEPTED;
     }
 
     public void cancel() {
-        ensureReady();
+        ensureAccepted();
         status = OrderStatus.CANCELLED;
     }
 
     public void expire(final LocalDateTime currentTime) {
-        ensureReady();
+        ensureAccepted();
         ensureExpirationReached(currentTime);
         status = OrderStatus.EXPIRED;
     }
@@ -166,8 +161,8 @@ public class Order {
         return new ArrayList<>(items);
     }
 
-    private void ensureReady() {
-        if (status != OrderStatus.READY) {
+    private void ensureAccepted() {
+        if (status != OrderStatus.ACCEPTED) {
             throw new IllegalStateException("준비 상태의 주문만 상태를 변경할 수 있습니다.");
         }
     }
