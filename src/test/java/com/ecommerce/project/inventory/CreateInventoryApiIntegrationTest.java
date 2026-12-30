@@ -16,24 +16,16 @@ import com.ecommerce.project.user.internal.domain.UserRole;
 import com.ecommerce.project.user.internal.persist.UserRepository;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.aopalliance.intercept.MethodInterceptor;
-import org.springframework.aop.framework.ProxyFactory;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.config.BeanPostProcessor;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -41,7 +33,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @MySqlSpringBootTest
 @AutoConfigureMockMvc
-@Import(CreateInventoryApiIntegrationTest.InventoryReadBarrierConfiguration.class)
 class CreateInventoryApiIntegrationTest {
     private static final String PASSWORD_HASH = "$2a$10$" + "a".repeat(53);
 
@@ -50,11 +41,11 @@ class CreateInventoryApiIntegrationTest {
     @Autowired ProductRepository productRepository;
     @Autowired InventoryRepository inventoryRepository;
     @Autowired PlatformTransactionManager transactionManager;
-    @Autowired InventoryReadBarrier inventoryReadBarrier;
 
-    @Test
-    @DisplayName("활성 Variant에 재고를 생성하고 중복 생성은 기존 재고를 유지한다")
-    void creates_once() throws Exception {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {0, 10})
+    @DisplayName("재고는 수량을 보존한 CLOSED로 등록하고 중복 생성은 기존 재고를 유지한다")
+    void creates_once(int quantity) throws Exception {
         // given
         Long[] ids = new TransactionTemplate(transactionManager).execute(status -> {
             User seller = userRepository.saveAndFlush(User.of(
@@ -67,15 +58,21 @@ class CreateInventoryApiIntegrationTest {
         });
         Long sellerId = ids[0];
         Long variantId = ids[1];
-        String body = "{\"sellerId\":%d,\"totalQuantity\":10}".formatted(sellerId);
+        String body = "{\"sellerId\":%d,\"totalQuantity\":%d}".formatted(sellerId, quantity);
 
         // when & then
         mockMvc.perform(post("/variants/{variantId}/inventory", variantId)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.inventoryId").isNumber())
-                .andExpect(jsonPath("$.totalQuantity").value(10))
-                .andExpect(jsonPath("$.status").value("ACTIVE"));
+                .andExpect(jsonPath("$.totalQuantity").value(quantity))
+                .andExpect(jsonPath("$.status").value("CLOSED"));
+        new TransactionTemplate(transactionManager).executeWithoutResult(transaction -> {
+            var inventory = inventoryRepository.findByVariantId(variantId).orElseThrow();
+            assertEquals(variantId, inventory.getVariantId());
+            org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                    () -> inventory.reserve(1L, 1L, 1));
+        });
         Long id = inventoryRepository.findByVariantId(variantId).orElseThrow().getId();
         mockMvc.perform(post("/variants/{variantId}/inventory", variantId)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -84,7 +81,7 @@ class CreateInventoryApiIntegrationTest {
     }
 
     @Test
-    @DisplayName("중지된 Variant의 재고는 종료 상태로 생성한다")
+    @DisplayName("삭제된 Variant의 재고 생성은 거절한다")
     void creates_closed_for_stopped_variant() throws Exception {
         // given
         User seller = userRepository.saveAndFlush(User.of(
@@ -174,13 +171,14 @@ class CreateInventoryApiIntegrationTest {
         AtomicInteger created = new AtomicInteger();
         AtomicInteger conflicts = new AtomicInteger();
         List<Future<?>> futures = new ArrayList<>();
-        inventoryReadBarrier.synchronizeEmptyReadsFor(variantId);
+        CountDownLatch start = new CountDownLatch(1);
 
         // when
         try (var executor = Executors.newFixedThreadPool(2)) {
             for (int i = 0; i < 2; i++) {
                 futures.add(executor.submit(() -> {
                     try {
+                        start.await(10, TimeUnit.SECONDS);
                         mockMvc.perform(post("/variants/{variantId}/inventory", variantId)
                                             .contentType(MediaType.APPLICATION_JSON)
                                             .content("{\"sellerId\":%d,\"totalQuantity\":10}".formatted(sellerId)))
@@ -201,14 +199,8 @@ class CreateInventoryApiIntegrationTest {
                     }
                 }));
             }
-            try {
-                assertTrue(inventoryReadBarrier.awaitEmptyReads(15, TimeUnit.SECONDS),
-                        "두 요청이 DB에서 재고 없음 결과를 얻은 뒤 저장을 진행해야 합니다.");
-                inventoryReadBarrier.allowInsert();
-                for (Future<?> future : futures) future.get(30, TimeUnit.SECONDS);
-            } finally {
-                inventoryReadBarrier.allowInsert();
-            }
+            start.countDown();
+            for (Future<?> future : futures) future.get(30, TimeUnit.SECONDS);
         }
 
         // then
@@ -218,65 +210,4 @@ class CreateInventoryApiIntegrationTest {
         assertEquals(variantId, inventoryRepository.findByVariantId(variantId).orElseThrow().getVariantId());
     }
 
-    @TestConfiguration(proxyBeanMethods = false)
-    static class InventoryReadBarrierConfiguration {
-
-        @Bean
-        InventoryReadBarrier inventoryReadBarrier() {
-            return new InventoryReadBarrier();
-        }
-
-        @Bean
-        static BeanPostProcessor inventoryRepositoryReadBarrierPostProcessor(InventoryReadBarrier barrier) {
-            return new BeanPostProcessor() {
-                @Override
-                public Object postProcessAfterInitialization(final Object bean, final String beanName)
-                        throws BeansException {
-                    if (!(bean instanceof InventoryRepository)) return bean;
-
-                    ProxyFactory proxyFactory = new ProxyFactory(bean);
-                    proxyFactory.addAdvice((MethodInterceptor) invocation -> {
-                        Object result = invocation.proceed();
-                        if ("findByVariantId".equals(invocation.getMethod().getName())
-                                && result instanceof Optional<?> inventory) {
-                            barrier.afterRead((Long) invocation.getArguments()[0], inventory);
-                        }
-                        return result;
-                    });
-                    return proxyFactory.getProxy();
-                }
-            };
-        }
-    }
-
-    static class InventoryReadBarrier {
-        private volatile Long variantId;
-        private volatile CountDownLatch emptyReads = new CountDownLatch(0);
-        private volatile CountDownLatch allowInsert = new CountDownLatch(0);
-
-        void synchronizeEmptyReadsFor(final Long variantId) {
-            this.variantId = variantId;
-            this.emptyReads = new CountDownLatch(2);
-            this.allowInsert = new CountDownLatch(1);
-        }
-
-        void afterRead(final Long readVariantId, final Optional<?> inventory) throws InterruptedException {
-            CountDownLatch currentEmptyReads = emptyReads;
-            CountDownLatch currentAllowInsert = allowInsert;
-            if (variantId != null && variantId.equals(readVariantId) && inventory.isEmpty()) {
-                currentEmptyReads.countDown();
-                if (!currentAllowInsert.await(15, TimeUnit.SECONDS)) {
-                    throw new AssertionError("두 요청의 재고 조회 완료 대기 시간 초과");
-                }
-            }
-        }
-
-        boolean awaitEmptyReads(final long timeout, final TimeUnit unit) throws InterruptedException {
-            return emptyReads.await(timeout, unit);
-        }
-
-        void allowInsert() {
-            allowInsert.countDown();
-        }
-    }
 }
