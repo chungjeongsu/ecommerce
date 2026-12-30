@@ -10,7 +10,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface PaymentRepository extends JpaRepository<Payment, Long> {
+public interface PaymentRepository extends JpaRepository<Payment, Long>, PaymentLockRepository {
 
     @Query("select p.id from Payment p where p.id > :afterId and (p.status = com.ecommerce.project.payment.internal.domain.PaymentStatus.UNKNOWN or (p.status = com.ecommerce.project.payment.internal.domain.PaymentStatus.IN_PROGRESS and coalesce(p.approvalStartedAt, p.createdAt) <= :cutoff)) order by p.id")
     List<Long> findRecoveryCandidates(@Param("afterId") Long afterId,
@@ -22,14 +22,13 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     boolean existsByOrderIdAndStatus(Long orderId, PaymentStatus status);
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    List<Payment> findAllByOrderIdOrderByIdAsc(Long orderId);
+
 
     Optional<Payment> findByPgPaymentKey(String pgPaymentKey);
 
+    @org.springframework.data.jpa.repository.QueryHints(@jakarta.persistence.QueryHint(name = "org.hibernate.flushMode", value = "COMMIT"))
     @Query("select p.orderId from Payment p where p.id = :paymentId")
     Optional<Long> findOrderIdByPaymentId(@Param("paymentId") Long paymentId);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    List<Payment> findByOrderIdOrderByIdAsc(Long orderId);
+
 }
