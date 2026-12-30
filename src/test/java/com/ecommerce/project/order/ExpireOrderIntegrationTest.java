@@ -59,7 +59,7 @@ class ExpireOrderIntegrationTest {
     Fixture order() {
         long buyer = tx().execute(s -> users.saveAndFlush(User.of("구매자", UUID.randomUUID()+"@example.com", "$2a$10$"+"a".repeat(53), UserRole.BUYER)).getId());
         var variants = List.of(variant(), variant());
-        var result = assertInstanceOf(CreateOrderSuccessResult.class, create.execute(new CreateOrderCommand(buyer, List.of(new CreateOrderCommand.Item(variants.get(0), 1), new CreateOrderCommand.Item(variants.get(1), 2)))));
+        var result = assertInstanceOf(CreateOrderSuccessResult.class, create.execute(new CreateOrderCommand(buyer, List.of(new CreateOrderCommand.Item(variants.get(0), 1, 10000L), new CreateOrderCommand.Item(variants.get(1), 2, 10000L)))));
         return new Fixture(result.orderId(), tx().execute(s -> orders.findById(result.orderId()).orElseThrow().getExpiresAt()), variants, buyer, result.orderCode());
     }
     long variant() {

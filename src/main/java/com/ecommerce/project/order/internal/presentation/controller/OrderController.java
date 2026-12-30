@@ -21,7 +21,7 @@ public class OrderController {
         return ResponseEntity.ok(new CancelOrderRes(result.orderCode(), result.status().name()));
     }
     @PostMapping("/orders") public ResponseEntity<?> create(@Valid @RequestBody CreateOrderReq request) {
-        var command = new CreateOrderCommand(request.buyerId(), request.items().stream().map(i -> new CreateOrderCommand.Item(i.variantId(), i.quantity())).toList());
+        var command = new CreateOrderCommand(request.buyerId(), request.items().stream().map(i -> new CreateOrderCommand.Item(i.variantId(), i.quantity(), i.expectedUnitPrice())).toList());
         var result = useCase.execute(command);
         if (result instanceof CreateOrderSuccessResult success) return ResponseEntity.status(HttpStatus.CREATED).body(new CreateOrderRes(success.orderCode()));
         var failure = (CreateOrderFailureResult) result;

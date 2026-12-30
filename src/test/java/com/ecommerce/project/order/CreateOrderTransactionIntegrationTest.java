@@ -53,7 +53,7 @@ class CreateOrderTransactionIntegrationTest {
         assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
         // when
         var result = assertInstanceOf(CreateOrderSuccessResult.class, useCase.execute(new CreateOrderCommand(buyer,
-                List.of(new CreateOrderCommand.Item(first, 3), new CreateOrderCommand.Item(second, 4)))));
+                List.of(new CreateOrderCommand.Item(first, 3, 10000L), new CreateOrderCommand.Item(second, 4, 10000L)))));
         // then
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             assertEquals("READY", jdbc.queryForObject("select order_status from orders where order_id = ?", String.class, result.orderId()));
@@ -88,7 +88,7 @@ class CreateOrderTransactionIntegrationTest {
         assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
         // when
         var result = assertInstanceOf(CreateOrderFailureResult.class, useCase.execute(new CreateOrderCommand(buyer,
-                List.of(new CreateOrderCommand.Item(enough, 2), new CreateOrderCommand.Item(first, 3), new CreateOrderCommand.Item(second, 4)))));
+                List.of(new CreateOrderCommand.Item(enough, 2, 10000L), new CreateOrderCommand.Item(first, 3, 10000L), new CreateOrderCommand.Item(second, 4, 10000L)))));
         // then
         assertEquals(2, result.shortages().size());
         assertTrue(result.shortages().contains(new CreateOrderFailureResult.Shortage(first, "부족상품일", 3, 1)));
@@ -118,7 +118,7 @@ class CreateOrderTransactionIntegrationTest {
         }).when((ReserveInventoryApi) AopTestUtils.getUltimateTargetObject(reserveInventory)).execute(any());
         // when & then
         assertThrows(IllegalStateException.class, () -> useCase.execute(new CreateOrderCommand(buyer,
-                List.of(new CreateOrderCommand.Item(id, 2)))));
+                List.of(new CreateOrderCommand.Item(id, 2, 10000L)))));
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             assertEquals(before, counts());
             Inventory inventory = inventories.findByVariantId(id).orElseThrow();
@@ -137,20 +137,18 @@ class CreateOrderTransactionIntegrationTest {
         var before = counts();
         var ready = new CountDownLatch(2);
         var start = new CountDownLatch(1);
-        doAnswer(invocation -> {
-            ready.countDown();
-            if (!ready.await(30, TimeUnit.SECONDS)) throw new AssertionError("예약 단계 대기 실패");
-            return invocation.callRealMethod();
-        }).when((ReserveInventoryApi) AopTestUtils.getUltimateTargetObject(reserveInventory)).execute(any());
+
         var executor = Executors.newFixedThreadPool(2);
         try {
             Callable<Object> order = () -> {
+                ready.countDown();
                 if (!start.await(30, TimeUnit.SECONDS)) throw new AssertionError("시작 대기 실패");
-                return useCase.execute(new CreateOrderCommand(buyer, List.of(new CreateOrderCommand.Item(id, 1))));
+                return useCase.execute(new CreateOrderCommand(buyer, List.of(new CreateOrderCommand.Item(id, 1, 10000L))));
             };
             var first = executor.submit(order);
             var second = executor.submit(order);
             // when
+            assertTrue(ready.await(30, TimeUnit.SECONDS));
             start.countDown();
             var results = List.of(first.get(60, TimeUnit.SECONDS), second.get(60, TimeUnit.SECONDS));
             // then

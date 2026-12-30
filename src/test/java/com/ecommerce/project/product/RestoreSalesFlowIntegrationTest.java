@@ -46,7 +46,7 @@ class RestoreSalesFlowIntegrationTest {
             return new Long[]{seller.getId(), buyer.getId(), product.getId(), variant.getId()};
         });
         String seller = "{\"sellerId\":%d}".formatted(ids[0]);
-        String order = "{\"buyerId\":%d,\"items\":[{\"variantId\":%d,\"quantity\":1}]}".formatted(ids[1], ids[3]);
+        String order = "{\"buyerId\":%d,\"items\":[{\"variantId\":%d,\"expectedUnitPrice\":100,\"quantity\":1}]}".formatted(ids[1], ids[3]);
         String created = mvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON).content(order)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         var snapshot = jdbc.queryForList("select product_name,unit_price from order_item");
         var reservations = jdbc.queryForList("select * from inventory_reservation");

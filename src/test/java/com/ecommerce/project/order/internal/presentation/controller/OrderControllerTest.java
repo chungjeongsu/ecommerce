@@ -33,7 +33,7 @@ class OrderControllerTest {
     @Autowired MockMvc mockMvc;
     @MockitoBean CreateOrderUseCase useCase;
     @MockitoBean com.ecommerce.project.order.internal.application.usecase.CancelOrderUseCase cancel;
-    private static final String VALID = "{\"buyerId\":1,\"items\":[{\"variantId\":2,\"quantity\":3}]}";
+    private static final String VALID = "{\"buyerId\":1,\"items\":[{\"variantId\":2,\"expectedUnitPrice\":10000,\"quantity\":3}]}";
 
     @Test @DisplayName("주문 성공 시 외부 주문번호만 반환하고 요청을 전달한다")
     void createsOrder() throws Exception {
@@ -47,7 +47,7 @@ class OrderControllerTest {
         ArgumentCaptor<CreateOrderCommand> captor = ArgumentCaptor.forClass(CreateOrderCommand.class);
         verify(useCase).execute(captor.capture());
         assertEquals(1L, captor.getValue().buyerId());
-        assertEquals(new CreateOrderCommand.Item(2L, 3), captor.getValue().items().get(0));
+        assertEquals(new CreateOrderCommand.Item(2L, 3, 10000L), captor.getValue().items().get(0));
     }
 
     @Test @DisplayName("재고 부족 항목 전체를 409 응답으로 변환한다")
@@ -68,11 +68,11 @@ class OrderControllerTest {
     @Test @DisplayName("구매자와 주문 항목의 잘못된 입력은 400을 반환한다")
     void rejectsInvalidRequests() throws Exception {
         // given
-        List<String> invalid = List.of("{}", "{\"buyerId\":0,\"items\":[{\"variantId\":2,\"quantity\":1}]}",
+        List<String> invalid = List.of("{}", "{\"buyerId\":0,\"items\":[{\"variantId\":2,\"expectedUnitPrice\":10000,\"quantity\":1}]}",
                 "{\"buyerId\":1}", "{\"buyerId\":1,\"items\":[]}", "{\"buyerId\":1,\"items\":[null]}",
-                "{\"buyerId\":1,\"items\":[{}]}", "{\"buyerId\":1,\"items\":[{\"variantId\":0,\"quantity\":1}]}",
-                "{\"buyerId\":1,\"items\":[{\"variantId\":2}]}", "{\"buyerId\":1,\"items\":[{\"variantId\":2,\"quantity\":0}]}",
-                "{\"buyerId\":1,\"items\":[{\"variantId\":2,\"quantity\":101}]}");
+                "{\"buyerId\":1,\"items\":[{}]}", "{\"buyerId\":1,\"items\":[{\"variantId\":0,\"expectedUnitPrice\":10000,\"quantity\":1}]}",
+                "{\"buyerId\":1,\"items\":[{\"variantId\":2}]}", "{\"buyerId\":1,\"items\":[{\"variantId\":2,\"expectedUnitPrice\":10000,\"quantity\":0}]}",
+                "{\"buyerId\":1,\"items\":[{\"variantId\":2,\"expectedUnitPrice\":10000,\"quantity\":101}]}");
         // when & then
         for (String body : invalid) {
             mockMvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
