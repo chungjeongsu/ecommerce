@@ -52,8 +52,9 @@
 - 전체 승인 검증 이후 Orchestration 세션을 시작한다.
 - Orchestration Agent는 `.agents/skills/orchestration/SKILL.md`에 따라 실행 가능한 Task를 조회하고 Workspace → Implementation → Review → Publish 순서로 작업을 진행한다.
 - Workspace 실행기는 Task의 브랜치와 Worktree를 준비한다.
-- Implementation Agent는 `.agents/skills/implementation/SKILL.md`에 따라 코드 수정·테스트·빌드를 수행한다.
-- Review Agent는 `.agents/skills/review/SKILL.md`에 따라 구현 결과를 검증한다.
+- Implementation Agent는 `.agents/skills/implementation/SKILL.md`에 따라 코드 수정·테스트를 수행한다.
+- Review Agent는 `.agents/skills/review/SKILL.md`에 따라 구현 결과를 논리적으로 검증한다.
+- Review 실행기는 논리 검토 PASS 이후 전체 테스트와 빌드를 수행하고 최종 판정을 반환한다.
 - Publish Agent는 `.agents/skills/publish/SKILL.md`에 따라 커밋·푸시·PR 생성 및 병합을 수행한다.
 - 각 Agent는 자신의 역할을 벗어난 작업을 수행하지 않는다.
 - 모든 Task가 `COMPLETED` 상태에 도달하면 계획을 완료로 본다. `main` 대상 PR은 사람이 진행한다.
