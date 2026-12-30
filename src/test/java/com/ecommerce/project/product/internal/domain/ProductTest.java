@@ -13,13 +13,13 @@ import org.junit.jupiter.api.Test;
 class ProductTest {
 
     @Test
-    @DisplayName("상품은 생성 시 판매 중지 상태로 시작한다")
+    @DisplayName("상품은 생성 시 미삭제 상태로 시작한다")
     void product_starts_stopped() {
         // given & when
         Product product = Product.of(1L, "노트북 거치대", "알루미늄 거치대");
 
         // then
-        assertEquals(ProductStatus.STOPPED, product.getStatus());
+        assertEquals(ProductStatus.ACTIVE, product.getStatus());
     }
 
     @Test
@@ -164,31 +164,29 @@ class ProductTest {
         OptionValue optionValue = option.getOptionValues().get(0);
 
         // when & then
-        assertThrows(IllegalStateException.class, () -> product.changeStatus(ProductStatus.ON_SALE));
+        assertThrows(IllegalStateException.class, () -> product.changeStatus(ProductStatus.ACTIVE));
 
         Variant variant = product.addVariant(10000, List.of(optionValue));
-        product.activateVariant(variant);
-        product.changeStatus(ProductStatus.ON_SALE);
 
-        assertEquals(ProductStatus.ON_SALE, product.getStatus());
+
+        assertEquals(ProductStatus.ACTIVE, product.getStatus());
     }
 
     @Test
-    @DisplayName("상품 판매를 중지해도 Variant 조합과 가격은 유지된다")
+    @DisplayName("상품을 삭제해도 Variant 조합과 가격은 유지된다")
     void stopping_product_preserves_variant() {
         // given
         Product product = Product.of(1L, "노트북 거치대", null);
         Option color = product.addOption("Color", "Silver");
         OptionValue silver = color.getOptionValues().get(0);
         Variant variant = product.addVariant(10000, List.of(silver));
-        product.activateVariant(variant);
-        product.changeStatus(ProductStatus.ON_SALE);
+
 
         // when
-        product.changeStatus(ProductStatus.STOPPED);
+        product.changeStatus(ProductStatus.DELETED);
 
         // then
-        assertEquals(ProductStatus.STOPPED, product.getStatus());
+        assertEquals(ProductStatus.DELETED, product.getStatus());
         assertEquals(VariantStatus.ACTIVE, variant.getStatus());
         assertEquals(10000, variant.getPrice());
         assertEquals(List.of(silver), variant.getOptionValues());
@@ -201,26 +199,25 @@ class ProductTest {
         Product product = Product.of(1L, "노트북 거치대", null);
 
         // when & then
-        assertThrows(IllegalStateException.class, () -> product.changeStatus(ProductStatus.STOPPED));
-        assertEquals(ProductStatus.STOPPED, product.getStatus());
+        assertThrows(IllegalStateException.class, () -> product.restore());
+        assertEquals(ProductStatus.ACTIVE, product.getStatus());
     }
 
     @Test
-    @DisplayName("ON_SALE 상품의 ACTIVE Variant만 주문 가능하다")
+    @DisplayName("미삭제 상품과 Variant의 주문 정보를 제공한다")
     void only_active_variant_of_on_sale_product_is_orderable() {
         // given
         Product product = Product.of(1L, "노트북 거치대", null);
         Option color = product.addOption("Color", "Silver", "Black");
         Variant active = product.addVariant(10000, List.of(color.getOptionValues().get(0)));
         Variant stopped = product.addVariant(12000, List.of(color.getOptionValues().get(1)));
-        product.activateVariant(active);
+
 
         // when & then
-        assertFalse(product.isOrderableVariant(active));
-        product.changeStatus(ProductStatus.ON_SALE);
+        product.deleteVariant(stopped);
         assertTrue(product.isOrderableVariant(active));
         assertFalse(product.isOrderableVariant(stopped));
-        product.changeStatus(ProductStatus.STOPPED);
+        product.changeStatus(ProductStatus.DELETED);
         assertFalse(product.isOrderableVariant(active));
     }
 
@@ -276,7 +273,6 @@ class ProductTest {
 
         assertThrows(IllegalStateException.class, () -> product.addOption("사이즈", "중간"));
 
-        product.activateVariant(variant);
         assertThrows(IllegalStateException.class, () -> product.addOption("사이즈", "중간"));
     }
 
@@ -301,11 +297,10 @@ class ProductTest {
         OptionValue optionValue = product.addOption("색상", "실버").getOptionValues().get(0);
         Variant variant = product.addVariant(10000, List.of(optionValue));
 
-        product.activateVariant(variant);
         assertEquals(VariantStatus.ACTIVE, variant.getStatus());
 
-        product.stopVariant(variant);
-        assertEquals(VariantStatus.STOPPED, variant.getStatus());
+        product.deleteVariant(variant);
+        assertEquals(VariantStatus.DELETED, variant.getStatus());
     }
 
     @Test
@@ -451,7 +446,7 @@ class ProductTest {
         OptionValue black = color.getOptionValues().get(1);
         Variant active = product.addVariant(10000, List.of(silver));
         Variant stopped = product.addVariant(12000, List.of(black));
-        product.activateVariant(active);
+
 
         // when & then
         assertThrows(IllegalStateException.class, () -> product.changeOptionValueName(silver, "Gray"));

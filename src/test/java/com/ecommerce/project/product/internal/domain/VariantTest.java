@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 class VariantTest {
 
     @Test
-    @DisplayName("Variant는 생성 시 판매 중지 상태로 시작한다")
+    @DisplayName("Variant는 생성 시 미삭제 상태로 시작한다")
     void variant_starts_stopped() {
         // given
         Product product = Product.of(1L, "노트북 거치대", null);
@@ -20,7 +20,7 @@ class VariantTest {
         Variant variant = product.addVariant(10000, List.of(optionValue));
 
         // then
-        assertEquals(VariantStatus.STOPPED, variant.getStatus());
+        assertEquals(VariantStatus.ACTIVE, variant.getStatus());
         assertEquals(10000, variant.getPrice());
     }
 
@@ -37,7 +37,7 @@ class VariantTest {
     }
 
     @Test
-    @DisplayName("Variant는 ACTIVE와 STOPPED 사이로만 상태를 변경할 수 있다")
+    @DisplayName("Variant는 ACTIVE와 DELETED 사이에서 삭제 복구한다")
     void variant_can_change_between_active_and_stopped() {
         // given
         Product product = Product.of(1L, "노트북 거치대", null);
@@ -45,16 +45,16 @@ class VariantTest {
         Variant variant = product.addVariant(10000, List.of(optionValue));
 
         // when
-        product.activateVariant(variant);
+
 
         // then
         assertEquals(VariantStatus.ACTIVE, variant.getStatus());
 
         // when
-        product.stopVariant(variant);
+        product.deleteVariant(variant);
 
         // then
-        assertEquals(VariantStatus.STOPPED, variant.getStatus());
+        assertEquals(VariantStatus.DELETED, variant.getStatus());
     }
 
     @Test

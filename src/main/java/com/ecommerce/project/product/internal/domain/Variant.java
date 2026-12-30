@@ -1,5 +1,7 @@
 package com.ecommerce.project.product.internal.domain;
 
+import com.ecommerce.project.global.exception.BusinessException;
+import com.ecommerce.project.product.internal.exception.ProductErrorCode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -54,24 +56,29 @@ public class Variant {
         this.product = validateProduct(product);
         this.price = validatePrice(price);
         this.optionValues = new ArrayList<>(optionValues);
-        this.status = VariantStatus.STOPPED;
+        this.status = VariantStatus.ACTIVE;
     }
 
-    void activate() {
-        if (status != VariantStatus.STOPPED) {
-            throw new IllegalStateException("Variant는 STOPPED 상태에서만 활성화할 수 있습니다.");
+    void restore() {
+        if (status != VariantStatus.DELETED) {
+            throw new IllegalStateException("삭제된 Variant만 복구할 수 있습니다.");
         }
+        validatePrice(price);
         status = VariantStatus.ACTIVE;
     }
 
-    void stop() {
+    void delete() {
         if (status != VariantStatus.ACTIVE) {
-            throw new IllegalStateException("Variant는 ACTIVE 상태에서만 중지할 수 있습니다.");
+            throw new IllegalStateException("미삭제 Variant만 삭제할 수 있습니다.");
         }
-        status = VariantStatus.STOPPED;
+        status = VariantStatus.DELETED;
     }
 
     void changePrice(final int price) {
+        if (!isActive()) {
+            throw new BusinessException(
+                    ProductErrorCode.VARIANT_DELETED);
+        }
         this.price = validatePrice(price);
     }
 

@@ -7,5 +7,5 @@ import java.time.LocalDateTime;
 
 public record ApplyOrderPaymentResultReq(@NotNull @Positive Long orderId, @NotNull Outcome outcome,
         @PositiveOrZero long amount, @NotNull LocalDateTime confirmedAt) {
-    public enum Outcome { PAID, CANCELLED, EXPIRED }
+    public enum Outcome { CANCELLED, EXPIRED }
 }

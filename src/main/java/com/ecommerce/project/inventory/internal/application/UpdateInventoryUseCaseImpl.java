@@ -5,7 +5,6 @@ import com.ecommerce.project.inventory.internal.application.command.UpdateInvent
 import com.ecommerce.project.inventory.internal.application.result.UpdateInventoryResult;
 import com.ecommerce.project.inventory.internal.application.usecase.UpdateInventoryUseCase;
 import com.ecommerce.project.inventory.internal.domain.Inventory;
-import com.ecommerce.project.inventory.internal.domain.InventoryStatus;
 import com.ecommerce.project.inventory.internal.exception.InventoryErrorCode;
 import com.ecommerce.project.inventory.internal.persist.InventoryRepository;
 import com.ecommerce.project.product.api.GetInventoryVariantApi;
@@ -45,10 +44,7 @@ public class UpdateInventoryUseCaseImpl implements UpdateInventoryUseCase {
 
         Inventory inventory = inventoryRepository.findByVariantIdForUpdate(command.variantId())
                 .orElseThrow(() -> new BusinessException(InventoryErrorCode.INVENTORY_NOT_FOUND));
-        ensureActive(inventory);
-        ensureQuantityCoversReservations(inventory, command.totalQuantity());
-
-        inventory.changeTotalQuantity(command.totalQuantity());
+        changeTotalQuantity(inventory, command.totalQuantity());
         Inventory savedInventory = inventoryRepository.saveAndFlush(inventory);
 
         return new UpdateInventoryResult(
@@ -65,15 +61,13 @@ public class UpdateInventoryUseCaseImpl implements UpdateInventoryUseCase {
         }
     }
 
-    private void ensureActive(final Inventory inventory) {
-        if (inventory.getStatus() != InventoryStatus.ACTIVE) {
-            throw new BusinessException(InventoryErrorCode.INVENTORY_NOT_ACTIVE);
-        }
-    }
-
-    private void ensureQuantityCoversReservations(final Inventory inventory, final int totalQuantity) {
-        if (totalQuantity < inventory.getReservedQuantity()) {
-            throw new BusinessException(InventoryErrorCode.RESERVED_QUANTITY_EXCEEDED);
+    private void changeTotalQuantity(final Inventory inventory, final int totalQuantity) {
+        try {
+            inventory.changeTotalQuantity(totalQuantity);
+        } catch (IllegalStateException exception) {
+            throw new BusinessException(InventoryErrorCode.INVENTORY_QUANTITY_CHANGE_NOT_ALLOWED);
+        } catch (IllegalArgumentException exception) {
+            throw new BusinessException(InventoryErrorCode.ALLOCATED_QUANTITY_EXCEEDED);
         }
     }
 }

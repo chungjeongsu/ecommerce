@@ -42,7 +42,6 @@ class ApplyOrderPaymentResultApiImplTest {
     }
     private void terminate(Outcome outcome) {
         switch (outcome) {
-            case PAID -> order.pay();
             case CANCELLED -> order.cancel();
             case EXPIRED -> order.expire(DEADLINE);
         }
@@ -57,7 +56,7 @@ class ApplyOrderPaymentResultApiImplTest {
     @DisplayName("준비 주문에 확정 결과를 반영한다")
     void applies(Outcome outcome) {
         // given
-        setup(PrepareOrderPaymentResultRes.Status.READY);
+        setup(PrepareOrderPaymentResultRes.Status.ACCEPTED);
         // when
         var result = api.execute(request(outcome, 2500, DEADLINE.plusHours(1)));
         // then
@@ -72,7 +71,7 @@ class ApplyOrderPaymentResultApiImplTest {
     @DisplayName("만료 확정은 기한 정각과 이후에 반영된다")
     void expirationAtOrAfterDeadline(LocalDateTime time) {
         // given
-        setup(PrepareOrderPaymentResultRes.Status.READY);
+        setup(PrepareOrderPaymentResultRes.Status.ACCEPTED);
         // when
         var result = api.execute(request(Outcome.EXPIRED, 2500, time));
         // then
@@ -84,27 +83,14 @@ class ApplyOrderPaymentResultApiImplTest {
     @Test @DisplayName("기한 전 만료 결과는 거절하고 상태를 유지한다")
     void rejectsEarlyExpiration() {
         // given
-        setup(PrepareOrderPaymentResultRes.Status.READY);
+        setup(PrepareOrderPaymentResultRes.Status.ACCEPTED);
         // when & then
         assertThatThrownBy(() -> api.execute(request(Outcome.EXPIRED, 2500, DEADLINE.minusNanos(1))))
                 .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getErrorCode()).isEqualTo(OrderErrorCode.PAYMENT_RESULT_CONFLICT));
-        assertThat(order.getStatus().name()).isEqualTo("READY");
+        assertThat(order.getStatus().name()).isEqualTo("ACCEPTED");
         preparedFirst();
     }
-    @ParameterizedTest
-    @EnumSource(value = PrepareOrderPaymentResultRes.Status.class, names = {"READY", "PAID"})
-    @DisplayName("결제 금액 불일치는 중복 판단보다 먼저 거절한다")
-    void rejectsIncorrectAmount(PrepareOrderPaymentResultRes.Status status) {
-        // given
-        if (status == PrepareOrderPaymentResultRes.Status.PAID) order.pay();
-        setup(status);
-        // when & then
-        assertThatThrownBy(() -> api.execute(request(Outcome.PAID, 2499, DEADLINE)))
-                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getErrorCode()).isEqualTo(OrderErrorCode.PAYMENT_AMOUNT_MISMATCH));
-        assertThat(order.getStatus().name()).isEqualTo(status.name());
-        verify(prepare).execute(new PrepareOrderPaymentResultReq(42L));
-        verifyNoInteractions(repository);
-    }
+
     @ParameterizedTest @EnumSource(Outcome.class)
     @DisplayName("같은 최종 결과는 변경 없이 반환한다")
     void duplicate(Outcome outcome) {
@@ -139,29 +125,33 @@ class ApplyOrderPaymentResultApiImplTest {
         verify(prepare).execute(new PrepareOrderPaymentResultReq(42L));
         verifyNoInteractions(repository);
     }
-    @Test @DisplayName("준비 단계의 주문 미존재 오류를 그대로 전달한다")
-    void propagatesPrepareFailure() {
+
+
+    @ParameterizedTest @EnumSource(Outcome.class)
+    @DisplayName("준비 단계의 주문 미존재 오류를 그대로 전달한다")
+    void propagatesPrepareFailure(Outcome outcome) {
         // given
         var failure = new BusinessException(OrderErrorCode.ORDER_NOT_FOUND);
         when(prepare.execute(any())).thenThrow(failure);
         // when & then
-        assertThatThrownBy(() -> api.execute(request(Outcome.PAID, 2500, DEADLINE))).isSameAs(failure);
+        assertThatThrownBy(() -> api.execute(request(outcome, 2500, DEADLINE))).isSameAs(failure);
         verify(prepare).execute(new PrepareOrderPaymentResultReq(42L));
         verifyNoInteractions(repository);
     }
-    @Test @DisplayName("요청의 식별자 금액 결과와 시각을 실제 Validator로 검증한다")
-    void validatesRequest() {
+    @ParameterizedTest @EnumSource(Outcome.class)
+    @DisplayName("요청의 식별자 금액 결과와 시각을 실제 Validator로 검증한다")
+    void validatesRequest(Outcome outcome) {
         // given
         try (var factory = Validation.buildDefaultValidatorFactory()) {
             var validator = factory.getValidator();
             // when & then
-            assertThat(validator.validate(request(Outcome.PAID, 0, DEADLINE))).isEmpty();
-            assertThat(validator.validate(new ApplyOrderPaymentResultReq(0L, Outcome.PAID, 0, DEADLINE))).extracting(v -> v.getPropertyPath().toString()).containsExactly("orderId");
-            assertThat(validator.validate(new ApplyOrderPaymentResultReq(-1L, Outcome.PAID, 0, DEADLINE))).hasSize(1);
-            assertThat(validator.validate(new ApplyOrderPaymentResultReq(null, Outcome.PAID, 0, DEADLINE))).hasSize(1);
-            assertThat(validator.validate(request(Outcome.PAID, -1, DEADLINE))).extracting(v -> v.getPropertyPath().toString()).containsExactly("amount");
+            assertThat(validator.validate(request(outcome, 0, DEADLINE))).isEmpty();
+            assertThat(validator.validate(new ApplyOrderPaymentResultReq(0L, outcome, 0, DEADLINE))).extracting(v -> v.getPropertyPath().toString()).containsExactly("orderId");
+            assertThat(validator.validate(new ApplyOrderPaymentResultReq(-1L, outcome, 0, DEADLINE))).hasSize(1);
+            assertThat(validator.validate(new ApplyOrderPaymentResultReq(null, outcome, 0, DEADLINE))).hasSize(1);
+            assertThat(validator.validate(request(outcome, -1, DEADLINE))).extracting(v -> v.getPropertyPath().toString()).containsExactly("amount");
             assertThat(validator.validate(request(null, 0, DEADLINE))).extracting(v -> v.getPropertyPath().toString()).containsExactly("outcome");
-            assertThat(validator.validate(request(Outcome.PAID, 0, null))).extracting(v -> v.getPropertyPath().toString()).containsExactly("confirmedAt");
+            assertThat(validator.validate(request(outcome, 0, null))).extracting(v -> v.getPropertyPath().toString()).containsExactly("confirmedAt");
         }
     }
 }

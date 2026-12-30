@@ -87,7 +87,7 @@ class ApprovePaymentUseCaseTest {
         var appender = new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();
         appender.start(); logger.addAppender(appender);
         try {
-            for (var stage : java.util.List.of("markOrderPaid", "confirmInventory", "cancelOrder", "expireOrder", "releaseInventory")) {
+            for (var stage : java.util.List.of("completePayment", "confirmInventory", "cancelOrder", "expireOrder", "releaseInventory")) {
                 var failure = new IllegalStateException("failure");
                 failure.addSuppressed(new ApprovePaymentUseCaseImpl.FailureStage(stage));
                 doThrow(failure).when(impl).applyResult(p, response);

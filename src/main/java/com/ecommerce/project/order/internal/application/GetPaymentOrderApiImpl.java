@@ -25,6 +25,7 @@ public class GetPaymentOrderApiImpl implements GetPaymentOrderApi {
         }
         Order order = orderRepository.findByIdForUpdate(request.orderId())
                 .orElseThrow(() -> new BusinessException(OrderException.ORDER_NOT_FOUND));
-        return new GetPaymentOrderRes(order.getId(), order.getBuyerId(), order.getTotalAmount(), order.getExpiresAt(), PaymentOrderStatus.valueOf(order.getStatus().name()));
+        return new GetPaymentOrderRes(order.getId(), order.getBuyerId(), order.getTotalAmount(), order.getExpiresAt(), PaymentOrderStatus.valueOf(order.getStatus().name()), order.getItems().stream()
+                .map(item -> new GetPaymentOrderRes.Item(item.getId(), item.getVariantId(), item.getQuantity())).toList());
     }
 }

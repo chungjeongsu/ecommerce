@@ -56,7 +56,7 @@ class UpdateVariantPriceApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.variantId").value(variant.getId()))
                 .andExpect(jsonPath("$.price").value(12000))
-                .andExpect(jsonPath("$.status").value("STOPPED"));
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
 
         // then
         Product foundProduct = productRepository.findById(product.getId()).orElseThrow();

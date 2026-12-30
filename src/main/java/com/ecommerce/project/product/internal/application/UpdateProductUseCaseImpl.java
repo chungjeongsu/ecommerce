@@ -66,7 +66,7 @@ public class UpdateProductUseCaseImpl implements UpdateProductUseCase {
     }
 
     private Product findProduct(final Long productId) {
-        return productRepository.findById(productId)
+        return productRepository.findForChange(productId)
                 .orElseThrow(() -> new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND));
     }
 

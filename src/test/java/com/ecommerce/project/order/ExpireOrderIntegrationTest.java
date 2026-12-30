@@ -59,14 +59,18 @@ class ExpireOrderIntegrationTest {
     Fixture order() {
         long buyer = tx().execute(s -> users.saveAndFlush(User.of("구매자", UUID.randomUUID()+"@example.com", "$2a$10$"+"a".repeat(53), UserRole.BUYER)).getId());
         var variants = List.of(variant(), variant());
-        var result = assertInstanceOf(CreateOrderSuccessResult.class, create.execute(new CreateOrderCommand(buyer, List.of(new CreateOrderCommand.Item(variants.get(0), 1), new CreateOrderCommand.Item(variants.get(1), 2)))));
+        var result = assertInstanceOf(CreateOrderSuccessResult.class, create.execute(new CreateOrderCommand(buyer, List.of(new CreateOrderCommand.Item(variants.get(0), 1, 10000L), new CreateOrderCommand.Item(variants.get(1), 2, 10000L)))));
         return new Fixture(result.orderId(), tx().execute(s -> orders.findById(result.orderId()).orElseThrow().getExpiresAt()), variants, buyer, result.orderCode());
     }
     long variant() {
         return tx().execute(s -> {
             var p = Product.of(Math.abs(UUID.randomUUID().getMostSignificantBits()), "테스트상품", null);
-            var v = p.addVariant(10000, List.of()); p.activateVariant(v); p.changeStatus(ProductStatus.ON_SALE);
-            products.saveAndFlush(p); inventories.saveAndFlush(Inventory.of(v.getId(), 5)); return v.getId();
+            var v = p.addVariant(10000, List.of());
+            products.saveAndFlush(p);
+            var preparedInventory = Inventory.of(v.getId(), 5);
+            preparedInventory.resume();
+            inventories.saveAndFlush(preparedInventory);
+            return v.getId();
         });
     }
     void payment(Fixture f, String status, boolean late) {
@@ -97,11 +101,11 @@ class ExpireOrderIntegrationTest {
         // when
         assertTrue(run(f, f.deadline().minusNanos(1000)));
         // then
-        state(f, "READY", "RESERVED");
+        state(f, "ACCEPTED", "RESERVED");
         assertFalse(run(f, f.deadline().plusSeconds(seconds)));
         state(f, "EXPIRED", "RELEASED");
     }
-    @ParameterizedTest @ValueSource(booleans = {false, true}) @DisplayName("종료 이력은 유지하고 준비 결제만 모두 만료한다")
+    @ParameterizedTest @ValueSource(booleans = {false, true}) @DisplayName("종료 이력은 유지하고 준비 결제도 모두 보존한다")
     void histories(boolean ready) {
         // given
         var f = order(); payment(f, "ABORTED", true); payment(f, "EXPIRED", false);
@@ -112,26 +116,27 @@ class ExpireOrderIntegrationTest {
         // then
         var after = tx().execute(s -> jdbc.queryForList("select * from payment where order_id = ? order by payment_id", f.id()).subList(0, 2));
         assertEquals(before, after);
-        if (ready) state(f, "EXPIRED", "RELEASED", PaymentStatus.ABORTED, PaymentStatus.EXPIRED, PaymentStatus.EXPIRED, PaymentStatus.EXPIRED);
+        if (ready) state(f, "EXPIRED", "RELEASED", PaymentStatus.ABORTED, PaymentStatus.EXPIRED, PaymentStatus.READY, PaymentStatus.READY);
         else state(f, "EXPIRED", "RELEASED", PaymentStatus.ABORTED, PaymentStatus.EXPIRED);
     }
-    @Test @DisplayName("복수의 준비 결제는 각 결제 기한과 관계없이 모두 만료된다")
+    @Test @DisplayName("복수의 준비 결제는 주문 만료 후에도 상태를 유지한다")
     void multipleReady() {
         // given
         var f = order(); payment(f, "READY", false); payment(f, "READY", true);
         // when
         assertFalse(run(f, f.deadline()));
         // then
-        state(f, "EXPIRED", "RELEASED", PaymentStatus.EXPIRED, PaymentStatus.EXPIRED);
+        state(f, "EXPIRED", "RELEASED", PaymentStatus.READY, PaymentStatus.READY);
     }
     @ParameterizedTest @ValueSource(strings = {"IN_PROGRESS", "UNKNOWN", "DONE"}) @DisplayName("차단 결제와 준비 결제가 함께 있으면 모두 유지된다")
     void blocked(String status) {
         // given
         var f = order(); payment(f, "READY", true); payment(f, status, true);
         // when
+        assertEquals(Boolean.TRUE, tx().execute(s -> orders.findExpiredCandidateIds(f.deadline()).contains(f.id())));
         assertTrue(run(f, f.deadline()));
         // then
-        state(f, "READY", "RESERVED", PaymentStatus.READY, PaymentStatus.valueOf(status));
+        state(f, "ACCEPTED", "RESERVED", PaymentStatus.READY, PaymentStatus.valueOf(status));
     }
     @Test @DisplayName("마감 중 재고는 마지막 예약 해제로 종료된다")
     void closing() {
@@ -152,7 +157,7 @@ class ExpireOrderIntegrationTest {
         doAnswer(i -> { i.callRealMethod(); throw new IllegalStateException("해제 후 실패"); }).when((ReleaseInventoryReservationApi) AopTestUtils.getUltimateTargetObject(release)).execute(any());
         // when & then
         assertThrows(IllegalStateException.class, () -> run(f, f.deadline()));
-        state(f, "READY", "RESERVED", PaymentStatus.READY, PaymentStatus.READY);
+        state(f, "ACCEPTED", "RESERVED", PaymentStatus.READY, PaymentStatus.READY);
         tx().executeWithoutResult(s -> f.variants().forEach(v -> assertEquals("CLOSING", inventories.findByVariantId(v).orElseThrow().getStatus().name())));
     }
     @ParameterizedTest

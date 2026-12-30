@@ -28,8 +28,7 @@ class GetOrderableVariantApiIntegrationTest {
         Product product = Product.of(1L, "노트북 거치대", null);
         Option color = product.addOption("Color", "Silver");
         var variant = product.addVariant(10000, List.of(color.getOptionValues().get(0)));
-        product.activateVariant(variant);
-        product.changeStatus(ProductStatus.ON_SALE);
+
         productRepository.saveAndFlush(product);
 
         // when

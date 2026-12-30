@@ -32,14 +32,14 @@ class GetInventoryVariantApiImplTest {
         Product product = Product.of(7L, "조회상품", null);
         var variant = product.addVariant(1000, List.of());
         ReflectionTestUtils.setField(variant, "id", 1L);
-        product.activateVariant(variant);
+
         when(productRepository.findByVariantId(1L)).thenReturn(Optional.of(product));
         // when
         var response = api.execute(new GetInventoryVariantReq(1L));
         // then
         assertEquals(7L, response.sellerId());
-        assertFalse(response.productOnSale());
-        assertTrue(response.variantActive());
+        assertFalse(response.productDeleted());
+        assertFalse(response.variantDeleted());
     }
 
     @Test
@@ -56,5 +56,25 @@ class GetInventoryVariantApiImplTest {
     void rejects_invalid_variant_id() {
         // when & then
         assertThrows(BusinessException.class, () -> api.execute(new GetInventoryVariantReq(0L)));
+    }
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"false,false", "false,true", "true,false", "true,true"})
+    @DisplayName("소유권 조회는 상품과 Variant 삭제 여부를 독립적으로 반환한다")
+    void returnsDeletedTargets(boolean productDeleted, boolean variantDeleted) {
+        // given
+        Product product = Product.of(7L, "조회상품", null);
+        var variant = product.addVariant(1000, List.of());
+        ReflectionTestUtils.setField(product, "id", 10L);
+        ReflectionTestUtils.setField(variant, "id", 1L);
+        if (variantDeleted) product.deleteVariant(variant);
+        if (productDeleted) product.delete();
+        when(productRepository.findByVariantId(1L)).thenReturn(Optional.of(product));
+        // when
+        var result = api.execute(new GetInventoryVariantReq(1L));
+        // then
+        assertEquals(10L, result.productId());
+        assertEquals(7L, result.sellerId());
+        assertEquals(productDeleted, result.productDeleted());
+        assertEquals(variantDeleted, result.variantDeleted());
     }
 }

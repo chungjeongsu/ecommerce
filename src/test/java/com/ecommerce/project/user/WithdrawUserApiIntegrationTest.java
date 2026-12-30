@@ -45,7 +45,7 @@ class WithdrawUserApiIntegrationTest {
         }
         User other = users.saveAndFlush(User.of("판매자", "withdraw@domain", before.getPasswordHash(), UserRole.SELLER));
         String otherSession = sessions.issue(other.getId(), UserRole.SELLER);
-        jdbc.update("insert into orders(order_code,buyer_id,order_status,created_at,expires_at) values(UUID_TO_BIN(UUID()),?,'PAID',NOW(6),DATE_ADD(NOW(6), INTERVAL 1 DAY))", before.getId());
+        jdbc.update("insert into orders(order_code,buyer_id,order_status,created_at,expires_at) values(UUID_TO_BIN(UUID()),?,'ACCEPTED',NOW(6),DATE_ADD(NOW(6), INTERVAL 1 DAY))", before.getId());
         Long orderId = jdbc.queryForObject("select order_id from orders where buyer_id=?", Long.class, before.getId());
         jdbc.update("insert into payment(order_id,amount,payment_status,pg_order_id,pg_approval_idempotency_key,created_at,expires_at) values(?,100,'DONE','withdraw-order','withdraw-key',NOW(6),DATE_ADD(NOW(6), INTERVAL 1 DAY))", orderId);
         var orderBefore = jdbc.queryForMap("select order_id,HEX(order_code) as code,buyer_id,order_status,created_at,expires_at from orders where order_id=?", orderId);

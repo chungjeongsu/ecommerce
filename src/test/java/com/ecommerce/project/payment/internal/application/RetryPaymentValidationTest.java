@@ -79,6 +79,10 @@ class RetryPaymentValidationTest {
     @Configuration(proxyBeanMethods = false)
     @Import(RetryPaymentUseCaseImpl.class)
     static class Config {
+        @Bean com.ecommerce.project.inventory.api.GetOrderReservationStatusApi reservations() {
+            return mock(com.ecommerce.project.inventory.api.GetOrderReservationStatusApi.class);
+        }
+
         @Bean
         static MethodValidationPostProcessor methodValidationPostProcessor() {
             return new MethodValidationPostProcessor();

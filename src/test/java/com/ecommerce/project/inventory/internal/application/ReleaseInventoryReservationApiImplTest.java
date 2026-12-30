@@ -21,6 +21,7 @@ class ReleaseInventoryReservationApiImplTest {
         // given
         InventoryRepository repository = mock(InventoryRepository.class);
         Inventory inventory = Inventory.of(1L, 10);
+        inventory.resume();
         inventory.reserve(1L, 2L, 3);
         inventory.startClosing();
         when(repository.findAllByOrderIdForUpdateOrderById(1L)).thenReturn(List.of(inventory));
@@ -42,6 +43,7 @@ class ReleaseInventoryReservationApiImplTest {
         // given
         InventoryRepository repository = mock(InventoryRepository.class);
         Inventory inventory = Inventory.of(1L, 10);
+        inventory.resume();
         var reservation = inventory.reserve(1L, 2L, 3);
         inventory.confirmReservation(reservation);
         when(repository.findAllByOrderIdForUpdateOrderById(1L)).thenReturn(List.of(inventory));
@@ -50,6 +52,7 @@ class ReleaseInventoryReservationApiImplTest {
         // when & then
         assertThatThrownBy(() -> api.execute(new ReleaseInventoryReservationReq(1L)))
                 .isInstanceOf(BusinessException.class);
-        assertThat(inventory.getTotalQuantity()).isEqualTo(7);
+        assertThat(inventory.getTotalQuantity()).isEqualTo(10);
+        assertThat(inventory.getAvailableQuantity()).isEqualTo(7);
     }
 }

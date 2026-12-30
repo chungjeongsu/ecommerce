@@ -20,7 +20,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 class ExpirePaymentUseCaseTest {
     @ParameterizedTest
     @ValueSource(ints = {-1, 0, 1})
-    @DisplayName("준비 결제는 기한 동일 시각부터 주문과 예약을 함께 만료한다")
+    @DisplayName("준비 결제는 기한 동일 시각부터 결제만 만료한다")
     void deadline(int seconds) {
         // given
         var deadline = LocalDateTime.of(2026, 1, 1, 1, 0);
@@ -31,15 +31,14 @@ class ExpirePaymentUseCaseTest {
         var release = mock(ReleaseInventoryReservationApi.class);
         var payment = Payment.of(1L, 100, "order", "idempotency", deadline.minusHours(1), deadline);
         when(payments.findOrderIdByPaymentId(1L)).thenReturn(Optional.of(1L));
-        when(orders.execute(any())).thenReturn(new GetPaymentOrderRes(1L, 2L, 100, deadline, PaymentOrderStatus.READY));
+        when(orders.execute(any())).thenReturn(new GetPaymentOrderRes(1L, 2L, 100, deadline, PaymentOrderStatus.ACCEPTED, java.util.List.of(new GetPaymentOrderRes.Item(1L, 2L, 1))));
         when(payments.findByOrderIdOrderByIdAsc(1L)).thenReturn(List.of(payment));
         org.springframework.test.util.ReflectionTestUtils.setField(payment, "id", 1L);
         // when
-        var result = new ExpirePaymentUseCaseImpl(payments, orders, expired, release, clock).prepare(1L);
+        var result = new ExpirePaymentUseCaseImpl(payments, orders, clock).prepare(1L);
         // then
         assertThat(result.status()).isEqualTo(seconds < 0 ? PaymentStatus.READY : PaymentStatus.EXPIRED);
-        if (seconds < 0) verifyNoInteractions(expired, release);
-        else { verify(expired).execute(any()); verify(release).execute(any()); }
+        verifyNoInteractions(expired, release);
     }
 
     @ParameterizedTest

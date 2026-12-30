@@ -60,6 +60,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @MySqlSpringBootTest
 @AutoConfigureMockMvc
 class OrderPaymentApiIntegrationTest {
+    @Autowired GetPaymentOrderApi get;
     @Autowired PrepareOrderPaymentResultApi prepareOrderPaymentResultApi;
     @Autowired ApplyOrderPaymentResultApi applyOrderPaymentResultApi;
     @Autowired ConfirmInventoryReservationApi confirmInventoryReservationApi;
@@ -81,6 +82,82 @@ class OrderPaymentApiIntegrationTest {
         when(clock.instant()).thenReturn(Instant.parse("2026-01-01T00:00:00Z"));
     }
 
+
+
+    @Test
+    @DisplayName("결제 진행 중 일반 취소는 거절되지만 확정 실패는 주문과 예약을 종료한다")
+    void confirmedFailureDiffersFromOrdinaryCancellation() throws Exception {
+        // given
+        var tx = new TransactionTemplate(transactionManager);
+        long buyer = tx.execute(s -> users.saveAndFlush(User.of("구매자", UUID.randomUUID() + "@example.com", "$2a$10$" + "a".repeat(53), UserRole.BUYER)).getId());
+        long variant = tx.execute(s -> {
+            Product product = Product.of(1L, "테스트상품", null);
+            var item = product.addVariant(10000, List.of());
+
+            products.saveAndFlush(product);
+            var preparedInventory = Inventory.of(item.getId(), 10);
+            preparedInventory.resume();
+            inventories.saveAndFlush(preparedInventory);
+            return item.getId();
+        });
+        mvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON)
+                .content(("{\"buyerId\":%d,\"items\":[{\"variantId\":%d,\"expectedUnitPrice\":10000,\"quantity\":2}]}").formatted(buyer, variant)))
+                .andExpect(status().isCreated());
+        var row = jdbc.queryForMap("select order_id, expires_at from orders where buyer_id=?", buyer);
+        long orderId = ((Number) row.get("order_id")).longValue();
+        LocalDateTime deadline = (LocalDateTime) row.get("expires_at");
+        UUID orderCode = tx.execute(s -> orders.findById(orderId).orElseThrow().getOrderCode());
+        long paymentId = tx.execute(s -> {
+            Payment payment = Payment.of(orderId, 20000, UUID.randomUUID().toString(), UUID.randomUUID().toString(),
+                    LocalDateTime.now(clock), deadline.plusMinutes(1));
+            payment.startApproval(UUID.randomUUID().toString());
+            return payments.saveAndFlush(payment).getId();
+        });
+
+        // when
+        var error = assertThrows(BusinessException.class, () -> cancelOrderUseCase.execute(new CancelOrderCommand(buyer, orderCode)));
+        // then
+        assertEquals(HttpStatus.CONFLICT, error.getErrorCode().getStatus());
+        tx.executeWithoutResult(s -> {
+            assertEquals("ACCEPTED", jdbc.queryForObject("select order_status from orders where order_id=?", String.class, orderId));
+            assertEquals("IN_PROGRESS", jdbc.queryForObject("select payment_status from payment where payment_id=?", String.class, paymentId));
+            assertEquals("RESERVED", jdbc.queryForObject("select inventory_reservation_status from inventory_reservation where order_id=?", String.class, orderId));
+        });
+
+        // when
+        tx.executeWithoutResult(s -> {
+            prepareOrderPaymentResultApi.execute(new PrepareOrderPaymentResultReq(orderId));
+            payments.findById(paymentId).orElseThrow().abort();
+            assertTrue(applyOrderPaymentResultApi.execute(new ApplyOrderPaymentResultReq(orderId, Outcome.CANCELLED, 20000, LocalDateTime.now(clock))).changed());
+            releaseInventoryReservationApi.execute(new ReleaseInventoryReservationReq(orderId));
+        });
+        // then
+        tx.executeWithoutResult(s -> {
+            assertEquals("CANCELLED", jdbc.queryForObject("select order_status from orders where order_id=?", String.class, orderId));
+            assertEquals("ABORTED", jdbc.queryForObject("select payment_status from payment where payment_id=?", String.class, paymentId));
+            assertEquals("RELEASED", jdbc.queryForObject("select inventory_reservation_status from inventory_reservation where order_id=?", String.class, orderId));
+        });
+    }
+
+
+
+
+    @Test
+    @DisplayName("결제 주문 조회는 실제 주문 항목 식별자 옵션 수량을 반환한다")
+    void paymentOrderContainsActualItems() {
+        // given
+        var tx = new TransactionTemplate(transactionManager);
+        var now = LocalDateTime.of(2026, 1, 1, 0, 0);
+        Long id = tx.execute(s -> orders.saveAndFlush(Order.of(UUID.randomUUID(), 10L,
+                List.of(OrderItem.of(7L, "상품", null, 10000, 2)), now, now.plusMinutes(10))).getId());
+        // when
+        var result = tx.execute(s -> get.execute(new GetPaymentOrderReq(id)));
+        // then
+        assertEquals(1, result.items().size());
+        assertEquals(7L, result.items().getFirst().variantId());
+        assertEquals(2, result.items().getFirst().quantity());
+        assertEquals(tx.execute(s -> orders.findById(id).orElseThrow().getItems().getFirst().getId()), result.items().getFirst().orderItemId());
+    }
     @ParameterizedTest
     @EnumSource(Outcome.class)
     @DisplayName("확정 결제 결과에 따라 주문과 결제 및 재고 예약이 함께 완료된다")
@@ -91,14 +168,15 @@ class OrderPaymentApiIntegrationTest {
         long variant = tx.execute(s -> {
             Product product = Product.of(1L, "테스트상품", null);
             var item = product.addVariant(10000, List.of());
-            product.activateVariant(item);
-            product.changeStatus(ProductStatus.ON_SALE);
+
             products.saveAndFlush(product);
-            inventories.saveAndFlush(Inventory.of(item.getId(), 10));
+            var preparedInventory = Inventory.of(item.getId(), 10);
+            preparedInventory.resume();
+            inventories.saveAndFlush(preparedInventory);
             return item.getId();
         });
         mvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON)
-                .content(("{\"buyerId\":%d,\"items\":[{\"variantId\":%d,\"quantity\":2}]}").formatted(buyer, variant)))
+                .content(("{\"buyerId\":%d,\"items\":[{\"variantId\":%d,\"expectedUnitPrice\":10000,\"quantity\":2}]}").formatted(buyer, variant)))
                 .andExpect(status().isCreated());
         var row = jdbc.queryForMap("select order_id, expires_at from orders where buyer_id=?", buyer);
         long orderId = ((Number) row.get("order_id")).longValue();
@@ -115,7 +193,6 @@ class OrderPaymentApiIntegrationTest {
             prepareOrderPaymentResultApi.execute(new PrepareOrderPaymentResultReq(orderId));
             Payment payment = payments.findById(paymentId).orElseThrow();
             switch (outcome) {
-                case PAID -> payment.complete();
                 case CANCELLED -> payment.abort();
                 case EXPIRED -> payment.expireByPgConfirmation();
             }
@@ -123,8 +200,7 @@ class OrderPaymentApiIntegrationTest {
                     outcome == Outcome.EXPIRED ? deadline : LocalDateTime.now(clock)));
             assertTrue(result.changed());
             if (result.changed()) {
-                if (outcome == Outcome.PAID) confirmInventoryReservationApi.execute(new ConfirmInventoryReservationReq(orderId));
-                else releaseInventoryReservationApi.execute(new ReleaseInventoryReservationReq(orderId));
+                releaseInventoryReservationApi.execute(new ReleaseInventoryReservationReq(orderId));
             }
         });
 
@@ -139,8 +215,7 @@ class OrderPaymentApiIntegrationTest {
                     outcome == Outcome.EXPIRED ? deadline : LocalDateTime.now(clock)));
             assertFalse(repeated.changed());
             if (repeated.changed()) {
-                if (outcome == Outcome.PAID) confirmInventoryReservationApi.execute(new ConfirmInventoryReservationReq(orderId));
-                else releaseInventoryReservationApi.execute(new ReleaseInventoryReservationReq(orderId));
+                releaseInventoryReservationApi.execute(new ReleaseInventoryReservationReq(orderId));
             }
         });
         assertThat(jdbc.queryForMap("select * from orders where order_id=?", orderId)).usingRecursiveComparison().isEqualTo(beforeOrder);
@@ -151,10 +226,13 @@ class OrderPaymentApiIntegrationTest {
         // then
         tx.executeWithoutResult(s -> {
             assertEquals(outcome.name(), jdbc.queryForObject("select order_status from orders where order_id=?", String.class, orderId));
-            String paymentStatus = switch (outcome) { case PAID -> "DONE"; case CANCELLED -> "ABORTED"; case EXPIRED -> "EXPIRED"; };
+            String paymentStatus = switch (outcome) { case CANCELLED -> "ABORTED"; case EXPIRED -> "EXPIRED"; };
             assertEquals(paymentStatus, jdbc.queryForObject("select payment_status from payment where payment_id=?", String.class, paymentId));
-            assertEquals(outcome == Outcome.PAID ? "CONFIRMED" : "RELEASED", jdbc.queryForObject("select inventory_reservation_status from inventory_reservation where order_id=?", String.class, orderId));
-            assertEquals(outcome == Outcome.PAID ? 8 : 10, jdbc.queryForObject("select total_quantity from inventory where variant_id=?", Integer.class, variant));
+            assertEquals("RELEASED", jdbc.queryForObject("select inventory_reservation_status from inventory_reservation where order_id=?", String.class, orderId));
+            assertEquals(10, jdbc.queryForObject("select total_quantity from inventory where variant_id=?", Integer.class, variant));
+            assertEquals(10, jdbc.queryForObject(
+                    "select i.total_quantity - (select coalesce(sum(r.quantity), 0) from inventory_reservation r where r.inventory_id=i.inventory_id and r.inventory_reservation_status in ('RESERVED','CONFIRMED')) from inventory i where i.variant_id=?",
+                    Integer.class, variant));
         });
     }
 
@@ -168,14 +246,15 @@ class OrderPaymentApiIntegrationTest {
         long variant = tx.execute(s -> {
             Product product = Product.of(1L, "테스트상품", null);
             var item = product.addVariant(10000, List.of());
-            product.activateVariant(item);
-            product.changeStatus(ProductStatus.ON_SALE);
+
             products.saveAndFlush(product);
-            inventories.saveAndFlush(Inventory.of(item.getId(), 10));
+            var preparedInventory = Inventory.of(item.getId(), 10);
+            preparedInventory.resume();
+            inventories.saveAndFlush(preparedInventory);
             return item.getId();
         });
         mvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON)
-                .content(("{\"buyerId\":%d,\"items\":[{\"variantId\":%d,\"quantity\":2}]}").formatted(buyer, variant)))
+                .content(("{\"buyerId\":%d,\"items\":[{\"variantId\":%d,\"expectedUnitPrice\":10000,\"quantity\":2}]}").formatted(buyer, variant)))
                 .andExpect(status().isCreated());
         var row = jdbc.queryForMap("select order_id, expires_at from orders where buyer_id=?", buyer);
         long orderId = ((Number) row.get("order_id")).longValue();
@@ -198,15 +277,13 @@ class OrderPaymentApiIntegrationTest {
             prepareOrderPaymentResultApi.execute(new PrepareOrderPaymentResultReq(orderId));
             Payment payment = payments.findById(paymentId).orElseThrow();
             switch (outcome) {
-                case PAID -> payment.complete();
                 case CANCELLED -> payment.abort();
                 case EXPIRED -> payment.expireByPgConfirmation();
             }
             var result = applyOrderPaymentResultApi.execute(new ApplyOrderPaymentResultReq(orderId, outcome, 20000,
                     outcome == Outcome.EXPIRED ? deadline : LocalDateTime.now(clock)));
             assertTrue(result.changed());
-            if (outcome == Outcome.PAID) confirmInventoryReservationApi.execute(new ConfirmInventoryReservationReq(orderId));
-            else releaseInventoryReservationApi.execute(new ReleaseInventoryReservationReq(orderId));
+            releaseInventoryReservationApi.execute(new ReleaseInventoryReservationReq(orderId));
             throw new IllegalStateException("force rollback");
         }));
 
@@ -218,66 +295,12 @@ class OrderPaymentApiIntegrationTest {
                     jdbc.queryForList("select * from inventory_reservation where order_id=?", orderId),
                     jdbc.queryForMap("select * from inventory where variant_id=?", variant));
             assertThat(after).usingRecursiveComparison().isEqualTo(before);
-            assertEquals("READY", jdbc.queryForObject("select order_status from orders where order_id=?", String.class, orderId));
+            assertEquals("ACCEPTED", jdbc.queryForObject("select order_status from orders where order_id=?", String.class, orderId));
             assertEquals("IN_PROGRESS", jdbc.queryForObject("select payment_status from payment where payment_id=?", String.class, paymentId));
             assertEquals("RESERVED", jdbc.queryForObject("select inventory_reservation_status from inventory_reservation where order_id=?", String.class, orderId));
             assertEquals(10, jdbc.queryForObject("select total_quantity from inventory where variant_id=?", Integer.class, variant));
         });
     }
-    @Test
-    @DisplayName("결제 진행 중 일반 취소는 거절되지만 확정 실패는 주문과 예약을 종료한다")
-    void confirmedFailureDiffersFromOrdinaryCancellation() throws Exception {
-        // given
-        var tx = new TransactionTemplate(transactionManager);
-        long buyer = tx.execute(s -> users.saveAndFlush(User.of("구매자", UUID.randomUUID() + "@example.com", "$2a$10$" + "a".repeat(53), UserRole.BUYER)).getId());
-        long variant = tx.execute(s -> {
-            Product product = Product.of(1L, "테스트상품", null);
-            var item = product.addVariant(10000, List.of());
-            product.activateVariant(item);
-            product.changeStatus(ProductStatus.ON_SALE);
-            products.saveAndFlush(product);
-            inventories.saveAndFlush(Inventory.of(item.getId(), 10));
-            return item.getId();
-        });
-        mvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON)
-                .content(("{\"buyerId\":%d,\"items\":[{\"variantId\":%d,\"quantity\":2}]}").formatted(buyer, variant)))
-                .andExpect(status().isCreated());
-        var row = jdbc.queryForMap("select order_id, expires_at from orders where buyer_id=?", buyer);
-        long orderId = ((Number) row.get("order_id")).longValue();
-        LocalDateTime deadline = (LocalDateTime) row.get("expires_at");
-        UUID orderCode = tx.execute(s -> orders.findById(orderId).orElseThrow().getOrderCode());
-        long paymentId = tx.execute(s -> {
-            Payment payment = Payment.of(orderId, 20000, UUID.randomUUID().toString(), UUID.randomUUID().toString(),
-                    LocalDateTime.now(clock), deadline.plusMinutes(1));
-            payment.startApproval(UUID.randomUUID().toString());
-            return payments.saveAndFlush(payment).getId();
-        });
-
-        // when
-        var error = assertThrows(BusinessException.class, () -> cancelOrderUseCase.execute(new CancelOrderCommand(buyer, orderCode)));
-        // then
-        assertEquals(HttpStatus.CONFLICT, error.getErrorCode().getStatus());
-        tx.executeWithoutResult(s -> {
-            assertEquals("READY", jdbc.queryForObject("select order_status from orders where order_id=?", String.class, orderId));
-            assertEquals("IN_PROGRESS", jdbc.queryForObject("select payment_status from payment where payment_id=?", String.class, paymentId));
-            assertEquals("RESERVED", jdbc.queryForObject("select inventory_reservation_status from inventory_reservation where order_id=?", String.class, orderId));
-        });
-
-        // when
-        tx.executeWithoutResult(s -> {
-            prepareOrderPaymentResultApi.execute(new PrepareOrderPaymentResultReq(orderId));
-            payments.findById(paymentId).orElseThrow().abort();
-            assertTrue(applyOrderPaymentResultApi.execute(new ApplyOrderPaymentResultReq(orderId, Outcome.CANCELLED, 20000, LocalDateTime.now(clock))).changed());
-            releaseInventoryReservationApi.execute(new ReleaseInventoryReservationReq(orderId));
-        });
-        // then
-        tx.executeWithoutResult(s -> {
-            assertEquals("CANCELLED", jdbc.queryForObject("select order_status from orders where order_id=?", String.class, orderId));
-            assertEquals("ABORTED", jdbc.queryForObject("select payment_status from payment where payment_id=?", String.class, paymentId));
-            assertEquals("RELEASED", jdbc.queryForObject("select inventory_reservation_status from inventory_reservation where order_id=?", String.class, orderId));
-        });
-    }
-
     @Test
     @DisplayName("결과 반영 API는 호출자 트랜잭션이 없으면 거절한다")
     void requiresCallerTransaction() {
@@ -288,57 +311,22 @@ class OrderPaymentApiIntegrationTest {
     }
 
 
-    @Autowired GetPaymentOrderApi get;
-    @Autowired MarkOrderPaidApi pay;
     @Autowired CancelOrderByPaymentApi cancel;
     @Autowired ExpireOrderByPaymentApi expire;
 
     @Test
-    @DisplayName("상위 트랜잭션이 실패하면 결제 완료 취소 만료가 각각 롤백된다")
+    @DisplayName("상위 트랜잭션이 실패하면 취소 만료가 각각 롤백된다")
     void transitionsRollbackWithCaller() {
         // given
         var tx = new TransactionTemplate(transactionManager);
         var now = LocalDateTime.of(2026, 1, 1, 0, 0);
         Long id = tx.execute(s -> orders.save(Order.of(UUID.randomUUID(), 10L, List.of(OrderItem.of(1L, "상품", null, 10000, 1)), now, now.plusMinutes(10))).getId());
-        List<Runnable> changes = List.of(() -> pay.execute(new MarkOrderPaidReq(id)), () -> cancel.execute(new CancelOrderByPaymentReq(id)), () -> expire.execute(new ExpireOrderByPaymentReq(id, now.plusMinutes(10))));
+        List<Runnable> changes = List.of(() -> cancel.execute(new CancelOrderByPaymentReq(id)), () -> expire.execute(new ExpireOrderByPaymentReq(id, now.plusMinutes(10))));
         // when & then
         for (Runnable change : changes) {
-            assertThrows(IllegalStateException.class, () -> tx.executeWithoutResult(s -> { change.run(); throw new IllegalStateException(); }));
-            assertEquals(OrderStatus.READY, tx.execute(s -> orders.findById(id).orElseThrow().getStatus()));
+            assertThrows(IllegalStateException.class, () -> tx.executeWithoutResult(s -> { change.run(); orders.flush(); throw new IllegalStateException(); }));
+            assertEquals(OrderStatus.ACCEPTED, tx.execute(s -> orders.findById(id).orElseThrow().getStatus()));
         }
     }
 
-    @Test
-    @DisplayName("조회가 획득한 주문 잠금은 호출자 트랜잭션 종료까지 다른 변경을 대기시킨다")
-    void lockHeldUntilCallerCompletes() throws Exception {
-        // given
-        var tx = new TransactionTemplate(transactionManager);
-        var now = LocalDateTime.of(2026, 1, 1, 0, 0);
-        Long id = tx.execute(s -> orders.save(Order.of(UUID.randomUUID(), 10L, List.of(OrderItem.of(1L, "상품", null, 10000, 1)), now, now.plusMinutes(10))).getId());
-        var locked = new CountDownLatch(1);
-        var release = new CountDownLatch(1);
-        var started = new CountDownLatch(1);
-        var executor = Executors.newFixedThreadPool(2);
-        try {
-            var first = executor.submit(() -> tx.executeWithoutResult(s -> {
-                get.execute(new GetPaymentOrderReq(id));
-                locked.countDown();
-                try { if (!release.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("timeout"); }
-                catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException(e); }
-            }));
-            assertTrue(locked.await(10, TimeUnit.SECONDS));
-            // when
-            var second = executor.submit(() -> { started.countDown(); pay.execute(new MarkOrderPaidReq(id)); });
-            assertTrue(started.await(10, TimeUnit.SECONDS));
-            // then
-            assertThrows(TimeoutException.class, () -> second.get(300, TimeUnit.MILLISECONDS));
-            release.countDown();
-            first.get(10, TimeUnit.SECONDS);
-            second.get(10, TimeUnit.SECONDS);
-            assertEquals(OrderStatus.PAID, tx.execute(s -> orders.findById(id).orElseThrow().getStatus()));
-        } finally {
-            release.countDown();
-            executor.shutdownNow();
-        }
-    }
 }

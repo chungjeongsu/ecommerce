@@ -16,7 +16,7 @@ import com.ecommerce.project.inventory.api.request.ConfirmInventoryReservationRe
 import com.ecommerce.project.inventory.api.request.ReserveInventoryReq;
 import com.ecommerce.project.inventory.internal.application.ReserveInventoryApiImpl;
 import com.ecommerce.project.inventory.internal.application.ReserveInventoryUseCaseImpl;
-import com.ecommerce.project.product.api.GetOrderableVariantApi;
+import com.ecommerce.project.product.api.LockProductVariantsApi;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import com.ecommerce.project.inventory.internal.application.ConfirmInventoryReservationApiImpl;
 import com.ecommerce.project.inventory.internal.domain.Inventory;
@@ -46,10 +46,20 @@ class ReleaseInventoryReservationApiIntegrationTest {
     @Autowired com.ecommerce.project.inventory.api.ReleaseInventoryReservationApi releaseApi;
     @Autowired PlatformTransactionManager transactionManager;
     @Autowired ReserveInventoryApiImpl reserveApi;
-    @MockitoBean GetOrderableVariantApi orderableVariantApi;
+    @MockitoBean LockProductVariantsApi orderableVariantApi;
     @MockitoBean AuthorizeSellerApi authorizeSellerApi;
     @MockitoBean GetInventoryVariantApi inventoryVariantApi;
     @Autowired UpdateInventoryUseCase updateUseCase;
+
+    @org.junit.jupiter.api.BeforeEach
+    void productsExist() {
+        org.mockito.Mockito.when(orderableVariantApi.execute(org.mockito.ArgumentMatchers.any())).thenAnswer(call -> {
+            com.ecommerce.project.product.api.request.LockProductVariantsReq req = call.getArgument(0);
+            return new com.ecommerce.project.product.api.response.LockProductVariantsRes(req.variantIds().stream().map(id ->
+                    new com.ecommerce.project.product.api.response.LockProductVariantsRes.VariantInfo(
+                            id, 1L, 1L, false, false, 100, "Item", java.util.List.of())).toList());
+        });
+    }
 
     @Test
     @DisplayName("여러 재고의 예약을 해제하면 총 수량을 보존하고 마지막 예약의 마감을 완료한다")
@@ -58,10 +68,12 @@ class ReleaseInventoryReservationApiIntegrationTest {
         var tx = new TransactionTemplate(transactionManager);
         tx.executeWithoutResult(s -> {
             Inventory first = Inventory.of(90601L, 10);
+            first.resume();
             first.reserve(906L, 9061L, 3);
             first.startClosing();
             repository.saveAndFlush(first);
             Inventory second = Inventory.of(90602L, 8);
+            second.resume();
             second.reserve(906L, 9062L, 2);
             repository.saveAndFlush(second);
         });
@@ -74,6 +86,8 @@ class ReleaseInventoryReservationApiIntegrationTest {
             tx.executeWithoutResult(s -> {
                 var inventories = repository.findAllByOrderIdForUpdateOrderById(906L);
                 assertEquals(10, inventories.get(0).getTotalQuantity());
+                assertEquals(10, inventories.get(0).getAvailableQuantity());
+                assertEquals(0, inventories.get(0).getAllocatedQuantity());
                 assertEquals(com.ecommerce.project.inventory.internal.domain.InventoryStatus.CLOSED, inventories.get(0).getStatus());
                 assertEquals(8, inventories.get(1).getTotalQuantity());
                 assertTrue(inventories.stream().allMatch(inv -> inv.getReservations().getFirst().getStatus() == InventoryReservationStatus.RELEASED));
@@ -90,9 +104,11 @@ class ReleaseInventoryReservationApiIntegrationTest {
         var tx = new TransactionTemplate(transactionManager);
         tx.executeWithoutResult(s -> {
             Inventory first = Inventory.of(90001L, 10);
+            first.resume();
             first.reserve(900L, 9001L, 3);
             repository.saveAndFlush(first);
             Inventory second = Inventory.of(90002L, 10);
+            second.resume();
             var reservation = second.reserve(900L, 9002L, 2);
             second.confirmReservation(reservation);
             repository.saveAndFlush(second);
@@ -117,6 +133,7 @@ class ReleaseInventoryReservationApiIntegrationTest {
         var tx = new TransactionTemplate(transactionManager);
         tx.executeWithoutResult(s -> {
             Inventory inventory = Inventory.of(90005L, 10);
+            inventory.resume();
             inventory.reserve(904L, 9041L, 3);
             repository.saveAndFlush(inventory);
         });

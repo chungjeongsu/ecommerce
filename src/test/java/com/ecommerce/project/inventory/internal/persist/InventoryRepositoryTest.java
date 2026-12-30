@@ -64,14 +64,16 @@ class InventoryRepositoryTest {
         assertEquals(savedInventory.getId(), foundInventory.getId());
         assertEquals(1L, foundInventory.getVariantId());
         assertEquals(10, foundInventory.getTotalQuantity());
-        assertEquals(InventoryStatus.ACTIVE, foundInventory.getStatus());
+        assertEquals(InventoryStatus.CLOSED, foundInventory.getStatus());
     }
 
     @Test
     @DisplayName("같은 Variant의 Inventory를 두 번 저장할 수 없다")
     void variant_id_is_unique() {
         // given
-        inventoryRepository.saveAndFlush(Inventory.of(2L, 10));
+        Inventory preparedInventory = Inventory.of(2L, 10);
+        preparedInventory.resume();
+        inventoryRepository.saveAndFlush(preparedInventory);
 
         // when & then
         assertThrows(DataIntegrityViolationException.class,
@@ -83,6 +85,7 @@ class InventoryRepositoryTest {
     void reservation_order_id_is_unique_per_inventory() {
         // given
         Inventory inventory = Inventory.of(22L, 10);
+        inventory.resume();
         inventory.reserve(220L, 221L, 1);
         Inventory savedInventory = inventoryRepository.saveAndFlush(inventory);
 
@@ -149,6 +152,7 @@ class InventoryRepositoryTest {
     void lock_query_initializes_reservations() {
         // given
         Inventory inventory = inventoryRepository.save(Inventory.of(31L, 10));
+        inventory.resume();
         inventory.reserve(301L, 3011L, 3);
         entityManager.flush();
         entityManager.clear();
@@ -166,6 +170,7 @@ class InventoryRepositoryTest {
     void lock_query_preserves_initialized_collection_and_uncommitted_changes() {
         // given
         Inventory inventory = inventoryRepository.save(Inventory.of(32L, 10));
+        inventory.resume();
         inventory.reserve(302L, 3021L, 2);
         entityManager.flush();
         entityManager.clear();
@@ -178,10 +183,18 @@ class InventoryRepositoryTest {
         Inventory locked = inventoryRepository.findAllByVariantIdInForUpdateOrderById(List.of(32L)).getFirst();
 
         // then
-        assertTrue(managed == locked);
+        // An unlocked snapshot may be replaced; pending aggregate changes must survive it.
+        assertEquals(managed.getId(), locked.getId());
+        assertTrue(entityManager.contains(locked));
         assertEquals(12, locked.getTotalQuantity());
         assertEquals(5, locked.getReservedQuantity());
         assertEquals(2, locked.getReservations().size());
+        locked.changeTotalQuantity(13);
+        entityManager.flush();
+        entityManager.clear();
+        Inventory reloaded = inventoryRepository.findByVariantId(32L).orElseThrow();
+        assertEquals(13, reloaded.getTotalQuantity());
+        assertEquals(5, reloaded.getReservedQuantity());
     }
 
     @Test
@@ -189,7 +202,9 @@ class InventoryRepositoryTest {
     void locks_inventories_in_id_order() {
         // given
         Inventory firstInventory = inventoryRepository.saveAndFlush(Inventory.of(23L, 10));
+        firstInventory.resume();
         Inventory secondInventory = inventoryRepository.saveAndFlush(Inventory.of(24L, 10));
+        secondInventory.resume();
 
         // when
         List<Inventory> inventories = inventoryRepository.findAllByVariantIdInForUpdateOrderById(
@@ -206,7 +221,11 @@ class InventoryRepositoryTest {
     void concurrent_reservation_prevents_total_quantity_below_reservations() throws Exception {
         // given
         new TransactionTemplate(transactionManager)
-                .executeWithoutResult(status -> inventoryRepository.saveAndFlush(Inventory.of(3L, 10)));
+                .executeWithoutResult(status -> {
+                    Inventory preparedInventory = Inventory.of(3L, 10);
+                    preparedInventory.resume();
+                    inventoryRepository.saveAndFlush(preparedInventory);
+                });
         try {
             CountDownLatch reservationSaved = new CountDownLatch(1);
             CountDownLatch commitReservation = new CountDownLatch(1);
@@ -270,7 +289,11 @@ class InventoryRepositoryTest {
     void concurrent_reservations_do_not_exceed_total_quantity() throws Exception {
         // given
         new TransactionTemplate(transactionManager)
-                .executeWithoutResult(status -> inventoryRepository.saveAndFlush(Inventory.of(4L, 6)));
+                .executeWithoutResult(status -> {
+                    Inventory preparedInventory = Inventory.of(4L, 6);
+                    preparedInventory.resume();
+                    inventoryRepository.saveAndFlush(preparedInventory);
+                });
         CountDownLatch firstReservationSaved = new CountDownLatch(1);
         CountDownLatch commitFirstReservation = new CountDownLatch(1);
         AtomicReference<Throwable> secondReservationFailure = new AtomicReference<>();

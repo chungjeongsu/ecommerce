@@ -1,6 +1,9 @@
 package com.ecommerce.project.payment.internal.application;
 
 import com.ecommerce.project.global.exception.BusinessException;
+import com.ecommerce.project.inventory.api.GetOrderReservationStatusApi;
+import com.ecommerce.project.inventory.api.request.GetOrderReservationStatusReq;
+
 import com.ecommerce.project.order.api.GetPaymentOrderApi;
 import com.ecommerce.project.order.api.request.GetPaymentOrderReq;
 import com.ecommerce.project.order.api.response.GetPaymentOrderRes;
@@ -33,6 +36,7 @@ public class RetryPaymentUseCaseImpl implements RetryPaymentUseCase {
     private final GetPaymentOrderApi orders;
     private final PaymentRepository payments;
     private final Clock clock;
+    private final GetOrderReservationStatusApi reservations;
 
     @Override
     @Transactional
@@ -48,6 +52,10 @@ public class RetryPaymentUseCaseImpl implements RetryPaymentUseCase {
         var now = LocalDateTime.now(clock);
         ensureRetryAllowed(original, siblings, order, now);
         var payment = saveNewPayment(order, now);
+        if (!reservations.execute(new GetOrderReservationStatusReq(order.orderId(), order.items().stream()
+                .map(item -> new GetOrderReservationStatusReq.Item(item.orderItemId(), item.variantId(), item.quantity())).toList())).reserved()) {
+            throw new BusinessException(PaymentException.CONFLICT);
+        }
         return new RetryPaymentResult(payment.getId(), payment.getPgOrderId(),
                 payment.getAmount(), payment.getExpiresAt());
     }
@@ -71,9 +79,8 @@ public class RetryPaymentUseCaseImpl implements RetryPaymentUseCase {
 
     private void ensureRetryAllowed(Payment original, List<Payment> siblings,
             GetPaymentOrderRes order, LocalDateTime now) {
-        // READY 주문은 모든 항목의 RESERVED 유지를 보장한다(ORD-UC-028).
         if ((original.getStatus() != PaymentStatus.EXPIRED && original.getStatus() != PaymentStatus.ABORTED)
-                || order.status() != PaymentOrderStatus.READY || !order.expiresAt().isAfter(now)
+                || order.status() != PaymentOrderStatus.ACCEPTED || !order.expiresAt().isAfter(now)
                 || siblings.stream().anyMatch(this::preventsRetry)) {
             throw new BusinessException(PaymentException.CONFLICT);
         }

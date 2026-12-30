@@ -35,29 +35,10 @@ class OrderPaymentApiTest {
         assertEquals(now.plusMinutes(10), result.expiresAt());
         assertEquals(30000, result.totalAmount());
         assertEquals(10L, result.buyerId());
-        assertEquals(PaymentOrderStatus.READY, result.status());
-        assertEquals(OrderStatus.READY, order.getStatus());
+        assertEquals(PaymentOrderStatus.ACCEPTED, result.status());
+        assertEquals(OrderStatus.ACCEPTED, order.getStatus());
     }
 
-    @Test
-    @DisplayName("결제 완료 후 반복 상태 변경은 거부된다")
-    void paidOrderRejectsRepeatedTransition() {
-        // given
-        var repository = mock(OrderRepository.class);
-        var now = LocalDateTime.of(2026, 1, 1, 0, 0);
-        var order = Order.of(UUID.randomUUID(), 10L, List.of(OrderItem.of(1L, "상품", "옵션", 10000, 1)), now, now.plusMinutes(10));
-        ReflectionTestUtils.setField(order, "id", 1L);
-        when(repository.findByIdForUpdate(1L)).thenReturn(Optional.of(order));
-        var api = new MarkOrderPaidApiImpl(repository);
-        // when
-        var result = api.execute(new MarkOrderPaidReq(1L));
-        // then
-        assertEquals(1L, result.orderId());
-        assertEquals(PaymentOrderStatus.PAID, result.status());
-        assertEquals(OrderStatus.PAID, order.getStatus());
-        assertThrows(BusinessException.class, () -> api.execute(new MarkOrderPaidReq(1L)));
-        assertThrows(BusinessException.class, () -> new CancelOrderByPaymentApiImpl(repository).execute(new CancelOrderByPaymentReq(1L)));
-    }
 
     @Test
     @DisplayName("준비 상태 주문을 결제 실패로 취소한다")
@@ -110,11 +91,10 @@ class OrderPaymentApiTest {
     void getsNonReadyOrders() {
         // given
         var now = LocalDateTime.of(2026, 1, 1, 0, 0);
-        for (var status : List.of(PaymentOrderStatus.PAID, PaymentOrderStatus.CANCELLED, PaymentOrderStatus.EXPIRED)) {
+        for (var status : List.of(PaymentOrderStatus.CANCELLED, PaymentOrderStatus.EXPIRED)) {
             var repository = mock(OrderRepository.class);
             var order = Order.of(UUID.randomUUID(), 10L, List.of(OrderItem.of(1L, "상품", "옵션", 10000, 2)), now, now.plusMinutes(10));
             switch (status) {
-                case PAID -> order.pay();
                 case CANCELLED -> order.cancel();
                 case EXPIRED -> order.expire(now.plusMinutes(10));
                 default -> throw new AssertionError(status);
@@ -128,38 +108,16 @@ class OrderPaymentApiTest {
         }
     }
 
-    @Test
-    @DisplayName("변경 API는 잘못된 요청과 존재하지 않는 주문을 거부한다")
-    void changesRejectInvalidAndMissingOrders() {
-        // given
-        var repository = mock(OrderRepository.class);
-        var paid = new MarkOrderPaidApiImpl(repository);
-        var cancel = new CancelOrderByPaymentApiImpl(repository);
-        var expire = new ExpireOrderByPaymentApiImpl(repository);
-        var now = LocalDateTime.of(2026, 1, 1, 0, 0);
-        // when & then
-        assertThrows(IllegalArgumentException.class, () -> paid.execute(null));
-        assertThrows(IllegalArgumentException.class, () -> paid.execute(new MarkOrderPaidReq(0L)));
-        assertThrows(IllegalArgumentException.class, () -> cancel.execute(null));
-        assertThrows(IllegalArgumentException.class, () -> cancel.execute(new CancelOrderByPaymentReq(0L)));
-        assertThrows(IllegalArgumentException.class, () -> expire.execute(null));
-        assertThrows(IllegalArgumentException.class, () -> expire.execute(new ExpireOrderByPaymentReq(0L, now)));
-        assertThrows(IllegalArgumentException.class, () -> expire.execute(new ExpireOrderByPaymentReq(1L, null)));
-        assertEquals(com.ecommerce.project.order.internal.exception.OrderException.ORDER_NOT_FOUND, assertThrows(BusinessException.class, () -> paid.execute(new MarkOrderPaidReq(1L))).getErrorCode());
-        assertEquals(com.ecommerce.project.order.internal.exception.OrderException.ORDER_NOT_FOUND, assertThrows(BusinessException.class, () -> cancel.execute(new CancelOrderByPaymentReq(1L))).getErrorCode());
-        assertEquals(com.ecommerce.project.order.internal.exception.OrderException.ORDER_NOT_FOUND, assertThrows(BusinessException.class, () -> expire.execute(new ExpireOrderByPaymentReq(1L, now))).getErrorCode());
-    }
 
     @Test
     @DisplayName("준비 상태가 아닌 주문의 취소와 만료는 거부하고 상태를 유지한다")
     void nonReadyOrdersRejectCancellationAndExpiration() {
         // given
         var now = LocalDateTime.of(2026, 1, 1, 0, 0);
-        for (var status : List.of(PaymentOrderStatus.PAID, PaymentOrderStatus.CANCELLED, PaymentOrderStatus.EXPIRED)) {
+        for (var status : List.of(PaymentOrderStatus.CANCELLED, PaymentOrderStatus.EXPIRED)) {
             var repository = mock(OrderRepository.class);
             var order = Order.of(UUID.randomUUID(), 10L, List.of(OrderItem.of(1L, "상품", "옵션", 10000, 1)), now, now.plusMinutes(10));
             switch (status) {
-                case PAID -> order.pay();
                 case CANCELLED -> order.cancel();
                 case EXPIRED -> order.expire(now.plusMinutes(10));
                 default -> throw new AssertionError(status);
@@ -172,23 +130,6 @@ class OrderPaymentApiTest {
         }
     }
 
-    @Test
-    @DisplayName("취소 또는 만료된 주문은 결제 완료를 거부하고 상태를 유지한다")
-    void terminatedOrdersRejectPayment() {
-        // given
-        var now = LocalDateTime.of(2026, 1, 1, 0, 0);
-        for (var status : List.of(OrderStatus.CANCELLED, OrderStatus.EXPIRED)) {
-            var repository = mock(OrderRepository.class);
-            var order = Order.of(UUID.randomUUID(), 10L, List.of(OrderItem.of(1L, "상품", "옵션", 10000, 1)), now, now.plusMinutes(10));
-            if (status == OrderStatus.CANCELLED) order.cancel();
-            else order.expire(now.plusMinutes(10));
-            when(repository.findByIdForUpdate(1L)).thenReturn(Optional.of(order));
-            // when & then
-            var exception = assertThrows(BusinessException.class, () -> new MarkOrderPaidApiImpl(repository).execute(new MarkOrderPaidReq(1L)));
-            assertEquals(com.ecommerce.project.order.internal.exception.OrderException.ORDER_STATE_CONFLICT, exception.getErrorCode());
-            assertEquals(status, order.getStatus());
-        }
-    }
 
     @Test
     @DisplayName("주문은 기한 직후에도 만료할 수 있다")
@@ -203,4 +144,22 @@ class OrderPaymentApiTest {
         // then
         assertEquals(PaymentOrderStatus.EXPIRED, result.status());
     }
+    @Test
+    @DisplayName("변경 API는 잘못된 요청과 존재하지 않는 주문을 거부한다")
+    void changesRejectInvalidAndMissingOrders() {
+        // given
+        var repository = mock(OrderRepository.class);
+        var cancel = new CancelOrderByPaymentApiImpl(repository);
+        var expire = new ExpireOrderByPaymentApiImpl(repository);
+        var now = LocalDateTime.of(2026, 1, 1, 0, 0);
+        // when & then
+        assertThrows(IllegalArgumentException.class, () -> cancel.execute(null));
+        assertThrows(IllegalArgumentException.class, () -> cancel.execute(new CancelOrderByPaymentReq(0L)));
+        assertThrows(IllegalArgumentException.class, () -> expire.execute(null));
+        assertThrows(IllegalArgumentException.class, () -> expire.execute(new ExpireOrderByPaymentReq(0L, now)));
+        assertThrows(IllegalArgumentException.class, () -> expire.execute(new ExpireOrderByPaymentReq(1L, null)));
+        assertEquals(com.ecommerce.project.order.internal.exception.OrderException.ORDER_NOT_FOUND, assertThrows(BusinessException.class, () -> cancel.execute(new CancelOrderByPaymentReq(1L))).getErrorCode());
+        assertEquals(com.ecommerce.project.order.internal.exception.OrderException.ORDER_NOT_FOUND, assertThrows(BusinessException.class, () -> expire.execute(new ExpireOrderByPaymentReq(1L, now))).getErrorCode());
+    }
+
 }

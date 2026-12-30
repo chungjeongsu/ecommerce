@@ -48,6 +48,65 @@ class CreateOrderApiIntegrationTest {
     @Autowired Clock clock;
 
     @Test
+    @DisplayName("가격이 일치해도 판매 중지 재고는 부족 목록과 구분된 409로 거절한다")
+    void rejectsClosedInventory() throws Exception {
+        // given
+        long buyer = buyer();
+        long id = variant("중지상품", 5);
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            inventories.findByVariantIdForUpdate(id).orElseThrow().startClosingAndCloseIfFinished();
+        });
+        var before = counts();
+        // when & then
+        mvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON).content(
+                "{\"buyerId\":" + buyer + ",\"items\":[{\"variantId\":" + id + ",\"quantity\":1,\"expectedUnitPrice\":10000}]}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").isNotEmpty())
+                .andExpect(jsonPath("$.shortages").doesNotExist());
+        assertEquals(before, counts());
+    }
+
+    @Test
+    @DisplayName("단가 누락과 음수는 400이며 두 번째 가격 불일치는 주문과 예약 없이 409다")
+    void rejectsInvalidAndChangedPrices() throws Exception {
+        // given
+        long buyer = buyer();
+        long first = variant("첫상품", 5);
+        long second = variant("둘상품", 5);
+        var before = counts();
+        // when & then
+        for (String price : List.of("", ",\"expectedUnitPrice\":-1")) {
+            mvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON).content(
+                    "{\"buyerId\":" + buyer + ",\"items\":[{\"variantId\":" + first + ",\"quantity\":1" + price + "}]}"))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON).content(
+                "{\"buyerId\":" + buyer + ",\"items\":[{\"variantId\":" + first + ",\"quantity\":1,\"expectedUnitPrice\":10000},{\"variantId\":" + second + ",\"quantity\":1,\"expectedUnitPrice\":9999}]}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("상품 가격이 변경되었습니다."))
+                .andExpect(jsonPath("$.shortages").doesNotExist());
+        assertEquals(before, counts());
+        verify(reserveInventory, never()).execute(any());
+    }
+
+    @Test
+    @DisplayName("0원 가격이 일치하면 서버 스냅샷과 예약을 생성한다")
+    void acceptsZeroPrice() throws Exception {
+        // given
+        long buyer = buyer();
+        long id = variant("무료상품", 5);
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            var product = products.findByVariantIdForChange(id).orElseThrow();
+            product.changeVariantPrice(product.getVariants().getFirst(), 0);
+        });
+        // when
+        order(buyer, "{\"variantId\":" + id + ",\"quantity\":1,\"expectedUnitPrice\":0}");
+        // then
+        assertEquals(0, jdbc.queryForObject("select unit_price from order_item where variant_id=?", Integer.class, id));
+        assertEquals(1, jdbc.queryForObject("select count(*) from inventory_reservation", Integer.class));
+    }
+
+    @Test
     @DisplayName("같은 상품을 반복 주문해도 각 주문은 생성 당시의 상품 정보를 보존한다")
     void repeatOrdersPreserveSnapshots() throws Exception {
         // given
@@ -55,13 +114,13 @@ class CreateOrderApiIntegrationTest {
         long variant = variant("기존상품", 10);
         LocalDateTime before = LocalDateTime.now(clock).minusSeconds(1);
         // when
-        String first = order(buyer, "{\"variantId\":" + variant + ",\"quantity\":2}");
+        String first = order(buyer, "{\"variantId\":" + variant + ",\"expectedUnitPrice\":10000,\"quantity\":2}");
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             Product product = products.findAll().stream().filter(p -> p.getVariants().stream().anyMatch(v -> v.getId().equals(variant))).findFirst().orElseThrow();
             product.changeName("변경상품");
             product.changeVariantPrice(product.getVariants().get(0), 15000);
         });
-        String second = order(buyer, "{\"variantId\":" + variant + ",\"quantity\":3}");
+        String second = order(buyer, "{\"variantId\":" + variant + ",\"expectedUnitPrice\":15000,\"quantity\":3}");
         LocalDateTime after = LocalDateTime.now(clock).plusSeconds(1);
         // then
         assertNotEquals(first, second);
@@ -69,7 +128,7 @@ class CreateOrderApiIntegrationTest {
         assertEquals(2, rows.size());
         for (int index = 0; index < 2; index++) {
             var row = rows.get(index);
-            assertEquals("READY", row.get("order_status"));
+            assertEquals("ACCEPTED", row.get("order_status"));
             assertEquals(index == 0 ? "기존상품" : "변경상품", row.get("product_name"));
             long price = ((Number) row.get("unit_price")).longValue();
             int quantity = ((Number) row.get("quantity")).intValue();
@@ -95,7 +154,7 @@ class CreateOrderApiIntegrationTest {
         long second = variant("부족상품이", 2);
         List<Integer> before = counts();
         // when & then
-        mvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON).content(("{\"buyerId\":%d,\"items\":[{\"variantId\":%d,\"quantity\":3},{\"variantId\":%d,\"quantity\":4}]}").formatted(buyer, first, second)))
+        mvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON).content(("{\"buyerId\":%d,\"items\":[{\"variantId\":%d,\"expectedUnitPrice\":10000,\"quantity\":3},{\"variantId\":%d,\"expectedUnitPrice\":10000,\"quantity\":4}]}").formatted(buyer, first, second)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.shortages.length()").value(2))
                 .andExpect(jsonPath("$.shortages[?(@.variantId == %d)].availableQuantity", first).value(org.hamcrest.Matchers.contains(1)))
@@ -121,7 +180,7 @@ class CreateOrderApiIntegrationTest {
         try {
             // when & then
             mvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON)
-                    .content(("{\"buyerId\":%d,\"items\":[{\"variantId\":%d,\"quantity\":2}]}").formatted(buyer, id)))
+                    .content(("{\"buyerId\":%d,\"items\":[{\"variantId\":%d,\"expectedUnitPrice\":10000,\"quantity\":2}]}").formatted(buyer, id)))
                     .andExpect(status().isInternalServerError())
                     .andExpect(jsonPath("$.message").value("예상하지 못한 서버 오류가 발생했습니다."));
             new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
@@ -146,22 +205,20 @@ class CreateOrderApiIntegrationTest {
         var ready = new CountDownLatch(2);
         var start = new CountDownLatch(1);
         ReserveInventoryApi target = AopTestUtils.getUltimateTargetObject(reserveInventory);
-        doAnswer(invocation -> {
-            ready.countDown();
-            if (!ready.await(30, TimeUnit.SECONDS)) throw new AssertionError("예약 단계 대기 실패");
-            return invocation.callRealMethod();
-        }).when(target).execute(any());
+
         var executor = Executors.newFixedThreadPool(2);
         try {
             Callable<Integer> request = () -> {
-                start.await();
+                ready.countDown();
+                assertTrue(start.await(30, TimeUnit.SECONDS));
                 return mvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON)
-                        .content(("{\"buyerId\":%d,\"items\":[{\"variantId\":%d,\"quantity\":1}]}").formatted(buyer, id)))
+                        .content(("{\"buyerId\":%d,\"items\":[{\"variantId\":%d,\"expectedUnitPrice\":10000,\"quantity\":1}]}").formatted(buyer, id)))
                         .andReturn().getResponse().getStatus();
             };
             var first = executor.submit(request);
             var second = executor.submit(request);
             // when
+            assertTrue(ready.await(30, TimeUnit.SECONDS));
             start.countDown();
             var results = List.of(first.get(), second.get());
             // then
@@ -169,7 +226,7 @@ class CreateOrderApiIntegrationTest {
             assertEquals(1, results.stream().filter(code -> code == 409).count());
             new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
                 var after = counts();
-                for (int i = 0; i < 3; i++) assertEquals(before.get(i) + 1, after.get(i));
+                for (int i = 0; i < 2; i++) assertEquals(before.get(i) + 1, after.get(i));
                 Inventory inventory = inventories.findByVariantId(id).orElseThrow();
                 assertEquals(1, inventory.getReservedQuantity());
                 assertEquals(0, inventory.getAvailableQuantity());
@@ -204,10 +261,11 @@ class CreateOrderApiIntegrationTest {
         return new TransactionTemplate(transactionManager).execute(status -> {
             Product product = Product.of(1L, name, null);
             var variant = product.addVariant(10000, List.of());
-            product.activateVariant(variant);
-            product.changeStatus(ProductStatus.ON_SALE);
+
             products.saveAndFlush(product);
-            inventories.saveAndFlush(Inventory.of(variant.getId(), quantity));
+            var preparedInventory = Inventory.of(variant.getId(), quantity);
+            preparedInventory.resume();
+            inventories.saveAndFlush(preparedInventory);
             return variant.getId();
         });
     }

@@ -86,7 +86,7 @@ class CancelOrderApiIntegrationTest {
         assertEquals(404, request(UUID.randomUUID().toString(), "{\"buyerId\":" + fixture.buyer() + "}"));
         for (String body : List.of("{}", "{\"buyerId\":0}", "{\"buyerId\":-1}")) assertEquals(400, request(fixture.order().orderCode().toString(), body));
         assertEquals(400, request("bad", "{\"buyerId\":1}"));
-        assertState(fixture, "READY", "RESERVED");
+        assertState(fixture, "ACCEPTED", "RESERVED");
     }
     @Test @DisplayName("결제 진행 중에는 HTTP 취소가 차단된다")
     void rejectsPayment() throws Exception {
@@ -101,7 +101,7 @@ class CancelOrderApiIntegrationTest {
         });
         // when & then
         assertEquals(409, request(fixture, fixture.buyer()));
-        assertState(fixture, "READY", "RESERVED");
+        assertState(fixture, "ACCEPTED", "RESERVED");
     }
     @Test @DisplayName("HTTP 취소 중 예약 해제 후 예외가 발생하면 전체 롤백된다")
     void rollsBack() throws Exception {
@@ -111,7 +111,7 @@ class CancelOrderApiIntegrationTest {
                 .when((ReleaseInventoryReservationApi) AopTestUtils.getUltimateTargetObject(release)).execute(any());
         // when & then
         assertEquals(500, request(fixture, fixture.buyer()));
-        assertState(fixture, "READY", "RESERVED");
+        assertState(fixture, "ACCEPTED", "RESERVED");
     }
 
     private record Fixture(long buyer, CreateOrderSuccessResult order) {}
@@ -121,7 +121,7 @@ class CancelOrderApiIntegrationTest {
         long first = variant();
         long second = variant();
         var result = assertInstanceOf(CreateOrderSuccessResult.class, create.execute(new CreateOrderCommand(buyer,
-                List.of(new CreateOrderCommand.Item(first, 1), new CreateOrderCommand.Item(second, 2)))));
+                List.of(new CreateOrderCommand.Item(first, 1, 10000L), new CreateOrderCommand.Item(second, 2, 10000L)))));
         return new Fixture(buyer, result);
     }
 
@@ -129,10 +129,11 @@ class CancelOrderApiIntegrationTest {
         return new TransactionTemplate(manager).execute(s -> {
             Product product = Product.of(Math.abs(UUID.randomUUID().getMostSignificantBits()), "테스트상품", null);
             var variant = product.addVariant(10000, List.of());
-            product.activateVariant(variant);
-            product.changeStatus(ProductStatus.ON_SALE);
+
             products.saveAndFlush(product);
-            inventories.saveAndFlush(Inventory.of(variant.getId(), 5));
+            var preparedInventory = Inventory.of(variant.getId(), 5);
+            preparedInventory.resume();
+            inventories.saveAndFlush(preparedInventory);
             return variant.getId();
         });
     }

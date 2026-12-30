@@ -8,6 +8,8 @@ import org.springframework.http.HttpStatus;
 @Getter
 @RequiredArgsConstructor
 public enum ProductErrorCode implements ErrorCode {
+    PRODUCT_DELETED(HttpStatus.CONFLICT, "삭제된 상품은 변경할 수 없습니다."),
+    VARIANT_DELETED(HttpStatus.CONFLICT, "삭제된 Variant는 변경할 수 없습니다."),
 
     INVALID_ADD_OPTION_REQUEST(HttpStatus.BAD_REQUEST, "옵션 추가 요청이 올바르지 않습니다."),
     OPTION_CONFLICT(HttpStatus.CONFLICT, "옵션을 추가할 수 없습니다."),

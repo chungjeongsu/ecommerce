@@ -8,8 +8,8 @@ import com.ecommerce.project.inventory.internal.domain.Inventory;
 import com.ecommerce.project.inventory.internal.domain.InventoryStatus;
 import com.ecommerce.project.inventory.internal.exception.InventoryErrorCode;
 import com.ecommerce.project.inventory.internal.persist.InventoryRepository;
-import com.ecommerce.project.product.api.GetInventoryVariantApi;
-import com.ecommerce.project.product.api.request.GetInventoryVariantReq;
+import com.ecommerce.project.product.api.LockProductVariantsApi;
+import com.ecommerce.project.product.api.request.LockProductVariantsReq;
 import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import lombok.RequiredArgsConstructor;
@@ -24,7 +24,7 @@ import org.springframework.validation.annotation.Validated;
 public class ResumeInventoryUseCaseImpl implements ResumeInventoryUseCase {
     private final InventoryRepository inventoryRepository;
     private final AuthorizeSellerApi authorizeSellerApi;
-    private final GetInventoryVariantApi getInventoryVariantApi;
+    private final LockProductVariantsApi lockProductVariantsApi;
 
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -37,11 +37,11 @@ public class ResumeInventoryUseCaseImpl implements ResumeInventoryUseCase {
         if (authorization == null || !authorization.authorized()) {
             throw new BusinessException(InventoryErrorCode.SELLER_NOT_AUTHORIZED);
         }
-        var variant = getInventoryVariantApi.execute(new GetInventoryVariantReq(command.variantId()));
+        var variant = lockProductVariantsApi.execute(new LockProductVariantsReq(java.util.List.of(command.variantId()))).variants().getFirst();
         if (!command.sellerId().equals(variant.sellerId())) {
             throw new BusinessException(InventoryErrorCode.VARIANT_OWNER_MISMATCH);
         }
-        if (!variant.variantActive()) {
+        if (variant.productDeleted() || variant.variantDeleted()) {
             throw new BusinessException(InventoryErrorCode.VARIANT_NOT_ACTIVE);
         }
         Inventory inventory = inventoryRepository.findByVariantIdForUpdate(command.variantId())

@@ -82,7 +82,7 @@ class CancelOrderTransactionIntegrationTest {
         var error = assertThrows(BusinessException.class, () -> cancel.execute(new CancelOrderCommand(fixture.buyer(), fixture.order().orderCode())));
         // then
         assertEquals(HttpStatus.CONFLICT, error.getErrorCode().getStatus());
-        assertState(fixture, "READY", "RESERVED");
+        assertState(fixture, "ACCEPTED", "RESERVED");
     }
 
     @Test
@@ -97,7 +97,7 @@ class CancelOrderTransactionIntegrationTest {
         // when
         assertThrows(IllegalStateException.class, () -> cancel.execute(new CancelOrderCommand(fixture.buyer(), fixture.order().orderCode())));
         // then
-        assertState(fixture, "READY", "RESERVED");
+        assertState(fixture, "ACCEPTED", "RESERVED");
     }
 
     @Test
@@ -123,7 +123,7 @@ class CancelOrderTransactionIntegrationTest {
         long first = variant();
         long second = variant();
         var result = assertInstanceOf(CreateOrderSuccessResult.class, create.execute(new CreateOrderCommand(buyer,
-                List.of(new CreateOrderCommand.Item(first, 1), new CreateOrderCommand.Item(second, 2)))));
+                List.of(new CreateOrderCommand.Item(first, 1, 10000L), new CreateOrderCommand.Item(second, 2, 10000L)))));
         return new Fixture(buyer, result);
     }
 
@@ -131,10 +131,11 @@ class CancelOrderTransactionIntegrationTest {
         return new TransactionTemplate(manager).execute(s -> {
             Product product = Product.of(Math.abs(UUID.randomUUID().getMostSignificantBits()), "테스트상품", null);
             var variant = product.addVariant(10000, List.of());
-            product.activateVariant(variant);
-            product.changeStatus(ProductStatus.ON_SALE);
+
             products.saveAndFlush(product);
-            inventories.saveAndFlush(Inventory.of(variant.getId(), 5));
+            var preparedInventory = Inventory.of(variant.getId(), 5);
+            preparedInventory.resume();
+            inventories.saveAndFlush(preparedInventory);
             return variant.getId();
         });
     }

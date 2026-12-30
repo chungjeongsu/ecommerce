@@ -166,14 +166,15 @@ class PrepareOrderPaymentResultApiIntegrationTest {
         long variant = tx().execute(s -> {
             Product product = Product.of(1L, "테스트상품", null);
             var item = product.addVariant(10000, List.of());
-            product.activateVariant(item);
-            product.changeStatus(ProductStatus.ON_SALE);
+
             products.saveAndFlush(product);
-            inventories.saveAndFlush(Inventory.of(item.getId(), 10));
+            var preparedInventory = Inventory.of(item.getId(), 10);
+            preparedInventory.resume();
+            inventories.saveAndFlush(preparedInventory);
             return item.getId();
         });
         String response = mvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON)
-                .content(("{\"buyerId\":%d,\"items\":[{\"variantId\":%d,\"quantity\":2}]}").formatted(buyer, variant)))
+                .content(("{\"buyerId\":%d,\"items\":[{\"variantId\":%d,\"expectedUnitPrice\":10000,\"quantity\":2}]}").formatted(buyer, variant)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         UUID code = UUID.fromString(JsonPath.read(response, "$.orderCode"));
         var row = jdbc.queryForMap("select order_id, expires_at from orders where buyer_id=?", buyer);

@@ -38,16 +38,18 @@ class ResumeInventoryApiIntegrationTest {
             var other = users.saveAndFlush(User.of("other", UUID.randomUUID() + "@example.com", "$2a$10$" + "a".repeat(53), UserRole.SELLER));
             var product = Product.of(seller.getId(), "Item", null);
             var first = product.addVariant(10000, List.of());
-            product.activateVariant(first);
+
             products.saveAndFlush(product);
             var secondProduct = Product.of(seller.getId(), "Other item", null);
             var second = secondProduct.addVariant(20000, List.of());
-            secondProduct.activateVariant(second);
+
             products.saveAndFlush(secondProduct);
             var closed = Inventory.of(first.getId(), 10);
+            closed.resume();
             closed.startClosingAndCloseIfFinished();
             inventories.saveAndFlush(closed);
             var reserved = Inventory.of(second.getId(), 10);
+            reserved.resume();
             reserved.reserve(101L, 201L, 2);
             reserved.startClosing();
             inventories.saveAndFlush(reserved);
@@ -71,9 +73,10 @@ class ResumeInventoryApiIntegrationTest {
             var buyer = users.saveAndFlush(User.of("buyer", UUID.randomUUID() + "@example.com", "$2a$10$" + "a".repeat(53), UserRole.BUYER));
             var product = Product.of(seller.getId(), "Item", null);
             var variant = product.addVariant(10000, List.of());
-            product.activateVariant(variant);
+
             products.saveAndFlush(product);
             var inventory = Inventory.of(variant.getId(), 10);
+            inventory.resume();
             inventory.startClosingAndCloseIfFinished();
             inventories.saveAndFlush(inventory);
             return new Long[]{buyer.getId(), variant.getId()};

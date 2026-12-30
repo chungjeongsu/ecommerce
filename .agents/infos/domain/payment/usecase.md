@@ -46,7 +46,7 @@ description: Payment 유스케이스의 규칙 및 행위별 적용 규칙을 �
 - [PAY-UC-034] 동일 멱등키의 승인 재호출은 중복 승인을 발생시키지 않아야 한다.
 - [PAY-UC-035] 재호출 결과가 처리 중이면 PG 조회 또는 Webhook으로 최종 결과를 확인한다.
 - [PAY-UC-036] 최종 결과 확인 전 결제를 임의로 실패 처리하지 않는다.
-- [PAY-UC-037] Payment가 `UNKNOWN`인 동안 Order는 `READY`를 유지한다.
+- [PAY-UC-037] Payment가 `UNKNOWN`인 동안 Order는 `ACCEPTED`를 유지한다.
 - [PAY-UC-038] Payment가 `UNKNOWN`인 동안 Inventory의 `RESERVED` 예약은 유지한다.
 - [PAY-UC-039] 승인이 시작되어 결제 상태가 `IN_PROGRESS` 또는 `UNKNOWN`이면 PG 결과를 확인할 때까지 주문 만료와 예약 해제를 보류한다.
 - [PAY-UC-040] Webhook으로 받은 PG 결과도 동일한 Payment 상태 전이 규칙을 사용한다.
@@ -56,7 +56,7 @@ description: Payment 유스케이스의 규칙 및 행위별 적용 규칙을 �
 - [PAY-UC-044] Webhook 수신 시 서명을 검증하고 검증된 이벤트만 기록·처리 대상으로 삼는다.
 
 - [PAY-UC-045] 기존 Payment가 `EXPIRED` 또는 재시도할 수 없는 종료 상태여야 한다.
-- [PAY-UC-046] Order가 `READY` 상태이고 InventoryReservation이 `RESERVED` 상태여야 한다.
+- [PAY-UC-046] Order가 `ACCEPTED` 상태이고 InventoryReservation이 `RESERVED` 상태여야 한다.
 - [PAY-UC-047] 동일한 Order에 `DONE` 상태의 Payment가 없어야 한다.
 - [PAY-UC-048] 기존 Payment를 재사용하지 않고 새로운 Payment를 생성한다.
 - [PAY-UC-049] 새로운 `pgOrderId`와 `pgApprovalIdempotencyKey`를 생성한다.
@@ -71,10 +71,10 @@ description: Payment 유스케이스의 규칙 및 행위별 적용 규칙을 �
 - [PAY-UC-057] PG 조회 결과가 최종 실패(`ABORTED`)이면 일반 승인 실패 흐름과 동일하게 처리한다.
 - [PAY-UC-058] `IN_PROGRESS` 또는 `UNKNOWN` Payment는 PG가 결제 만료를 확인한 경우에만 `EXPIRED`로 전환한다. `READY` Payment의 만료에는 PG 확인을 요구하지 않는다.
 - [PAY-UC-059] PG 결과가 불명확하면 Payment, Order, InventoryReservation 상태를 유지한다.
-- [PAY-UC-060] 주문 기한에 도달하면 Order는 전체 결제 이력을 확인한다. 차단 상태(`IN_PROGRESS`, `UNKNOWN`, `DONE`)가 없으면 주문 만료와 예약 해제를 함께 처리한다. 이때 승인 전 결제는 Payment가 자신의 기한에 따라 별도로 만료한다.
+- [PAY-UC-060] ACCEPTED 주문이 자신의 기한에 도달하면 Order는 전체 결제 이력을 확인한다. 차단 상태(`IN_PROGRESS`, `UNKNOWN`, `DONE`)가 없으면 주문 만료와 예약 해제를 함께 처리한다. 이때 승인 전 결제는 Payment가 자신의 기한에 따라 별도로 만료한다.
 - [PAY-UC-061] Payment, Order, Inventory의 상태 변경은 하나의 트랜잭션으로 처리한다.
 - [PAY-UC-062] 로컬 후속 처리 실패 시 PG가 이미 `DONE`이면 승인 재요청이 아니라 결과 반영 트랜잭션을 재시도한다.
-- [PAY-UC-063] PG 승인 성공 시 Payment를 `DONE`으로 변경한다. 이 성공을 Order에 별도 저장하지 않는다. 현행 예약 확정 규칙에 따라 Inventory 예약을 확정한다.
+- [PAY-UC-063] PG 승인 성공 시 Payment를 `DONE`으로 변경한다. Order는 ACCEPTED를 유지하고 이 성공을 Order에 별도 저장하지 않는다. 현행 예약 확정 규칙에 따라 Inventory 예약을 확정한다.
 - [PAY-UC-064] PG 승인 최종 실패 시 Payment를 `ABORTED`로 변경하고 Order를 `CANCELLED`로 반영한 뒤 Inventory 예약을 해제한다.
 
 ## 행위

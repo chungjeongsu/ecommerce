@@ -22,6 +22,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class CreatePaymentUseCaseImplTest {
+    com.ecommerce.project.inventory.api.GetOrderReservationStatusApi reservations = org.mockito.Mockito.mock(com.ecommerce.project.inventory.api.GetOrderReservationStatusApi.class, invocation -> new com.ecommerce.project.inventory.api.response.GetOrderReservationStatusRes(true));
+
     @Test
     @DisplayName("준비된 본인 주문에 결제를 생성한다")
     void createsPayment() {
@@ -32,12 +34,18 @@ class CreatePaymentUseCaseImplTest {
         var clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
         var expiry = LocalDateTime.of(2026, 1, 1, 1, 0);
         when(buyers.execute(any())).thenReturn(new AuthorizeBuyerRes(true));
-        when(orders.execute(any())).thenReturn(new GetPaymentOrderRes(2L, 1L, 100L, expiry, PaymentOrderStatus.READY));
+        when(orders.execute(any())).thenReturn(new GetPaymentOrderRes(2L, 1L, 100L, expiry, PaymentOrderStatus.ACCEPTED, java.util.List.of(new GetPaymentOrderRes.Item(1L, 2L, 1))));
         when(payments.saveAndFlush(any(Payment.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        var useCase = new CreatePaymentUseCaseImpl(buyers, orders, payments, clock);
+        var useCase = new CreatePaymentUseCaseImpl(buyers, orders, payments, clock, reservations);
         // when
         var result = useCase.execute(new CreatePaymentCommand(1L, 2L, 100L));
         // then
+        var sequence = inOrder(orders, payments, reservations);
+        sequence.verify(orders).execute(any());
+        sequence.verify(payments).findByOrderIdOrderByIdAsc(2L);
+        sequence.verify(payments).saveAndFlush(any());
+        sequence.verify(reservations).execute(new com.ecommerce.project.inventory.api.request.GetOrderReservationStatusReq(2L,
+                java.util.List.of(new com.ecommerce.project.inventory.api.request.GetOrderReservationStatusReq.Item(1L, 2L, 1))));
         assertThat(result.amount()).isEqualTo(100L);
         assertThat(result.expiresAt()).isEqualTo(expiry);
         assertThat(result.pgOrderId()).isNotBlank();
@@ -52,8 +60,8 @@ class CreatePaymentUseCaseImplTest {
         var payments = mock(PaymentRepository.class);
         var clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
         when(buyers.execute(any())).thenReturn(new AuthorizeBuyerRes(true));
-        when(orders.execute(any())).thenReturn(new GetPaymentOrderRes(2L, 1L, 100L, LocalDateTime.of(2026, 1, 1, 1, 0), PaymentOrderStatus.READY));
-        var useCase = new CreatePaymentUseCaseImpl(buyers, orders, payments, clock);
+        when(orders.execute(any())).thenReturn(new GetPaymentOrderRes(2L, 1L, 100L, LocalDateTime.of(2026, 1, 1, 1, 0), PaymentOrderStatus.ACCEPTED, java.util.List.of(new GetPaymentOrderRes.Item(1L, 2L, 1))));
+        var useCase = new CreatePaymentUseCaseImpl(buyers, orders, payments, clock, reservations);
         // when & then
         assertThatThrownBy(() -> useCase.execute(new CreatePaymentCommand(1L, 2L, 99L))).isInstanceOf(BusinessException.class);
         verify(payments, never()).saveAndFlush(any());
@@ -67,8 +75,8 @@ class CreatePaymentUseCaseImplTest {
         var payments = mock(PaymentRepository.class);
         var clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
         when(buyers.execute(any())).thenReturn(new AuthorizeBuyerRes(true));
-        when(orders.execute(any())).thenReturn(new GetPaymentOrderRes(2L, 1L, 100L, LocalDateTime.of(2026, 1, 1, 0, 0), PaymentOrderStatus.READY));
-        var useCase = new CreatePaymentUseCaseImpl(buyers, orders, payments, clock);
+        when(orders.execute(any())).thenReturn(new GetPaymentOrderRes(2L, 1L, 100L, LocalDateTime.of(2026, 1, 1, 0, 0), PaymentOrderStatus.ACCEPTED, java.util.List.of(new GetPaymentOrderRes.Item(1L, 2L, 1))));
+        var useCase = new CreatePaymentUseCaseImpl(buyers, orders, payments, clock, reservations);
         // when & then
         assertThatThrownBy(() -> useCase.execute(new CreatePaymentCommand(1L, 2L, 100L))).isInstanceOf(BusinessException.class);
         verify(payments, never()).saveAndFlush(any());
@@ -82,7 +90,7 @@ class CreatePaymentUseCaseImplTest {
         var orders = mock(GetPaymentOrderApi.class);
         var payments = mock(PaymentRepository.class);
         when(buyers.execute(any())).thenReturn(new AuthorizeBuyerRes(false));
-        var useCase = new CreatePaymentUseCaseImpl(buyers, orders, payments, Clock.systemUTC());
+        var useCase = new CreatePaymentUseCaseImpl(buyers, orders, payments, Clock.systemUTC(), reservations);
         // when & then
         assertThatThrownBy(() -> useCase.execute(new CreatePaymentCommand(1L, 2L, 100L))).isInstanceOf(BusinessException.class);
         verifyNoInteractions(orders, payments);
@@ -96,14 +104,14 @@ class CreatePaymentUseCaseImplTest {
         var payments = mock(PaymentRepository.class);
         var clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
         when(buyers.execute(any())).thenReturn(new AuthorizeBuyerRes(true));
-        var useCase = new CreatePaymentUseCaseImpl(buyers, orders, payments, clock);
+        var useCase = new CreatePaymentUseCaseImpl(buyers, orders, payments, clock, reservations);
         var expiry = LocalDateTime.of(2026, 1, 1, 1, 0);
         // when & then
-        when(orders.execute(any())).thenReturn(new GetPaymentOrderRes(2L, 3L, 100L, expiry, PaymentOrderStatus.READY));
+        when(orders.execute(any())).thenReturn(new GetPaymentOrderRes(2L, 3L, 100L, expiry, PaymentOrderStatus.ACCEPTED, java.util.List.of(new GetPaymentOrderRes.Item(1L, 2L, 1))));
         assertThatThrownBy(() -> useCase.execute(new CreatePaymentCommand(1L, 2L, 100L))).isInstanceOf(BusinessException.class);
         for (var status : PaymentOrderStatus.values()) {
-            if (status == PaymentOrderStatus.READY) continue;
-            when(orders.execute(any())).thenReturn(new GetPaymentOrderRes(2L, 1L, 100L, expiry, status));
+            if (status == PaymentOrderStatus.ACCEPTED) continue;
+            when(orders.execute(any())).thenReturn(new GetPaymentOrderRes(2L, 1L, 100L, expiry, status, java.util.List.of(new GetPaymentOrderRes.Item(1L, 2L, 1))));
             assertThatThrownBy(() -> useCase.execute(new CreatePaymentCommand(1L, 2L, 100L))).isInstanceOf(BusinessException.class);
         }
         verify(payments, never()).saveAndFlush(any());
@@ -118,12 +126,14 @@ class CreatePaymentUseCaseImplTest {
         var payments = mock(PaymentRepository.class);
         var clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
         when(buyers.execute(any())).thenReturn(new AuthorizeBuyerRes(true));
-        var useCase = new CreatePaymentUseCaseImpl(buyers, orders, payments, clock);
-        when(orders.execute(any())).thenReturn(new GetPaymentOrderRes(2L, 1L, 100L, LocalDateTime.of(2025, 12, 31, 23, 59), PaymentOrderStatus.READY));
+        var useCase = new CreatePaymentUseCaseImpl(buyers, orders, payments, clock, reservations);
+        when(orders.execute(any())).thenReturn(new GetPaymentOrderRes(2L, 1L, 100L, LocalDateTime.of(2025, 12, 31, 23, 59), PaymentOrderStatus.ACCEPTED, java.util.List.of(new GetPaymentOrderRes.Item(1L, 2L, 1))));
         // when & then
         assertThatThrownBy(() -> useCase.execute(new CreatePaymentCommand(1L, 2L, 100L))).isInstanceOf(BusinessException.class);
-        when(orders.execute(any())).thenReturn(new GetPaymentOrderRes(2L, 1L, 100L, LocalDateTime.of(2026, 1, 1, 1, 0), PaymentOrderStatus.READY));
-        when(payments.existsByOrderIdAndStatus(2L, com.ecommerce.project.payment.internal.domain.PaymentStatus.DONE)).thenReturn(true);
+        when(orders.execute(any())).thenReturn(new GetPaymentOrderRes(2L, 1L, 100L, LocalDateTime.of(2026, 1, 1, 1, 0), PaymentOrderStatus.ACCEPTED, java.util.List.of(new GetPaymentOrderRes.Item(1L, 2L, 1))));
+        var done = Payment.of(2L, 100L, "done", "idem", LocalDateTime.now(clock), LocalDateTime.now(clock).plusHours(1));
+        done.startApproval("key"); done.complete();
+        when(payments.findByOrderIdOrderByIdAsc(2L)).thenReturn(java.util.List.of(done));
         assertThatThrownBy(() -> useCase.execute(new CreatePaymentCommand(1L, 2L, 100L))).isInstanceOf(BusinessException.class);
         verify(payments, never()).saveAndFlush(any());
     }
@@ -137,9 +147,9 @@ class CreatePaymentUseCaseImplTest {
         var payments = mock(PaymentRepository.class);
         var expiry = LocalDateTime.of(2026, 1, 1, 1, 0);
         when(buyers.execute(any())).thenReturn(new AuthorizeBuyerRes(true));
-        when(orders.execute(any())).thenReturn(new GetPaymentOrderRes(2L, 1L, 0L, expiry, PaymentOrderStatus.READY));
+        when(orders.execute(any())).thenReturn(new GetPaymentOrderRes(2L, 1L, 0L, expiry, PaymentOrderStatus.ACCEPTED, java.util.List.of(new GetPaymentOrderRes.Item(1L, 2L, 1))));
         when(payments.saveAndFlush(any(Payment.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        var useCase = new CreatePaymentUseCaseImpl(buyers, orders, payments, Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC));
+        var useCase = new CreatePaymentUseCaseImpl(buyers, orders, payments, Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC), reservations);
         // when
         var result = useCase.execute(new CreatePaymentCommand(1L, 2L, 0L));
         // then
@@ -157,7 +167,7 @@ class CreatePaymentUseCaseImplTest {
         var failure = new BusinessException(notFoundCode());
         when(buyers.execute(any())).thenReturn(new AuthorizeBuyerRes(true));
         when(orders.execute(any())).thenThrow(failure);
-        var useCase = new CreatePaymentUseCaseImpl(buyers, orders, payments, Clock.systemUTC());
+        var useCase = new CreatePaymentUseCaseImpl(buyers, orders, payments, Clock.systemUTC(), reservations);
         // when & then
         assertThatThrownBy(() -> useCase.execute(new CreatePaymentCommand(1L, 2L, 100L))).isSameAs(failure);
         verify(payments, never()).saveAndFlush(any());

@@ -1,6 +1,9 @@
 package com.ecommerce.project.payment.internal.application;
 
 import com.ecommerce.project.global.exception.BusinessException;
+import com.ecommerce.project.inventory.api.GetOrderReservationStatusApi;
+import com.ecommerce.project.inventory.api.request.GetOrderReservationStatusReq;
+
 import com.ecommerce.project.inventory.api.ConfirmInventoryReservationApi;
 import com.ecommerce.project.inventory.api.ReleaseInventoryReservationApi;
 import com.ecommerce.project.inventory.api.request.ConfirmInventoryReservationReq;
@@ -28,13 +31,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class ApprovePaymentUseCaseImpl {
     private final AuthorizeBuyerApi buyers;
     private final GetPaymentOrderApi orders;
-    private final MarkOrderPaidApi paid;
     private final CancelOrderByPaymentApi cancelled;
     private final ExpireOrderByPaymentApi expired;
     private final ConfirmInventoryReservationApi confirm;
     private final ReleaseInventoryReservationApi release;
     private final PaymentRepository payments;
     private final Clock clock;
+    private final GetOrderReservationStatusApi reservations;
 
     public record Start(PaymentProcessingResult processing, ApprovePaymentResult existing) {}
 
@@ -51,9 +54,14 @@ public class ApprovePaymentUseCaseImpl {
             return new Start(null, result(payment));
         }
         var now = LocalDateTime.now(clock);
-        if (order.status() != PaymentOrderStatus.READY || order.totalAmount() != payment.getAmount() || !order.expiresAt().isAfter(now) || !payment.getExpiresAt().isAfter(now)
+        if (order.status() != PaymentOrderStatus.ACCEPTED || order.totalAmount() != payment.getAmount() || !order.expiresAt().isAfter(now) || !payment.getExpiresAt().isAfter(now)
                 || all.stream().anyMatch(p -> !Objects.equals(p.getId(), payment.getId()) && (p.getStatus() == PaymentStatus.IN_PROGRESS || p.getStatus() == PaymentStatus.UNKNOWN || p.getStatus() == PaymentStatus.DONE))) throw new BusinessException(PaymentException.CONFLICT);
         payment.startApproval(command.pgPaymentKey(), now);
+        payments.flush();
+        if (!reservations.execute(new GetOrderReservationStatusReq(order.orderId(), order.items().stream()
+                .map(item -> new GetOrderReservationStatusReq.Item(item.orderItemId(), item.variantId(), item.quantity())).toList())).reserved()) {
+            throw new BusinessException(PaymentException.CONFLICT);
+        }
         return new Start(new PaymentProcessingResult(payment.getId(), orderId, payment.getAmount(), payment.getPgPaymentKey(), payment.getPgOrderId(), payment.getPgApprovalIdempotencyKey()), null);
     }
 
@@ -72,12 +80,16 @@ public class ApprovePaymentUseCaseImpl {
             throw new BusinessException(PaymentException.CONFLICT);
         }
         switch (pg.status()) {
-            case SUCCESS -> { payment.complete(); atStage("markOrderPaid", () -> paid.execute(new MarkOrderPaidReq(processing.orderId()))); atStage("confirmInventory", () -> confirm.execute(new ConfirmInventoryReservationReq(processing.orderId()))); }
+            case SUCCESS -> { atStage("completePayment", () -> { payment.complete(); payments.flush(); }); atStage("confirmInventory", () -> confirm.execute(new ConfirmInventoryReservationReq(processing.orderId()))); }
             case FINAL_FAILURE -> { payment.abort(); atStage("cancelOrder", () -> cancelled.execute(new CancelOrderByPaymentReq(processing.orderId()))); atStage("releaseInventory", () -> release.execute(new ReleaseInventoryReservationReq(processing.orderId()))); }
             case EXPIRED -> {
-                atStage("expireOrder", () -> expired.execute(new ExpireOrderByPaymentReq(processing.orderId(), LocalDateTime.now(clock))));
                 payment.expireByPgConfirmation();
-                atStage("releaseInventory", () -> release.execute(new ReleaseInventoryReservationReq(processing.orderId())));
+                var order = orders.execute(new GetPaymentOrderReq(processing.orderId()));
+                var now = LocalDateTime.now(clock);
+                if (order.status() == PaymentOrderStatus.ACCEPTED && !now.isBefore(order.expiresAt())) {
+                    atStage("expireOrder", () -> expired.execute(new ExpireOrderByPaymentReq(processing.orderId(), now)));
+                    atStage("releaseInventory", () -> release.execute(new ReleaseInventoryReservationReq(processing.orderId())));
+                }
             }
             case UNKNOWN -> { if (status == PaymentStatus.IN_PROGRESS) payment.markUnknown(); }
             case IN_PROGRESS -> { }

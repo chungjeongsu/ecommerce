@@ -1,4 +1,4 @@
 package com.ecommerce.project.product.api.response;
 
-public record GetInventoryVariantRes(Long sellerId, boolean productOnSale, boolean variantActive) {
+public record GetInventoryVariantRes(Long productId, Long sellerId, boolean productDeleted, boolean variantDeleted) {
 }

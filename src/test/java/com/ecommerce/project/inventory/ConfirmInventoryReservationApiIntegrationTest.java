@@ -16,7 +16,7 @@ import com.ecommerce.project.inventory.api.request.ConfirmInventoryReservationRe
 import com.ecommerce.project.inventory.api.request.ReserveInventoryReq;
 import com.ecommerce.project.inventory.internal.application.ReserveInventoryApiImpl;
 import com.ecommerce.project.inventory.internal.application.ReserveInventoryUseCaseImpl;
-import com.ecommerce.project.product.api.GetOrderableVariantApi;
+import com.ecommerce.project.product.api.LockProductVariantsApi;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import com.ecommerce.project.inventory.internal.application.ConfirmInventoryReservationApiImpl;
 import com.ecommerce.project.inventory.internal.domain.Inventory;
@@ -45,10 +45,20 @@ class ConfirmInventoryReservationApiIntegrationTest {
     @Autowired ConfirmInventoryReservationApiImpl api;
     @Autowired PlatformTransactionManager transactionManager;
     @Autowired ReserveInventoryApiImpl reserveApi;
-    @MockitoBean GetOrderableVariantApi orderableVariantApi;
+    @MockitoBean LockProductVariantsApi orderableVariantApi;
     @MockitoBean AuthorizeSellerApi authorizeSellerApi;
     @MockitoBean GetInventoryVariantApi inventoryVariantApi;
     @Autowired UpdateInventoryUseCase updateUseCase;
+
+    @org.junit.jupiter.api.BeforeEach
+    void productsExist() {
+        org.mockito.Mockito.when(orderableVariantApi.execute(org.mockito.ArgumentMatchers.any())).thenAnswer(call -> {
+            com.ecommerce.project.product.api.request.LockProductVariantsReq req = call.getArgument(0);
+            return new com.ecommerce.project.product.api.response.LockProductVariantsRes(req.variantIds().stream().map(id ->
+                    new com.ecommerce.project.product.api.response.LockProductVariantsRes.VariantInfo(
+                            id, 1L, 1L, false, false, 100, "Item", java.util.List.of())).toList());
+        });
+    }
 
     @Test
     @DisplayName("여러 재고 중 종료된 예약이 있으면 앞서 처리한 확정도 롤백된다")
@@ -57,9 +67,11 @@ class ConfirmInventoryReservationApiIntegrationTest {
         var tx = new TransactionTemplate(transactionManager);
         tx.executeWithoutResult(s -> {
             Inventory first = Inventory.of(90001L, 10);
+            first.resume();
             first.reserve(900L, 9001L, 3);
             repository.saveAndFlush(first);
             Inventory second = Inventory.of(90002L, 10);
+            second.resume();
             var reservation = second.reserve(900L, 9002L, 2);
             second.releaseReservation(reservation);
             repository.saveAndFlush(second);
@@ -84,6 +96,7 @@ class ConfirmInventoryReservationApiIntegrationTest {
         var tx = new TransactionTemplate(transactionManager);
         tx.executeWithoutResult(s -> {
             Inventory inventory = Inventory.of(90003L, 10);
+            inventory.resume();
             inventory.reserve(901L, 9011L, 2);
             repository.saveAndFlush(inventory);
         });
@@ -117,6 +130,7 @@ class ConfirmInventoryReservationApiIntegrationTest {
         var tx = new TransactionTemplate(transactionManager);
         tx.executeWithoutResult(s -> {
             Inventory inventory = Inventory.of(90004L, 10);
+            inventory.resume();
             inventory.reserve(902L, 9021L, 3);
             repository.saveAndFlush(inventory);
         });
@@ -141,7 +155,9 @@ class ConfirmInventoryReservationApiIntegrationTest {
                 assertTrue(contender.get(10, TimeUnit.SECONDS).reserved());
                 tx.executeWithoutResult(s -> {
                     Inventory inventory = repository.findAllByVariantIdInForUpdateOrderById(List.of(90004L)).getFirst();
-                    assertEquals(7, inventory.getTotalQuantity());
+                    assertEquals(10, inventory.getTotalQuantity());
+                    assertEquals(10, inventory.getAllocatedQuantity());
+                    assertEquals(0, inventory.getAvailableQuantity());
                     assertEquals(7, inventory.getReservedQuantity());
                 });
             } finally { release.countDown(); }
@@ -157,6 +173,7 @@ class ConfirmInventoryReservationApiIntegrationTest {
         var tx = new TransactionTemplate(transactionManager);
         tx.executeWithoutResult(s -> {
             Inventory inventory = Inventory.of(90005L, 10);
+            inventory.resume();
             inventory.reserve(904L, 9041L, 3);
             repository.saveAndFlush(inventory);
         });
@@ -198,11 +215,12 @@ class ConfirmInventoryReservationApiIntegrationTest {
         var tx = new TransactionTemplate(transactionManager);
         tx.executeWithoutResult(s -> {
             Inventory inventory = Inventory.of(90006L, 10);
+            inventory.resume();
             inventory.reserve(905L, 9051L, 3);
             repository.saveAndFlush(inventory);
         });
         when(authorizeSellerApi.execute(any())).thenReturn(new AuthorizeSellerRes(true));
-        when(inventoryVariantApi.execute(any())).thenReturn(new GetInventoryVariantRes(1L, true, true));
+        when(inventoryVariantApi.execute(any())).thenReturn(new GetInventoryVariantRes(10L, 1L, false, false));
         CountDownLatch confirmed = new CountDownLatch(1);
         CountDownLatch commit = new CountDownLatch(1);
         try (var executor = Executors.newFixedThreadPool(2)) {
