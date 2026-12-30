@@ -183,10 +183,18 @@ class InventoryRepositoryTest {
         Inventory locked = inventoryRepository.findAllByVariantIdInForUpdateOrderById(List.of(32L)).getFirst();
 
         // then
-        assertTrue(managed == locked);
+        // An unlocked snapshot may be replaced; pending aggregate changes must survive it.
+        assertEquals(managed.getId(), locked.getId());
+        assertTrue(entityManager.contains(locked));
         assertEquals(12, locked.getTotalQuantity());
         assertEquals(5, locked.getReservedQuantity());
         assertEquals(2, locked.getReservations().size());
+        locked.changeTotalQuantity(13);
+        entityManager.flush();
+        entityManager.clear();
+        Inventory reloaded = inventoryRepository.findByVariantId(32L).orElseThrow();
+        assertEquals(13, reloaded.getTotalQuantity());
+        assertEquals(5, reloaded.getReservedQuantity());
     }
 
     @Test
