@@ -44,7 +44,7 @@ class RetryPaymentIntegrationTest {
         buyer = jdbc.queryForObject("SELECT user_id FROM users WHERE email=?", Long.class, email);
         String code = UUID.randomUUID().toString();
         var now = LocalDateTime.now();
-        jdbc.update("INSERT INTO orders(order_code,buyer_id,order_status,created_at,expires_at) VALUES (UNHEX(REPLACE(?,'-','')),?,'READY',?,?)", code,buyer,now,now.plusHours(1));
+        jdbc.update("INSERT INTO orders(order_code,buyer_id,order_status,created_at,expires_at) VALUES (UNHEX(REPLACE(?,'-','')),?,'ACCEPTED',?,?)", code,buyer,now,now.plusHours(1));
         order = jdbc.queryForObject("SELECT order_id FROM orders WHERE order_code=UNHEX(REPLACE(?,'-',''))",Long.class,code);
         for (int i=0;i<2;i++) {
             long variant = order*100+i;
@@ -124,5 +124,36 @@ class RetryPaymentIntegrationTest {
             release.countDown();
             executor.shutdownNow();
         }
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings={"MISSING", "CONFIRMED", "RELEASED", "QUANTITY"})
+    @DisplayName("예약 오류는 신규 생성과 재시도를 롤백하고 원본 결제 이력을 보존한다")
+    void invalidReservationRollsBackNewAttempts(String fault) {
+        // given
+        if (fault.equals("MISSING")) jdbc.update("DELETE FROM inventory_reservation WHERE order_id=? LIMIT 1", order);
+        else if (fault.equals("QUANTITY")) jdbc.update("UPDATE inventory_reservation SET quantity=2 WHERE order_id=? LIMIT 1", order);
+        else jdbc.update("UPDATE inventory_reservation SET inventory_reservation_status=? WHERE order_id=? LIMIT 1", fault, order);
+        var before = jdbc.queryForList("SELECT * FROM payment WHERE order_id=? ORDER BY payment_id", order);
+        clearInvocations(pg);
+        // when & then
+        assertThatThrownBy(() -> retry.execute(new RetryPaymentCommand(buyer,payment))).isInstanceOf(com.ecommerce.project.global.exception.BusinessException.class);
+        assertThatThrownBy(() -> create.execute(new CreatePaymentCommand(buyer,order,100))).isInstanceOf(com.ecommerce.project.global.exception.BusinessException.class);
+        assertThat(jdbc.queryForList("SELECT * FROM payment WHERE order_id=? ORDER BY payment_id", order)).isEqualTo(before);
+        verifyNoInteractions(pg);
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings={"DONE", "IN_PROGRESS", "UNKNOWN"})
+    @DisplayName("전체 이력의 완료 또는 처리 중 결제는 추가 생성을 차단한다")
+    void creationRejectsBlockingHistory(String status) {
+        // given
+        jdbc.update("UPDATE payment SET payment_status=? WHERE payment_id=?", status, payment);
+        var before = jdbc.queryForList("SELECT * FROM payment WHERE order_id=?", order);
+        clearInvocations(pg);
+        // when & then
+        assertThatThrownBy(() -> create.execute(new CreatePaymentCommand(buyer,order,100))).isInstanceOf(com.ecommerce.project.global.exception.BusinessException.class);
+        assertThat(jdbc.queryForList("SELECT * FROM payment WHERE order_id=?", order)).isEqualTo(before);
+        verifyNoInteractions(pg);
     }
 }

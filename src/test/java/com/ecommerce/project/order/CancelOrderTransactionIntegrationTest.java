@@ -82,7 +82,7 @@ class CancelOrderTransactionIntegrationTest {
         var error = assertThrows(BusinessException.class, () -> cancel.execute(new CancelOrderCommand(fixture.buyer(), fixture.order().orderCode())));
         // then
         assertEquals(HttpStatus.CONFLICT, error.getErrorCode().getStatus());
-        assertState(fixture, "READY", "RESERVED");
+        assertState(fixture, "ACCEPTED", "RESERVED");
     }
 
     @Test
@@ -97,7 +97,7 @@ class CancelOrderTransactionIntegrationTest {
         // when
         assertThrows(IllegalStateException.class, () -> cancel.execute(new CancelOrderCommand(fixture.buyer(), fixture.order().orderCode())));
         // then
-        assertState(fixture, "READY", "RESERVED");
+        assertState(fixture, "ACCEPTED", "RESERVED");
     }
 
     @Test
