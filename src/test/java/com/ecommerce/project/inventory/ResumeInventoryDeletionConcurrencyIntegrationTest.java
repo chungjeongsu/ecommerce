@@ -27,6 +27,8 @@ import static org.assertj.core.api.Assertions.*;
 
 @MySqlSpringBootTest
 class ResumeInventoryDeletionConcurrencyIntegrationTest {
+    @Autowired com.ecommerce.project.product.internal.application.usecase.DeleteProductUseCase deleteProduct;
+    @Autowired com.ecommerce.project.product.internal.application.usecase.DeleteVariantUseCase deleteVariant;
     @Autowired ProductRepository products;
     @Autowired UserRepository users;
     @Autowired InventoryRepository inventories;
@@ -59,8 +61,8 @@ class ResumeInventoryDeletionConcurrencyIntegrationTest {
             var deletion = executor.submit(() -> tx.executeWithoutResult(s -> {
                 lock.execute(new LockProductVariantsReq(List.of(ids[2])));
                 var product = products.findForChange(ids[1]).orElseThrow();
-                if (scenario == 0) product.delete();
-                else if (scenario == 1) product.deleteVariant(product.getVariants().getFirst());
+                if (scenario == 0) deleteProduct.execute(new com.ecommerce.project.product.internal.application.command.DeleteProductCommand(ids[0], ids[1]));
+                else if (scenario == 1) deleteVariant.execute(new com.ecommerce.project.product.internal.application.command.DeleteVariantCommand(ids[0], ids[2]));
                 else create.execute(new ResumeInventoryCommand(ids[0], ids[2]));
                 products.flush();
                 held.countDown();
