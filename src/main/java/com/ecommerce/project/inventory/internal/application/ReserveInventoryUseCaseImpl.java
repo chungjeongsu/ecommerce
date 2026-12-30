@@ -8,8 +8,8 @@ import com.ecommerce.project.inventory.internal.domain.Inventory;
 import com.ecommerce.project.inventory.internal.domain.InventoryStatus;
 import com.ecommerce.project.inventory.internal.exception.InventoryErrorCode;
 import com.ecommerce.project.inventory.internal.persist.InventoryRepository;
-import com.ecommerce.project.product.api.GetOrderableVariantApi;
-import com.ecommerce.project.product.api.request.GetOrderableVariantReq;
+import com.ecommerce.project.product.api.LockProductVariantsApi;
+import com.ecommerce.project.product.api.request.LockProductVariantsReq;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -26,7 +26,7 @@ import org.springframework.validation.annotation.Validated;
 @RequiredArgsConstructor
 public class ReserveInventoryUseCaseImpl implements ReserveInventoryUseCase {
     private final InventoryRepository inventoryRepository;
-    private final GetOrderableVariantApi getOrderableVariantApi;
+    private final LockProductVariantsApi lockProductVariantsApi;
 
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -73,7 +73,11 @@ public class ReserveInventoryUseCaseImpl implements ReserveInventoryUseCase {
     }
 
     private void ensureVariantsAreOrderable(final List<ReserveInventoryCommand.OrderItem> items) {
-        items.forEach(item -> getOrderableVariantApi.execute(new GetOrderableVariantReq(item.variantId())));
+        var variants = lockProductVariantsApi.execute(new LockProductVariantsReq(
+                items.stream().map(ReserveInventoryCommand.OrderItem::variantId).toList())).variants();
+        if (variants.stream().anyMatch(v -> v.productDeleted() || v.variantDeleted())) {
+            throw new BusinessException(InventoryErrorCode.VARIANT_NOT_ACTIVE);
+        }
     }
 
     private List<Inventory> lockInventories(final List<ReserveInventoryCommand.OrderItem> items) {
