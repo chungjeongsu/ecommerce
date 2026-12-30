@@ -114,7 +114,7 @@ class GetPayableOrderApiIntegrationTest {
     void rejectsTerminalOrders() throws Exception {
         // given
         var fixture = order();
-        for (String state : List.of("PAID", "CANCELLED", "EXPIRED")) {
+        for (String state : List.of("CANCELLED", "EXPIRED")) {
             jdbc.update("update orders set order_status=? where order_id=?", state, fixture.id());
             // when & then
             assertStatus(HttpStatus.CONFLICT, fixture.buyer(), fixture.code());
@@ -163,7 +163,7 @@ class GetPayableOrderApiIntegrationTest {
             first.get(10, TimeUnit.SECONDS);
             assertConflict(second);
             // then
-            assertState(fixture, "READY", "RESERVED", "IN_PROGRESS", 1);
+            assertState(fixture, "ACCEPTED", "RESERVED", "IN_PROGRESS", 1);
         } finally {
             commit.countDown();
             executor.shutdownNow();
@@ -278,4 +278,19 @@ class GetPayableOrderApiIntegrationTest {
     }
 
     private record Fixture(long buyer, long id, UUID code, LocalDateTime expires) {}
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings={"MISSING", "CONFIRMED", "RELEASED", "QUANTITY"})
+    @DisplayName("접수 주문도 실제 예약이 다르면 예약 미완료를 반환한다")
+    void actualReservationRequired(String fault) throws Exception {
+        // given
+        var fixture = order();
+        if (fault.equals("MISSING")) jdbc.update("DELETE FROM inventory_reservation WHERE order_id=?", fixture.id());
+        else if (fault.equals("QUANTITY")) jdbc.update("UPDATE inventory_reservation SET quantity=1 WHERE order_id=?", fixture.id());
+        else jdbc.update("UPDATE inventory_reservation SET inventory_reservation_status=? WHERE order_id=?", fault, fixture.id());
+        // when
+        var result = tx().execute(s -> api.execute(new GetPayableOrderReq(fixture.buyer(), fixture.code())));
+        // then
+        assertFalse(result.reservationCompleted());
+    }
 }

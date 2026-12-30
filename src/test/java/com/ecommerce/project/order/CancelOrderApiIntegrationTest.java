@@ -86,7 +86,7 @@ class CancelOrderApiIntegrationTest {
         assertEquals(404, request(UUID.randomUUID().toString(), "{\"buyerId\":" + fixture.buyer() + "}"));
         for (String body : List.of("{}", "{\"buyerId\":0}", "{\"buyerId\":-1}")) assertEquals(400, request(fixture.order().orderCode().toString(), body));
         assertEquals(400, request("bad", "{\"buyerId\":1}"));
-        assertState(fixture, "READY", "RESERVED");
+        assertState(fixture, "ACCEPTED", "RESERVED");
     }
     @Test @DisplayName("결제 진행 중에는 HTTP 취소가 차단된다")
     void rejectsPayment() throws Exception {
@@ -101,7 +101,7 @@ class CancelOrderApiIntegrationTest {
         });
         // when & then
         assertEquals(409, request(fixture, fixture.buyer()));
-        assertState(fixture, "READY", "RESERVED");
+        assertState(fixture, "ACCEPTED", "RESERVED");
     }
     @Test @DisplayName("HTTP 취소 중 예약 해제 후 예외가 발생하면 전체 롤백된다")
     void rollsBack() throws Exception {
@@ -111,7 +111,7 @@ class CancelOrderApiIntegrationTest {
                 .when((ReleaseInventoryReservationApi) AopTestUtils.getUltimateTargetObject(release)).execute(any());
         // when & then
         assertEquals(500, request(fixture, fixture.buyer()));
-        assertState(fixture, "READY", "RESERVED");
+        assertState(fixture, "ACCEPTED", "RESERVED");
     }
 
     private record Fixture(long buyer, CreateOrderSuccessResult order) {}

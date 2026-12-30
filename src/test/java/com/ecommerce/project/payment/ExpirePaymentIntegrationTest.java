@@ -34,8 +34,6 @@ class ExpirePaymentIntegrationTest {
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
     Clock clock;
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
-    com.ecommerce.project.order.api.MarkOrderPaidApi paidApi;
-    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
     com.ecommerce.project.inventory.api.ConfirmInventoryReservationApi confirmApi;
     Long buyer, order, payment;
     String key;
@@ -46,7 +44,7 @@ class ExpirePaymentIntegrationTest {
         buyer = jdbc.queryForObject("SELECT user_id FROM users WHERE email=?", Long.class, email);
         String code = UUID.randomUUID().toString();
         var now = LocalDateTime.now();
-        jdbc.update("INSERT INTO orders(order_code,buyer_id,order_status,created_at,expires_at) VALUES (UNHEX(REPLACE(?,'-','')),?,'READY',?,?)", code,buyer,now,now.plusHours(1));
+        jdbc.update("INSERT INTO orders(order_code,buyer_id,order_status,created_at,expires_at) VALUES (UNHEX(REPLACE(?,'-','')),?,'ACCEPTED',?,?)", code,buyer,now,now.plusHours(1));
         order = jdbc.queryForObject("SELECT order_id FROM orders WHERE order_code=UNHEX(REPLACE(?,'-',''))",Long.class,code);
         for (int i=0;i<2;i++) {
             long variant = order*100+i;
@@ -87,7 +85,7 @@ class ExpirePaymentIntegrationTest {
             default -> "IN_PROGRESS";
         });
         assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?",String.class,order))
-            .isEqualTo(switch(status) { case SUCCESS -> "PAID"; case FINAL_FAILURE -> "CANCELLED"; case EXPIRED -> "EXPIRED"; default -> "READY"; });
+            .isEqualTo(switch(status) { case SUCCESS -> "ACCEPTED"; case FINAL_FAILURE -> "CANCELLED"; case EXPIRED -> "EXPIRED"; default -> "ACCEPTED"; });
         assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?",String.class,order))
             .containsOnly(switch(status) { case SUCCESS -> "CONFIRMED"; case FINAL_FAILURE, EXPIRED -> "RELEASED"; default -> "RESERVED"; });
         verify(pg, never()).approve(any());
@@ -103,7 +101,7 @@ class ExpirePaymentIntegrationTest {
         impl.applyResult(processing, new PgPaymentRes(key, processing.pgOrderId(), 100, status, status.name()));
         var deadline = jdbc.queryForObject("SELECT expires_at FROM orders WHERE order_id=?", LocalDateTime.class, order);
         doReturn(deadline.atZone(clock.getZone()).toInstant()).when(clock).instant();
-        clearInvocations(paidApi, confirmApi, releaseApi);
+        clearInvocations(confirmApi, releaseApi);
         // when
         var result = expire.execute(new ExpirePaymentCommand(payment));
         var repeated = expire.execute(new ExpirePaymentCommand(payment));
@@ -112,10 +110,10 @@ class ExpirePaymentIntegrationTest {
         assertThat(repeated.status()).isEqualTo(result.status());
         assertThat(jdbc.queryForObject("SELECT payment_status FROM payment WHERE payment_id=?", String.class, payment)).isEqualTo("EXPIRED");
         assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?", String.class, order))
-                .isEqualTo(status == PgPaymentRes.Status.SUCCESS ? "PAID" : "CANCELLED");
+                .isEqualTo(status == PgPaymentRes.Status.SUCCESS ? "ACCEPTED" : "CANCELLED");
         assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?", String.class, order))
                 .containsOnly(status == PgPaymentRes.Status.SUCCESS ? "CONFIRMED" : "RELEASED");
-        verifyNoInteractions(pg, paidApi, confirmApi, releaseApi);
+        verifyNoInteractions(pg, confirmApi, releaseApi);
     }
 
     @Test
@@ -163,7 +161,7 @@ class ExpirePaymentIntegrationTest {
         assertThat(approve.execute(new ApprovePaymentCommand(retried.paymentId(), buyer, key)).status().name()).isEqualTo("UNKNOWN");
         when(pg.findByPaymentKey(key)).thenReturn(new PgPaymentRes(key, retried.pgOrderId(), 100, PgPaymentRes.Status.UNKNOWN, "UNKNOWN"));
         assertThat(recover.execute(new RecoverPaymentCommand(retried.paymentId())).status().name()).isEqualTo("UNKNOWN");
-        assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?", String.class, order)).isEqualTo("READY");
+        assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?", String.class, order)).isEqualTo("ACCEPTED");
         assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?", String.class, order)).containsOnly("RESERVED");
         var deadline = retried.expiresAt();
         doReturn(deadline.atZone(clock.getZone()).toInstant()).when(clock).instant();
@@ -192,7 +190,7 @@ class ExpirePaymentIntegrationTest {
         // when & then
         assertThatThrownBy(() -> expire.execute(new ExpirePaymentCommand(payment))).isInstanceOf(RuntimeException.class);
         assertThat(jdbc.queryForObject("SELECT payment_status FROM payment WHERE payment_id=?",String.class,payment)).isEqualTo("READY");
-        assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?",String.class,order)).isEqualTo("READY");
+        assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?",String.class,order)).isEqualTo("ACCEPTED");
         assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=? ORDER BY inventory_reservation_id",String.class,order)).containsExactly("RESERVED","CONFIRMED");
     }
 
@@ -208,9 +206,47 @@ class ExpirePaymentIntegrationTest {
         var result = expire.execute(new ExpirePaymentCommand(payment));
         // then
         assertThat(result.status().name()).isEqualTo("READY");
-        assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?",String.class,order)).isEqualTo("READY");
+        assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?",String.class,order)).isEqualTo("ACCEPTED");
         assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?",String.class,order)).containsOnly("RESERVED");
         verifyNoInteractions(pg);
+    }
+
+    @Test @DisplayName("전체 예약 해제 후 실패하면 모두 복원하고 다음 만료 실행에서 완료한다")
+    void rollbackAllReservationsAndRetry() {
+        // given
+        var deadline = jdbc.queryForObject("SELECT expires_at FROM orders WHERE order_id=?",LocalDateTime.class,order);
+        doReturn(deadline.atZone(clock.getZone()).toInstant()).when(clock).instant();
+        var request = new com.ecommerce.project.inventory.api.request.ReleaseInventoryReservationReq(order);
+        doAnswer(inv -> { inv.callRealMethod(); throw new IllegalStateException("after release"); })
+                .when(releaseApi).execute(request);
+        // when & then
+        assertThatThrownBy(() -> expire.execute(new ExpirePaymentCommand(payment))).isInstanceOf(IllegalStateException.class);
+        assertThat(jdbc.queryForObject("SELECT payment_status FROM payment WHERE payment_id=?",String.class,payment)).isEqualTo("READY");
+        assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?",String.class,order)).isEqualTo("ACCEPTED");
+        assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?",String.class,order)).containsExactly("RESERVED","RESERVED");
+        doCallRealMethod().when(releaseApi).execute(request);
+        assertThat(expire.execute(new ExpirePaymentCommand(payment)).status().name()).isEqualTo("EXPIRED");
+        assertThat(expire.execute(new ExpirePaymentCommand(payment)).status().name()).isEqualTo("EXPIRED");
+        assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?",String.class,order)).containsExactly("RELEASED","RELEASED");
+        verifyNoInteractions(pg);
+    }
+
+    @Test @DisplayName("PG 성공의 로컬 반영 실패는 다음 실행에서 조회 결과만 재반영한다")
+    void successfulPgRetry() {
+        // given
+        var p = impl.startApproval(new ApprovePaymentCommand(payment,buyer,key)).processing();
+        var deadline = jdbc.queryForObject("SELECT expires_at FROM orders WHERE order_id=?",LocalDateTime.class,order);
+        doReturn(deadline.atZone(clock.getZone()).toInstant()).when(clock).instant();
+        when(pg.findByPaymentKey(key)).thenReturn(new PgPaymentRes(key,p.pgOrderId(),100,PgPaymentRes.Status.SUCCESS,"DONE"));
+        doAnswer(inv -> { inv.callRealMethod(); throw new IllegalStateException("after confirm"); }).when(confirmApi).execute(new com.ecommerce.project.inventory.api.request.ConfirmInventoryReservationReq(order));
+        // when & then
+        assertThatThrownBy(() -> expire.execute(new ExpirePaymentCommand(payment))).isInstanceOf(IllegalStateException.class);
+        assertThat(jdbc.queryForObject("SELECT payment_status FROM payment WHERE payment_id=?",String.class,payment)).isEqualTo("IN_PROGRESS");
+        assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?",String.class,order)).isEqualTo("ACCEPTED");
+        assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?",String.class,order)).containsOnly("RESERVED");
+        doCallRealMethod().when(confirmApi).execute(new com.ecommerce.project.inventory.api.request.ConfirmInventoryReservationReq(order));
+        assertThat(expire.execute(new ExpirePaymentCommand(payment)).status().name()).isEqualTo("DONE");
+        verify(pg, never()).approve(any());
     }
     @Test @DisplayName("복구와 복수 만료 실행이 겹쳐도 PG 성공 후속 처리를 한 번만 반영한다")
     void concurrentLifecycle() throws Exception {
@@ -234,49 +270,11 @@ class ExpirePaymentIntegrationTest {
             assertThat(first.get(15,TimeUnit.SECONDS).status().name()).isEqualTo("DONE");
             assertThat(second.get(15,TimeUnit.SECONDS).status().name()).isEqualTo("DONE");
             // then
-            verify(paidApi, times(1)).execute(new com.ecommerce.project.order.api.request.MarkOrderPaidReq(order));
             verify(confirmApi, times(1)).execute(new com.ecommerce.project.inventory.api.request.ConfirmInventoryReservationReq(order));
             assertThat(jdbc.queryForList("SELECT total_quantity FROM inventory WHERE variant_id IN (SELECT variant_id FROM order_item WHERE order_id=?)",Integer.class,order)).containsExactly(10, 10);
             assertThat(jdbc.queryForList("SELECT i.total_quantity - (SELECT COALESCE(SUM(r.quantity), 0) FROM inventory_reservation r WHERE r.inventory_id=i.inventory_id AND r.inventory_reservation_status IN ('RESERVED','CONFIRMED')) FROM inventory i WHERE i.variant_id IN (SELECT variant_id FROM order_item WHERE order_id=?)", Integer.class, order)).containsExactly(9, 9);
             assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?", String.class, order)).containsExactly("CONFIRMED", "CONFIRMED");
             verify(pg, never()).approve(any());
         } finally { executor.shutdownNow(); }
-    }
-    @Test @DisplayName("전체 예약 해제 후 실패하면 모두 복원하고 다음 만료 실행에서 완료한다")
-    void rollbackAllReservationsAndRetry() {
-        // given
-        var deadline = jdbc.queryForObject("SELECT expires_at FROM orders WHERE order_id=?",LocalDateTime.class,order);
-        doReturn(deadline.atZone(clock.getZone()).toInstant()).when(clock).instant();
-        var request = new com.ecommerce.project.inventory.api.request.ReleaseInventoryReservationReq(order);
-        doAnswer(inv -> { inv.callRealMethod(); throw new IllegalStateException("after release"); })
-                .when(releaseApi).execute(request);
-        // when & then
-        assertThatThrownBy(() -> expire.execute(new ExpirePaymentCommand(payment))).isInstanceOf(IllegalStateException.class);
-        assertThat(jdbc.queryForObject("SELECT payment_status FROM payment WHERE payment_id=?",String.class,payment)).isEqualTo("READY");
-        assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?",String.class,order)).isEqualTo("READY");
-        assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?",String.class,order)).containsExactly("RESERVED","RESERVED");
-        doCallRealMethod().when(releaseApi).execute(request);
-        assertThat(expire.execute(new ExpirePaymentCommand(payment)).status().name()).isEqualTo("EXPIRED");
-        assertThat(expire.execute(new ExpirePaymentCommand(payment)).status().name()).isEqualTo("EXPIRED");
-        assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?",String.class,order)).containsExactly("RELEASED","RELEASED");
-        verifyNoInteractions(pg);
-    }
-
-    @Test @DisplayName("PG 성공의 로컬 반영 실패는 다음 실행에서 조회 결과만 재반영한다")
-    void successfulPgRetry() {
-        // given
-        var p = impl.startApproval(new ApprovePaymentCommand(payment,buyer,key)).processing();
-        var deadline = jdbc.queryForObject("SELECT expires_at FROM orders WHERE order_id=?",LocalDateTime.class,order);
-        doReturn(deadline.atZone(clock.getZone()).toInstant()).when(clock).instant();
-        when(pg.findByPaymentKey(key)).thenReturn(new PgPaymentRes(key,p.pgOrderId(),100,PgPaymentRes.Status.SUCCESS,"DONE"));
-        doAnswer(inv -> { inv.callRealMethod(); throw new IllegalStateException("after confirm"); }).when(confirmApi).execute(new com.ecommerce.project.inventory.api.request.ConfirmInventoryReservationReq(order));
-        // when & then
-        assertThatThrownBy(() -> expire.execute(new ExpirePaymentCommand(payment))).isInstanceOf(IllegalStateException.class);
-        assertThat(jdbc.queryForObject("SELECT payment_status FROM payment WHERE payment_id=?",String.class,payment)).isEqualTo("IN_PROGRESS");
-        assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?",String.class,order)).isEqualTo("READY");
-        assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?",String.class,order)).containsOnly("RESERVED");
-        doCallRealMethod().when(confirmApi).execute(new com.ecommerce.project.inventory.api.request.ConfirmInventoryReservationReq(order));
-        assertThat(expire.execute(new ExpirePaymentCommand(payment)).status().name()).isEqualTo("DONE");
-        verify(pg, never()).approve(any());
     }
 }

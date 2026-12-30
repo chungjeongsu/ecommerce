@@ -35,8 +35,7 @@ public class PrepareOrderPaymentResultApiImpl implements PrepareOrderPaymentResu
 
     private PrepareOrderPaymentResultRes toResponse(Order order) {
         var status = switch (order.getStatus()) {
-            case READY -> PrepareOrderPaymentResultRes.Status.READY;
-            case PAID -> PrepareOrderPaymentResultRes.Status.PAID;
+            case ACCEPTED -> PrepareOrderPaymentResultRes.Status.ACCEPTED;
             case CANCELLED -> PrepareOrderPaymentResultRes.Status.CANCELLED;
             case EXPIRED -> PrepareOrderPaymentResultRes.Status.EXPIRED;
         };

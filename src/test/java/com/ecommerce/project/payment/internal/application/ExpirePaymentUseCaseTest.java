@@ -31,7 +31,7 @@ class ExpirePaymentUseCaseTest {
         var release = mock(ReleaseInventoryReservationApi.class);
         var payment = Payment.of(1L, 100, "order", "idempotency", deadline.minusHours(1), deadline);
         when(payments.findOrderIdByPaymentId(1L)).thenReturn(Optional.of(1L));
-        when(orders.execute(any())).thenReturn(new GetPaymentOrderRes(1L, 2L, 100, deadline, PaymentOrderStatus.READY));
+        when(orders.execute(any())).thenReturn(new GetPaymentOrderRes(1L, 2L, 100, deadline, PaymentOrderStatus.ACCEPTED, java.util.List.of(new GetPaymentOrderRes.Item(1L, 2L, 1))));
         when(payments.findByOrderIdOrderByIdAsc(1L)).thenReturn(List.of(payment));
         org.springframework.test.util.ReflectionTestUtils.setField(payment, "id", 1L);
         // when

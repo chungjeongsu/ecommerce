@@ -16,14 +16,16 @@ import org.junit.jupiter.api.DisplayName;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class GetPayableOrderApiImplTest {
+    com.ecommerce.project.inventory.api.GetOrderReservationStatusApi reservations = org.mockito.Mockito.mock(com.ecommerce.project.inventory.api.GetOrderReservationStatusApi.class, invocation -> new com.ecommerce.project.inventory.api.response.GetOrderReservationStatusRes(true));
+
     OrderRepository repository = mock(OrderRepository.class);
     AuthorizeBuyerApi users = mock(AuthorizeBuyerApi.class);
     LocalDateTime expiry = LocalDateTime.of(2026, 1, 1, 12, 0);
     UUID code = UUID.randomUUID();
     Order order = Order.of(code, 1L, List.of(OrderItem.of(2L, "상품", null, 1250, 2)), expiry.minusHours(1), expiry);
     GetPayableOrderReq request = new GetPayableOrderReq(1L, code);
-    GetPayableOrderApiImpl api(LocalDateTime now) { return new GetPayableOrderApiImpl(repository, users, Clock.fixed(now.toInstant(ZoneOffset.UTC), ZoneOffset.UTC)); }
-    @BeforeEach void setup() { ReflectionTestUtils.setField(order, "id", 42L); when(users.execute(any())).thenReturn(new AuthorizeBuyerRes(true)); when(repository.findByOrderCode(code)).thenReturn(Optional.of(order)); }
+    GetPayableOrderApiImpl api(LocalDateTime now) { return new GetPayableOrderApiImpl(repository, users, Clock.fixed(now.toInstant(ZoneOffset.UTC), ZoneOffset.UTC), reservations); }
+    @BeforeEach void setup() { ReflectionTestUtils.setField(order, "id", 42L); ReflectionTestUtils.setField(order.getItems().get(0), "id", 1L); when(users.execute(any())).thenReturn(new AuthorizeBuyerRes(true)); when(repository.findByOrderCode(code)).thenReturn(Optional.of(order)); }
     @Test @DisplayName("기한 직전 주문의 공개 값이 정확하다") void success() {
         // given
         var api = api(expiry.minusNanos(1));
@@ -59,9 +61,9 @@ class GetPayableOrderApiImplTest {
     }
     @Test @DisplayName("종료된 모든 주문 상태는 거절한다") void terminal() {
         // given
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 2; i++) {
             Order terminal = Order.of(code, 1L, List.of(OrderItem.of(2L, "상품", null, 1, 1)), expiry.minusHours(1), expiry);
-            if (i == 0) terminal.pay(); else if (i == 1) terminal.cancel(); else terminal.expire(expiry);
+            if (i == 0) terminal.cancel(); else terminal.expire(expiry);
             when(repository.findByOrderCode(code)).thenReturn(Optional.of(terminal));
             // when & then
             assertThatThrownBy(() -> api(expiry.minusSeconds(1)).execute(request)).isInstanceOf(BusinessException.class);

@@ -67,7 +67,7 @@ public class CancelOrderUseCaseImpl implements CancelOrderUseCase {
         if (!order.getBuyerId().equals(command.buyerId())) {
             throw new BusinessException(OrderErrorCode.ORDER_NOT_OWNED);
         }
-        if (order.getStatus() != OrderStatus.READY) {
+        if (order.getStatus() != OrderStatus.ACCEPTED) {
             throw new BusinessException(OrderErrorCode.ORDER_CANNOT_CANCEL);
         }
     }

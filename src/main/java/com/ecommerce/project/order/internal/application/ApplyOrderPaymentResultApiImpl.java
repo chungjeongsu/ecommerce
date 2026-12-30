@@ -29,23 +29,15 @@ public class ApplyOrderPaymentResultApiImpl implements ApplyOrderPaymentResultAp
     @Transactional(propagation = Propagation.MANDATORY)
     public ApplyOrderPaymentResultRes execute(@NotNull @Valid ApplyOrderPaymentResultReq request) {
         var current = prepare.execute(new PrepareOrderPaymentResultReq(request.orderId()));
-        validateAmount(request, current);
         boolean changed = apply(request, current);
         return new ApplyOrderPaymentResultRes(request.orderId(), ApplyOrderPaymentResultRes.Status.valueOf(request.outcome().name()), changed);
     }
 
-    private void validateAmount(ApplyOrderPaymentResultReq request, PrepareOrderPaymentResultRes current) {
-        if (request.outcome() == ApplyOrderPaymentResultReq.Outcome.PAID && request.amount() != current.totalAmount()) {
-            throw new BusinessException(OrderErrorCode.PAYMENT_AMOUNT_MISMATCH);
-        }
-    }
-
     private boolean apply(ApplyOrderPaymentResultReq request, PrepareOrderPaymentResultRes current) {
         if (current.status().name().equals(request.outcome().name())) return false;
-        if (current.status() != PrepareOrderPaymentResultRes.Status.READY) throw new BusinessException(OrderErrorCode.PAYMENT_RESULT_CONFLICT);
+        if (current.status() != PrepareOrderPaymentResultRes.Status.ACCEPTED) throw new BusinessException(OrderErrorCode.PAYMENT_RESULT_CONFLICT);
         Order order = repository.findById(request.orderId()).orElseThrow(() -> new BusinessException(OrderErrorCode.ORDER_NOT_FOUND));
         switch (request.outcome()) {
-            case PAID -> order.pay();
             case CANCELLED -> order.cancel();
             case EXPIRED -> {
                 if (request.confirmedAt().isBefore(order.getExpiresAt())) throw new BusinessException(OrderErrorCode.PAYMENT_RESULT_CONFLICT);

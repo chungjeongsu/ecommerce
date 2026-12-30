@@ -34,8 +34,6 @@ class RecoverPaymentIntegrationTest {
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
     Clock clock;
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
-    com.ecommerce.project.order.api.MarkOrderPaidApi paidApi;
-    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
     com.ecommerce.project.inventory.api.ConfirmInventoryReservationApi confirmApi;
     Long buyer, order, payment;
     String key;
@@ -46,7 +44,7 @@ class RecoverPaymentIntegrationTest {
         buyer = jdbc.queryForObject("SELECT user_id FROM users WHERE email=?", Long.class, email);
         String code = UUID.randomUUID().toString();
         var now = LocalDateTime.now();
-        jdbc.update("INSERT INTO orders(order_code,buyer_id,order_status,created_at,expires_at) VALUES (UNHEX(REPLACE(?,'-','')),?,'READY',?,?)", code,buyer,now,now.plusHours(1));
+        jdbc.update("INSERT INTO orders(order_code,buyer_id,order_status,created_at,expires_at) VALUES (UNHEX(REPLACE(?,'-','')),?,'ACCEPTED',?,?)", code,buyer,now,now.plusHours(1));
         order = jdbc.queryForObject("SELECT order_id FROM orders WHERE order_code=UNHEX(REPLACE(?,'-',''))",Long.class,code);
         for (int i=0;i<2;i++) {
             long variant = order*100+i;
@@ -88,7 +86,7 @@ class RecoverPaymentIntegrationTest {
         var expected = switch(status) { case SUCCESS -> "DONE"; case FINAL_FAILURE -> "ABORTED"; case EXPIRED -> "EXPIRED"; default -> "UNKNOWN"; };
         assertThat(result.status().name()).isEqualTo(expected);
         assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?",String.class,order))
-            .isEqualTo(switch(status) { case SUCCESS -> "PAID"; case FINAL_FAILURE -> "CANCELLED"; case EXPIRED -> "EXPIRED"; default -> "READY"; });
+            .isEqualTo(switch(status) { case SUCCESS -> "ACCEPTED"; case FINAL_FAILURE -> "CANCELLED"; case EXPIRED -> "EXPIRED"; default -> "ACCEPTED"; });
         assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?",String.class,order))
             .containsOnly(switch(status) { case SUCCESS -> "CONFIRMED"; case FINAL_FAILURE, EXPIRED -> "RELEASED"; default -> "RESERVED"; });
         if (status == PgPaymentRes.Status.SUCCESS || status == PgPaymentRes.Status.FINAL_FAILURE || status == PgPaymentRes.Status.EXPIRED) verify(pg, never()).approve(any());
@@ -125,6 +123,50 @@ class RecoverPaymentIntegrationTest {
         } finally { complete.countDown(); executor.shutdownNow(); }
     }
 
+
+    @Test @DisplayName("복구 중 예약 해제 실패는 결제 주문 모든 예약을 롤백하고 다음 복구에서 완료한다")
+    void rollbackAndRecover() {
+        // given
+        var processing = impl.startApproval(new ApprovePaymentCommand(payment,buyer,key)).processing();
+        var response = new PgPaymentRes(key,processing.pgOrderId(),100,PgPaymentRes.Status.FINAL_FAILURE,"ABORTED");
+        when(pg.findByPaymentKey(key)).thenReturn(response);
+        doAnswer(inv -> { inv.callRealMethod(); throw new IllegalStateException("release failure"); })
+            .when(releaseApi).execute(new com.ecommerce.project.inventory.api.request.ReleaseInventoryReservationReq(order));
+        // when & then
+        assertThatThrownBy(() -> recover.execute(new RecoverPaymentCommand(payment))).isInstanceOf(IllegalStateException.class);
+        assertThat(jdbc.queryForObject("SELECT payment_status FROM payment WHERE payment_id=?",String.class,payment)).isEqualTo("IN_PROGRESS");
+        assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?",String.class,order)).isEqualTo("ACCEPTED");
+        assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?",String.class,order)).containsExactly("RESERVED","RESERVED");
+        doCallRealMethod().when(releaseApi).execute(new com.ecommerce.project.inventory.api.request.ReleaseInventoryReservationReq(order));
+        assertThat(recover.execute(new RecoverPaymentCommand(payment)).status().name()).isEqualTo("ABORTED");
+        verify(pg, never()).approve(any());
+    }
+    @Autowired FindRecoveryCandidatesUseCase candidates;
+
+    @Test @DisplayName("서로 겹친 Scheduler 실행에서도 PG 성공 결과를 한 번만 반영한다")
+    void overlappingSchedulers() throws Exception {
+        // given
+        var processing = impl.startApproval(new ApprovePaymentCommand(payment,buyer,key)).processing();
+        impl.markUnknown(processing);
+        when(pg.findByPaymentKey(key)).thenReturn(new PgPaymentRes(key,processing.pgOrderId(),100,PgPaymentRes.Status.SUCCESS,"DONE"));
+        var properties = new com.ecommerce.project.payment.internal.config.PaymentProperties(true, 2, Duration.ofMinutes(1), Duration.ofMinutes(5));
+        var scheduler = new com.ecommerce.project.payment.internal.presentation.scheduler.RecoverPaymentScheduler(recover, candidates, properties, clock);
+        var executor = Executors.newFixedThreadPool(2);
+        try {
+            // when
+            var first = executor.submit(scheduler::recover);
+            var second = executor.submit(scheduler::recover);
+            first.get(15,TimeUnit.SECONDS);
+            second.get(15,TimeUnit.SECONDS);
+            // then
+            assertThat(jdbc.queryForObject("SELECT payment_status FROM payment WHERE payment_id=?",String.class,payment)).isEqualTo("DONE");
+            assertThat(jdbc.queryForList("SELECT total_quantity FROM inventory WHERE variant_id IN (SELECT variant_id FROM order_item WHERE order_id=?)",Integer.class,order)).containsExactly(10, 10);
+            assertThat(jdbc.queryForList("SELECT i.total_quantity - (SELECT COALESCE(SUM(r.quantity), 0) FROM inventory_reservation r WHERE r.inventory_id=i.inventory_id AND r.inventory_reservation_status IN ('RESERVED','CONFIRMED')) FROM inventory i WHERE i.variant_id IN (SELECT variant_id FROM order_item WHERE order_id=?)", Integer.class, order)).containsExactly(9, 9);
+            assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?", String.class, order)).containsExactly("CONFIRMED", "CONFIRMED");
+            verify(pg, never()).approve(any());
+        } finally { executor.shutdownNow(); }
+    }
+
     @Test
     @DisplayName("UNKNOWN 복수 복구는 같은 네 값으로 승인을 재요청하고 후속 처리를 한 번만 반영한다")
     void concurrentUnknownRecoveryRetries() throws Exception {
@@ -155,19 +197,18 @@ class RecoverPaymentIntegrationTest {
             assertThat(jdbc.queryForObject("SELECT payment_status FROM payment WHERE payment_id=?", String.class, payment))
                     .isEqualTo("UNKNOWN");
             assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?", String.class, order))
-                    .isEqualTo("READY");
+                    .isEqualTo("ACCEPTED");
             respond.countDown();
             assertThat(first.get(10, TimeUnit.SECONDS).status().name()).isEqualTo("DONE");
             assertThat(second.get(10, TimeUnit.SECONDS).status().name()).isEqualTo("DONE");
             // then
             verify(pg, times(2)).approve(expected);
-            verify(paidApi, times(1)).execute(new com.ecommerce.project.order.api.request.MarkOrderPaidReq(order));
             verify(confirmApi, times(1)).execute(
                     new com.ecommerce.project.inventory.api.request.ConfirmInventoryReservationReq(order));
             assertThat(jdbc.queryForObject("SELECT payment_status FROM payment WHERE payment_id=?", String.class, payment))
                     .isEqualTo("DONE");
             assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?", String.class, order))
-                    .isEqualTo("PAID");
+                    .isEqualTo("ACCEPTED");
             assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?",
                     String.class, order)).containsExactly("CONFIRMED", "CONFIRMED");
             assertThat(jdbc.queryForList("SELECT total_quantity FROM inventory WHERE variant_id IN "
@@ -178,49 +219,6 @@ class RecoverPaymentIntegrationTest {
             respond.countDown();
             executor.shutdownNow();
         }
-    }
-
-    @Test @DisplayName("복구 중 예약 해제 실패는 결제 주문 모든 예약을 롤백하고 다음 복구에서 완료한다")
-    void rollbackAndRecover() {
-        // given
-        var processing = impl.startApproval(new ApprovePaymentCommand(payment,buyer,key)).processing();
-        var response = new PgPaymentRes(key,processing.pgOrderId(),100,PgPaymentRes.Status.FINAL_FAILURE,"ABORTED");
-        when(pg.findByPaymentKey(key)).thenReturn(response);
-        doAnswer(inv -> { inv.callRealMethod(); throw new IllegalStateException("release failure"); })
-            .when(releaseApi).execute(new com.ecommerce.project.inventory.api.request.ReleaseInventoryReservationReq(order));
-        // when & then
-        assertThatThrownBy(() -> recover.execute(new RecoverPaymentCommand(payment))).isInstanceOf(IllegalStateException.class);
-        assertThat(jdbc.queryForObject("SELECT payment_status FROM payment WHERE payment_id=?",String.class,payment)).isEqualTo("IN_PROGRESS");
-        assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?",String.class,order)).isEqualTo("READY");
-        assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?",String.class,order)).containsExactly("RESERVED","RESERVED");
-        doCallRealMethod().when(releaseApi).execute(new com.ecommerce.project.inventory.api.request.ReleaseInventoryReservationReq(order));
-        assertThat(recover.execute(new RecoverPaymentCommand(payment)).status().name()).isEqualTo("ABORTED");
-        verify(pg, never()).approve(any());
-    }
-    @Autowired FindRecoveryCandidatesUseCase candidates;
-
-    @Test @DisplayName("서로 겹친 Scheduler 실행에서도 PG 성공 결과를 한 번만 반영한다")
-    void overlappingSchedulers() throws Exception {
-        // given
-        var processing = impl.startApproval(new ApprovePaymentCommand(payment,buyer,key)).processing();
-        impl.markUnknown(processing);
-        when(pg.findByPaymentKey(key)).thenReturn(new PgPaymentRes(key,processing.pgOrderId(),100,PgPaymentRes.Status.SUCCESS,"DONE"));
-        var properties = new com.ecommerce.project.payment.internal.config.PaymentProperties(true, 2, Duration.ofMinutes(1), Duration.ofMinutes(5));
-        var scheduler = new com.ecommerce.project.payment.internal.presentation.scheduler.RecoverPaymentScheduler(recover, candidates, properties, clock);
-        var executor = Executors.newFixedThreadPool(2);
-        try {
-            // when
-            var first = executor.submit(scheduler::recover);
-            var second = executor.submit(scheduler::recover);
-            first.get(15,TimeUnit.SECONDS);
-            second.get(15,TimeUnit.SECONDS);
-            // then
-            assertThat(jdbc.queryForObject("SELECT payment_status FROM payment WHERE payment_id=?",String.class,payment)).isEqualTo("DONE");
-            assertThat(jdbc.queryForList("SELECT total_quantity FROM inventory WHERE variant_id IN (SELECT variant_id FROM order_item WHERE order_id=?)",Integer.class,order)).containsExactly(10, 10);
-            assertThat(jdbc.queryForList("SELECT i.total_quantity - (SELECT COALESCE(SUM(r.quantity), 0) FROM inventory_reservation r WHERE r.inventory_id=i.inventory_id AND r.inventory_reservation_status IN ('RESERVED','CONFIRMED')) FROM inventory i WHERE i.variant_id IN (SELECT variant_id FROM order_item WHERE order_id=?)", Integer.class, order)).containsExactly(9, 9);
-            assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?", String.class, order)).containsExactly("CONFIRMED", "CONFIRMED");
-            verify(pg, never()).approve(any());
-        } finally { executor.shutdownNow(); }
     }
 
 }

@@ -21,6 +21,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class RetryPaymentUseCaseTest {
+    com.ecommerce.project.inventory.api.GetOrderReservationStatusApi reservations = org.mockito.Mockito.mock(com.ecommerce.project.inventory.api.GetOrderReservationStatusApi.class, invocation -> new com.ecommerce.project.inventory.api.response.GetOrderReservationStatusRes(true));
+
     final AuthorizeBuyerApi buyers = mock(AuthorizeBuyerApi.class);
     final GetPaymentOrderApi orders = mock(GetPaymentOrderApi.class);
     final PaymentRepository payments = mock(PaymentRepository.class);
@@ -32,7 +34,7 @@ class RetryPaymentUseCaseTest {
     void prepare() {
         ReflectionTestUtils.setField(original, "id", 3L);
         when(buyers.execute(any())).thenReturn(new AuthorizeBuyerRes(true));
-        when(orders.execute(any())).thenReturn(new GetPaymentOrderRes(2L, 1L, 200, now.plusHours(1), PaymentOrderStatus.READY));
+        when(orders.execute(any())).thenReturn(new GetPaymentOrderRes(2L, 1L, 200, now.plusHours(1), PaymentOrderStatus.ACCEPTED, java.util.List.of(new GetPaymentOrderRes.Item(1L, 2L, 1))));
         when(payments.findOrderIdByPaymentId(3L)).thenReturn(Optional.of(2L));
         when(payments.findByOrderIdOrderByIdAsc(2L)).thenReturn(List.of(original));
         when(payments.saveAndFlush(any())).thenAnswer(call -> {
@@ -51,7 +53,7 @@ class RetryPaymentUseCaseTest {
         if (status == PaymentStatus.ABORTED) original.abort(); else original.expireByPgConfirmation();
         var snapshot = new Object[]{original.getId(), original.getOrderId(), original.getAmount(), original.getStatus(), original.getPgOrderId(), original.getPgPaymentKey(), original.getPgApprovalIdempotencyKey(), original.getCreatedAt(), original.getExpiresAt(), original.getApprovalStartedAt()};
         // when
-        var result = new RetryPaymentUseCaseImpl(buyers, orders, payments, clock).execute(new RetryPaymentCommand(1L, 3L));
+        var result = new RetryPaymentUseCaseImpl(buyers, orders, payments, clock, reservations).execute(new RetryPaymentCommand(1L, 3L));
         // then
         assertThat(result.paymentId()).isEqualTo(4L);
         assertThat(result.amount()).isEqualTo(200);
@@ -77,7 +79,7 @@ class RetryPaymentUseCaseTest {
         if (status == PaymentStatus.UNKNOWN) original.markUnknown();
         if (status == PaymentStatus.DONE) original.complete();
         // when & then
-        assertThatThrownBy(() -> new RetryPaymentUseCaseImpl(buyers, orders, payments, clock).execute(new RetryPaymentCommand(1L, 3L)))
+        assertThatThrownBy(() -> new RetryPaymentUseCaseImpl(buyers, orders, payments, clock, reservations).execute(new RetryPaymentCommand(1L, 3L)))
                 .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(PaymentException.CONFLICT);
         verify(payments, never()).saveAndFlush(any());
     }
@@ -94,7 +96,7 @@ class RetryPaymentUseCaseTest {
         if (status == PaymentStatus.DONE) sibling.complete();
         when(payments.findByOrderIdOrderByIdAsc(2L)).thenReturn(List.of(original, sibling));
         // when & then
-        assertThatThrownBy(() -> new RetryPaymentUseCaseImpl(buyers, orders, payments, clock).execute(new RetryPaymentCommand(1L, 3L))).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> new RetryPaymentUseCaseImpl(buyers, orders, payments, clock, reservations).execute(new RetryPaymentCommand(1L, 3L))).isInstanceOf(BusinessException.class);
         verify(payments, never()).saveAndFlush(any());
     }
 
@@ -105,8 +107,8 @@ class RetryPaymentUseCaseTest {
         original.expire(now);
         // when & then
         for (var status : PaymentOrderStatus.values()) {
-            when(orders.execute(any())).thenReturn(new GetPaymentOrderRes(2L, 1L, 200, status == PaymentOrderStatus.READY ? now : now.plusHours(1), status));
-            assertThatThrownBy(() -> new RetryPaymentUseCaseImpl(buyers, orders, payments, clock).execute(new RetryPaymentCommand(1L, 3L))).isInstanceOf(BusinessException.class);
+            when(orders.execute(any())).thenReturn(new GetPaymentOrderRes(2L, 1L, 200, status == PaymentOrderStatus.ACCEPTED ? now : now.plusHours(1), status, java.util.List.of(new GetPaymentOrderRes.Item(1L, 2L, 1))));
+            assertThatThrownBy(() -> new RetryPaymentUseCaseImpl(buyers, orders, payments, clock, reservations).execute(new RetryPaymentCommand(1L, 3L))).isInstanceOf(BusinessException.class);
         }
         verify(payments, never()).saveAndFlush(any());
     }
@@ -115,7 +117,7 @@ class RetryPaymentUseCaseTest {
     @DisplayName("권한 없음과 다른 구매자의 주문 및 없는 결제를 거부한다")
     void rejectsUnauthorizedAndMissing() {
         // given
-        var useCase = new RetryPaymentUseCaseImpl(buyers, orders, payments, clock);
+        var useCase = new RetryPaymentUseCaseImpl(buyers, orders, payments, clock, reservations);
         when(buyers.execute(any())).thenReturn(new AuthorizeBuyerRes(false));
         // when & then
         assertThatThrownBy(() -> useCase.execute(new RetryPaymentCommand(1L, 3L))).extracting("errorCode").isEqualTo(PaymentException.FORBIDDEN);
