@@ -42,6 +42,24 @@ from harness.domain.task import TaskStatus
 from output_parser import OutputParser
 from repository import GitClient
 
+# 빌드========================================================================
+def run_build(worktree, log_path):
+    environment = {
+        **os.environ,
+        "GRADLE_USER_HOME": "/tmp/gradle-home",
+    }
+
+    with log_path.open("w", encoding="utf-8") as log:
+        return subprocess.run(
+            ["bash", "gradlew", "--no-daemon", "build"],
+            cwd=worktree,
+            env=environment,
+            stdin=subprocess.DEVNULL,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            text=True,
+            check=False,
+        )
 
 # 메인 로직 ==================================================================
 def main(session_id, task_id, instruction=""):
@@ -72,25 +90,83 @@ def main(session_id, task_id, instruction=""):
 
     result, log_path = start_review_session(task, parent_branch, worktree, instruction)
 
-    print(f"[INFO] Codex 종료 코드: {result.returncode}", file=sys.stderr, flush=True)
+    agent_output = (result.stdout or "").strip()
+    review_verdict = "BLOCKED"
+    error_message = None
 
-    if result.returncode != 0:
-        print("[ERROR] Review Agent 비정상 종료", file=sys.stderr, flush=True)
-    else:
-        print("[INFO] Review Agent 정상 종료. 검토 결과 확인 필요", file=sys.stderr, flush=True)
+    # Agent의 논리 검토 결과 확인
+    try:
+        if result.returncode != 0:
+            raise ValueError(
+                f"Review Agent 실행 실패: 종료 코드 {result.returncode}"
+            )
+
+        review = json.loads(agent_output)
+
+        if not isinstance(review, dict):
+            raise ValueError("Review 결과는 JSON 객체여야 합니다.")
+
+        if review.get("verdict") not in ("PASS", "FAIL", "BLOCKED"):
+            raise ValueError("올바른 verdict가 없습니다.")
+
+        if not isinstance(review.get("details"), str):
+            raise ValueError("Review 결과에 details 문자열이 없습니다.")
+
+        review_verdict = review["verdict"]
+
+    except (ValueError, TypeError) as e:
+        error_message = str(e)
+
+    verdict = review_verdict
+    build_exit_code = None
+    build_log_path = None
+
+    # 논리 검토가 PASS인 경우에만 빌드
+    if review_verdict == "PASS":
+        build_log_path = log_path.with_name(
+            f"{task.id}-build-{uuid4().hex}.log"
+        )
+
+        try:
+            build_result = run_build(worktree, build_log_path)
+            build_exit_code = build_result.returncode
+
+            if build_exit_code == 0:
+                verdict = "PASS"
+            else:
+                verdict = "FAIL"
+                error_message = "최종 빌드 실패. 빌드 로그를 확인하세요."
+
+        except OSError as e:
+            verdict = "BLOCKED"
+            error_message = f"빌드를 실행할 수 없습니다: {e}"
+
+    exit_code = {
+        "PASS": 0,
+        "FAIL": 1,
+        "BLOCKED": 2,
+    }[verdict]
 
     print(json.dumps({
-        "success": result.returncode == 0,
+        "success": verdict == "PASS",
+        "verdict": verdict,
+        "review_verdict": review_verdict,
         "session_id": task.session_id,
         "task_id": task.id,
         "branch": task.branch,
         "status": task.status.value,
-        "exit_code": result.returncode,
-        "agent_output": (result.stdout or "").strip(),
+        "exit_code": exit_code,
+        "agent_exit_code": result.returncode,
+        "agent_output": agent_output,
+        "build_exit_code": build_exit_code,
+        "build_log_path": (
+            str(build_log_path) if build_log_path else None
+        ),
         "log_path": str(log_path),
+        "error": error_message,
     }, ensure_ascii=False))
 
-    return result.returncode
+    return exit_code
 
 
 # TASK 객체 조회 ==============================================================
@@ -156,7 +232,12 @@ def start_review_session(task, parent_branch, worktree, instruction):
         "커밋된 변경뿐 아니라 미커밋 및 미추적 파일도 검토하세요.\n"
         f"추가 검토 요청: {instruction}\n"
         "코드를 직접 수정하지 마세요.\n"
-        "PASS 또는 FAIL과 구체적인 검토 결과를 반환하세요."
+        "테스트와 빌드는 직접 실행하지 마세요.\n"
+        "최종 응답은 코드 블록 없이 JSON 객체 하나로만 반환하세요.\n"
+        "verdict는 PASS, FAIL, BLOCKED 중 하나여야 합니다.\n"
+        "details에는 판단 근거, 발견한 지적사항 전체와 수정 방향, "
+        "수행하지 못한 검증을 작성하세요.\n"
+        '응답 형식: {"verdict": "PASS", "details": "검토 결과 전체"}'
     )
 
     print(f"[INFO] Model: {MODEL}", file=sys.stderr, flush=True)

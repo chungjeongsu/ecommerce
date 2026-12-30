@@ -1,4 +1,5 @@
 import json
+import argparse
 import os
 import traceback
 import subprocess
@@ -35,9 +36,8 @@ from harness.domain.task import TaskStatus
 from harness.domain.TaskDependencyPolicy import TaskDependencyPolicy
 from output_parser import OutputParser
 
-
 # 메인 로직 ==================================================================
-def main(session_id, task_id, instruction=""):
+def main(session_id, task_id, instruction="", resume_session_id=None):
     print(f"[INFO] Implementation 실행 시작", flush=True)
     print(f"[INFO] Session ID: {session_id}", flush=True)
     print(f"[INFO] Task ID: {task_id}", flush=True)
@@ -57,19 +57,40 @@ def main(session_id, task_id, instruction=""):
     validate_branch(worktree, task.branch)
     print(f"[INFO] Branch 검증 완료: {task.branch}", flush=True)
 
-    result, log_path = start_implementation_session(task, worktree, instruction)
+    result, log_path = start_implementation_session(task, worktree, instruction, resume_session_id)
+
+    implementation_session_id = resume_session_id
+    agent_output = ""
+
+    for line in (result.stdout or "").splitlines():
+        if not line.strip():
+            continue
+
+        event = json.loads(line)
+
+        if event.get("type") == "thread.started":
+            implementation_session_id = event["thread_id"]
+
+        elif event.get("type") == "item.completed":
+            item = event.get("item", {})
+            if item.get("type") == "agent_message":
+                agent_output = item["text"]
+
+    if result.returncode == 0 and not implementation_session_id:
+        raise RuntimeError("실행 결과에 Codex 세션 ID가 없습니다.")
 
     print(f"[INFO] Codex 종료 코드: {result.returncode}", flush=True)
 
     print(json.dumps({
         "success": result.returncode == 0,
         "session_id": task.session_id,
+        "implementation_session_id": implementation_session_id,
         "task_id": task.id,
         "branch": task.branch,
         "worktree": str(worktree),
         "status": task.status.value,
         "exit_code": result.returncode,
-        "agent_output": (result.stdout or "").strip(),
+        "agent_output": agent_output,
         "log_path": str(log_path),
     }, ensure_ascii=False))
 
@@ -156,7 +177,7 @@ def validate_branch(worktree, task_branch):
 
 # 구현 세션 실행 ==============================================================
 
-def start_implementation_session(task, worktree, instruction):
+def start_implementation_session(task, worktree, instruction, resume_session_id=None):
     environment = {
         **os.environ,
         "GRADLE_USER_HOME": "/tmp/gradle-home",
@@ -179,11 +200,21 @@ def start_implementation_session(task, worktree, instruction):
     subprocess.run(["id"], check=False)
     subprocess.run(["docker", "info"], check=False)
 
-    command = [
+    base_command = [
         *CODEX_COMMAND,
         "-C", str(worktree),
-        prompt,
     ]
+
+    if resume_session_id:
+        command = [
+            *base_command,
+            "resume",
+            "--json",
+            resume_session_id,
+            instruction,
+        ]
+    else:
+        command = [*base_command, "--json", prompt]
 
     print("[INFO] Implementation Agent 실행 준비", flush=True)
     print(f"[INFO] Worktree: {worktree}", flush=True)
@@ -216,11 +247,23 @@ def start_implementation_session(task, worktree, instruction):
 # 진입점 =====================================================================
 if __name__ == "__main__":
     try:
-        sys.exit(main(*sys.argv[1:]))
+        parser = argparse.ArgumentParser()
+        parser.add_argument("session_id")
+        parser.add_argument("task_id")
+        parser.add_argument("instruction", nargs="?", default="")
+        parser.add_argument("--resume", dest="resume_session_id")
+
+        args = parser.parse_args()
+
+        sys.exit(main(
+            args.session_id,
+            args.task_id,
+            args.instruction,
+            resume_session_id=args.resume_session_id,
+        ))
 
     except Exception as e:
         print("[ERROR] Implementation 실행 실패", flush=True)
-
         traceback.print_exc(file=sys.stderr)
 
         print(json.dumps({

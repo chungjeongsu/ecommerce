@@ -26,14 +26,17 @@ python3 -I .agents/skills/prepare_workspace/prepare_workspace.py SESSION_ID TASK
 
 ## Implementation
 
+- 최초 구현 결과의 implementation_session_id를 Task ID와 연결해 컨텍스트에 기억한다.
+- 리뷰 FAIL이면 해당 Task의 구현 ID와 지적사항 전체를 전달한다.
+
 ```bash
 python3 -I .agents/skills/implementation/start_implementation_session.py SESSION_ID TASK_ID
 ```
 
-추가 수정 요청:
+리뷰 FAIL 후 기존 구현 세션 재개:
 
 ```bash
-python3 -I .agents/skills/implementation/start_implementation_session.py SESSION_ID TASK_ID "수정 요청"
+python3 -I .agents/skills/implementation/start_implementation_session.py WORKFLOW_ID TASK-004 "리뷰 지적사항 전체" --resume IMPLEMENTATION_SESSION_ID
 ```
 
 ## Review
@@ -47,6 +50,12 @@ python3 -I .agents/skills/review/start_review_session.py SESSION_ID TASK_ID
 ```bash
 python3 -I .agents/skills/publish/start_publish_session.py SESSION_ID TASK_ID
 ```
+
+- Review 실행기의 최종 verdict가 PASS인 경우에만 Publish한다.
+- review_verdict만으로 Publish 여부를 판단하지 않는다.
+- 논리 검토 FAIL이면 지적사항 전체를 기존 구현 세션에 전달해 resume한다.
+- 빌드 FAIL이면 빌드 로그에서 원인을 확인한다. 코드 또는 테스트 수정이 필요하면 기존 구현 세션을 resume한다.
+- BLOCKED이면 원인을 해결한 뒤 검증을 다시 요청한다.
 
 # Constraints
 
@@ -64,6 +73,7 @@ python3 -I .agents/skills/publish/start_publish_session.py SESSION_ID TASK_ID
 
 - 현재 상태를 확인하고 목표 달성에 필요한 행동을 선택한다.
 - 실행 결과가 성공이든 실패든, 목표 달성 여부를 다시 판단하고 필요한 다음 행동을 수행한다.
+- 실행 결과를 실행기로 실행 이후 기다리다 수행한다. 병렬 수행 시 여러 실행기를 기다린다.
 - 해결 가능한 실패는 종료 조건이 아니다. 실패 원인을 분석하고 적절한 실행기에 수정 또는 재검증을 요청한다.
 - 진전 없이 동일한 행동을 반복하지 않는다.
 
