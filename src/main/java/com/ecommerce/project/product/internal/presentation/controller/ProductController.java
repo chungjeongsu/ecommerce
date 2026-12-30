@@ -56,6 +56,10 @@ import com.ecommerce.project.product.internal.application.result.RestoreProductR
 import com.ecommerce.project.product.internal.application.usecase.RestoreProductUseCase;
 import com.ecommerce.project.product.internal.presentation.request.RestoreProductReq;
 import com.ecommerce.project.product.internal.presentation.response.RestoreProductRes;
+import com.ecommerce.project.product.internal.application.result.RestoreVariantResult;
+import com.ecommerce.project.product.internal.application.usecase.RestoreVariantUseCase;
+import com.ecommerce.project.product.internal.presentation.request.RestoreVariantReq;
+import com.ecommerce.project.product.internal.presentation.response.RestoreVariantRes;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -99,7 +103,7 @@ public class ProductController {
 
     private final RestoreProductUseCase restoreProductUseCase;
 
-
+    private final RestoreVariantUseCase restoreVariantUseCase;
 
     @PostMapping("/products/{productId}/restore")
     public RestoreProductRes restoreProduct(@PathVariable final Long productId,
@@ -113,6 +117,18 @@ public class ProductController {
         }
     }
 
+
+    @PostMapping("/variants/{variantId}/restore")
+    public RestoreVariantRes restoreVariant(@PathVariable final Long variantId,
+            @Valid @RequestBody final RestoreVariantReq request) {
+        try {
+            RestoreVariantResult result = restoreVariantUseCase.execute(request.toCommand(variantId));
+            return RestoreVariantRes.from(result);
+        } catch (ConstraintViolationException exception) {
+            throw new BusinessException(
+                    ProductErrorCode.INVALID_VARIANT_STATUS_CHANGE_REQUEST);
+        }
+    }
 
     @PostMapping("/products")
     @ResponseStatus(HttpStatus.CREATED)
