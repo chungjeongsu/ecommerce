@@ -43,7 +43,7 @@ class ApprovePaymentIntegrationTest {
         buyer = jdbc.queryForObject("SELECT user_id FROM users WHERE email=?", Long.class, email);
         String code = UUID.randomUUID().toString();
         var now = LocalDateTime.now();
-        jdbc.update("INSERT INTO orders(order_code,buyer_id,order_status,created_at,expires_at) VALUES (UNHEX(REPLACE(?,'-','')),?,'READY',?,?)", code,buyer,now,now.plusHours(1));
+        jdbc.update("INSERT INTO orders(order_code,buyer_id,order_status,created_at,expires_at) VALUES (UNHEX(REPLACE(?,'-','')),?,'ACCEPTED',?,?)", code,buyer,now,now.plusHours(1));
         order = jdbc.queryForObject("SELECT order_id FROM orders WHERE order_code=UNHEX(REPLACE(?,'-',''))",Long.class,code);
         for (int i=0;i<2;i++) {
             long variant = order*100+i;
@@ -69,7 +69,7 @@ class ApprovePaymentIntegrationTest {
         // then
         String expected = switch(status) {case SUCCESS -> "DONE"; case FINAL_FAILURE -> "ABORTED"; case EXPIRED -> "EXPIRED"; case UNKNOWN -> "UNKNOWN"; case IN_PROGRESS -> "IN_PROGRESS";};
         assertThat(jdbc.queryForObject("SELECT payment_status FROM payment WHERE payment_id=?",String.class,payment)).isEqualTo(expected);
-        assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?",String.class,order)).isEqualTo(status==PgPaymentRes.Status.SUCCESS?"PAID": status==PgPaymentRes.Status.FINAL_FAILURE?"CANCELLED":"READY");
+        assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?",String.class,order)).isEqualTo(status==PgPaymentRes.Status.SUCCESS?"ACCEPTED": status==PgPaymentRes.Status.FINAL_FAILURE?"CANCELLED":"ACCEPTED");
         assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?",String.class,order)).containsExactly(status==PgPaymentRes.Status.SUCCESS?"CONFIRMED":status==PgPaymentRes.Status.FINAL_FAILURE || status==PgPaymentRes.Status.EXPIRED?"RELEASED":"RESERVED",status==PgPaymentRes.Status.SUCCESS?"CONFIRMED":status==PgPaymentRes.Status.FINAL_FAILURE || status==PgPaymentRes.Status.EXPIRED?"RELEASED":"RESERVED");
     }
     @ParameterizedTest
@@ -106,7 +106,7 @@ class ApprovePaymentIntegrationTest {
                 .satisfies(ex -> assertThat(((com.ecommerce.project.global.exception.BusinessException) ex).getErrorCode().getStatus()).isEqualTo(org.springframework.http.HttpStatus.CONFLICT));
         assertThat(jdbc.queryForObject("SELECT payment_status FROM payment WHERE payment_id=?",String.class,payment)).isEqualTo("IN_PROGRESS");
         assertThat(jdbc.queryForObject("SELECT pg_payment_key FROM payment WHERE payment_id=?",String.class,payment)).isEqualTo(key);
-        assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?",String.class,order)).isEqualTo("READY");
+        assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?",String.class,order)).isEqualTo("ACCEPTED");
         assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?",String.class,order)).containsExactly("RESERVED","RESERVED");
     }
     @Test @DisplayName("PG 호출 직전에 커밋이 보이고 PG 동안 트랜잭션과 주문 결제 잠금이 없다")
@@ -134,8 +134,8 @@ class ApprovePaymentIntegrationTest {
     @DisplayName("두 번째 예약 처리 실패는 결제 주문 첫 예약 변경까지 롤백한다")
     void rollback(PgPaymentRes.Status status) {
         // given
-        jdbc.update("UPDATE inventory_reservation SET inventory_reservation_status='CONFIRMED' WHERE order_id=? ORDER BY inventory_id DESC LIMIT 1",order);
         var start=impl.startApproval(new ApprovePaymentCommand(payment,buyer,key));
+        jdbc.update("UPDATE inventory_reservation SET inventory_reservation_status='CONFIRMED' WHERE order_id=? ORDER BY inventory_id DESC LIMIT 1",order);
         var p=start.processing();
         if (status == PgPaymentRes.Status.EXPIRED) {
             var deadline = jdbc.queryForObject("SELECT expires_at FROM orders WHERE order_id=?", LocalDateTime.class, order);
@@ -144,7 +144,7 @@ class ApprovePaymentIntegrationTest {
         // when & then
         assertThatThrownBy(() -> impl.applyResult(p,new PgPaymentRes(key,p.pgOrderId(),100,status,status.name()))).isInstanceOf(RuntimeException.class);
         assertThat(jdbc.queryForObject("SELECT payment_status FROM payment WHERE payment_id=?",String.class,payment)).isEqualTo("IN_PROGRESS");
-        assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?",String.class,order)).isEqualTo("READY");
+        assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?",String.class,order)).isEqualTo("ACCEPTED");
         assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=? ORDER BY inventory_id",String.class,order)).containsExactly("RESERVED","CONFIRMED");
         assertThat(jdbc.queryForList("SELECT total_quantity FROM inventory WHERE variant_id IN (SELECT variant_id FROM order_item WHERE order_id=?)",Integer.class,order)).containsOnly(10);
     }
@@ -156,7 +156,7 @@ class ApprovePaymentIntegrationTest {
         var result=approve.execute(new ApprovePaymentCommand(payment,buyer,key));
         // then
         assertThat(result.status().name()).isEqualTo("UNKNOWN");
-        assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?",String.class,order)).isEqualTo("READY");
+        assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?",String.class,order)).isEqualTo("ACCEPTED");
         assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?",String.class,order)).containsOnly("RESERVED");
         assertThat(jdbc.queryForObject("SELECT pg_payment_key FROM payment WHERE payment_id=?",String.class,payment)).isEqualTo(key);
     }
@@ -242,7 +242,7 @@ class ApprovePaymentIntegrationTest {
             // when & then
             assertThatThrownBy(() -> approve.execute(new ApprovePaymentCommand(payment,buyer,key))).isInstanceOf(RuntimeException.class);
             assertThat(jdbc.queryForObject("SELECT payment_status FROM payment WHERE payment_id=?",String.class,payment)).isEqualTo("IN_PROGRESS");
-            assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?",String.class,order)).isEqualTo("READY");
+            assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?",String.class,order)).isEqualTo("ACCEPTED");
             assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?",String.class,order)).containsOnly("RESERVED");
             assertThat(appender.list.getLast().getFormattedMessage()).contains("paymentId="+payment,"orderId="+order,"pgStatus=SUCCESS");
         } finally { logger.detachAppender(appender); appender.stop(); }
@@ -268,9 +268,82 @@ class ApprovePaymentIntegrationTest {
         // when & then
         assertThatThrownBy(() -> approve.execute(new ApprovePaymentCommand(payment,buyer,key))).isInstanceOf(IllegalStateException.class);
         assertThat(jdbc.queryForObject("SELECT payment_status FROM payment WHERE payment_id=?",String.class,payment)).isEqualTo("IN_PROGRESS");
-        assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?",String.class,order)).isEqualTo("READY");
+        assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?",String.class,order)).isEqualTo("ACCEPTED");
         assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?",String.class,order)).containsExactly("RESERVED","RESERVED");
         assertThat(jdbc.queryForList("SELECT total_quantity FROM inventory WHERE variant_id IN (SELECT variant_id FROM order_item WHERE order_id=?)",Integer.class,order)).containsOnly(10);
+    }
+
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings={"MISSING", "CONFIRMED", "RELEASED", "QUANTITY"})
+    @DisplayName("실제 예약 오류는 승인 상태와 키를 롤백하고 PG를 호출하지 않는다")
+    void rejectsInvalidReservationBeforePg(String fault) {
+        // given
+        if (fault.equals("MISSING")) jdbc.update("DELETE FROM inventory_reservation WHERE order_id=? LIMIT 1", order);
+        else if (fault.equals("QUANTITY")) jdbc.update("UPDATE inventory_reservation SET quantity=2 WHERE order_id=? LIMIT 1", order);
+        else jdbc.update("UPDATE inventory_reservation SET inventory_reservation_status=? WHERE order_id=? LIMIT 1", fault, order);
+        var before = jdbc.queryForMap("SELECT * FROM payment WHERE payment_id=?", payment);
+        clearInvocations(pg);
+        // when & then
+        assertThatThrownBy(() -> approve.execute(new ApprovePaymentCommand(payment,buyer,key))).isInstanceOf(com.ecommerce.project.global.exception.BusinessException.class);
+        assertThat(jdbc.queryForMap("SELECT * FROM payment WHERE payment_id=?", payment)).isEqualTo(before);
+        verifyNoInteractions(pg);
+    }
+    @Autowired com.ecommerce.project.order.internal.application.usecase.CancelOrderUseCase cancelOrder;
+    @Autowired javax.sql.DataSource dataSource;
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
+    @DisplayName("승인 시작과 주문 취소는 주문 잠금에서 대기하고 먼저 커밋된 결과만 유지한다")
+    void approvalAndCancellationSerialize(boolean approvalFirst) throws Exception {
+        // given
+        var code = UUID.fromString(jdbc.queryForObject("SELECT BIN_TO_UUID(order_code) FROM orders WHERE order_id=?", String.class, order));
+        var held = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var connectionId = new CompletableFuture<Long>();
+        var processing = new java.util.concurrent.atomic.AtomicReference<PaymentProcessingResult>();
+        Runnable approval = () -> processing.set(impl.startApproval(new ApprovePaymentCommand(payment, buyer, key)).processing());
+        Runnable cancellation = () -> cancelOrder.execute(new com.ecommerce.project.order.internal.application.command.CancelOrderCommand(buyer, code));
+        var tx = new TransactionTemplate(manager);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var first = executor.submit(() -> tx.executeWithoutResult(s -> {
+                (approvalFirst ? approval : cancellation).run();
+                held.countDown();
+                try { assertThat(release.await(20, TimeUnit.SECONDS)).isTrue(); }
+                catch (InterruptedException ex) { throw new AssertionError(ex); }
+            }));
+            assertThat(held.await(10, TimeUnit.SECONDS)).isTrue();
+            // when
+            var second = executor.submit(() -> tx.executeWithoutResult(s -> {
+                connectionId.complete(jdbc.queryForObject("SELECT CONNECTION_ID()", Long.class));
+                (approvalFirst ? cancellation : approval).run();
+            }));
+            try {
+                long id = connectionId.get(10, TimeUnit.SECONDS);
+                String url;
+                try (var c = dataSource.getConnection()) { url = c.getMetaData().getURL(); }
+                try (var observer = java.sql.DriverManager.getConnection(url, "root", "test");
+                     var statement = observer.prepareStatement("SELECT COUNT(*) FROM performance_schema.data_lock_waits w JOIN performance_schema.threads t ON t.THREAD_ID=w.REQUESTING_THREAD_ID JOIN performance_schema.data_locks l ON l.ENGINE_LOCK_ID=w.REQUESTING_ENGINE_LOCK_ID WHERE l.OBJECT_NAME='orders' AND t.PROCESSLIST_ID=?")) {
+                    statement.setLong(1, id);
+                    boolean waiting = false;
+                    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+                    while (System.nanoTime() < deadline && !second.isDone()) {
+                        try (var rows = statement.executeQuery()) { rows.next(); if (rows.getLong(1) > 0) { waiting = true; break; } }
+                    }
+                    assertThat(waiting).isTrue();
+                }
+            } finally { release.countDown(); }
+            first.get(10, TimeUnit.SECONDS);
+            // then
+            assertThatThrownBy(() -> second.get(10, TimeUnit.SECONDS)).hasCauseInstanceOf(com.ecommerce.project.global.exception.BusinessException.class);
+            if (approvalFirst) {
+                var p = processing.get();
+                impl.applyResult(p, new PgPaymentRes(key, p.pgOrderId(), 100, PgPaymentRes.Status.SUCCESS, "DONE"));
+            }
+            assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?", String.class, order)).isEqualTo(approvalFirst ? "ACCEPTED" : "CANCELLED");
+            assertThat(jdbc.queryForObject("SELECT payment_status FROM payment WHERE payment_id=?", String.class, payment)).isEqualTo(approvalFirst ? "DONE" : "READY");
+            assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?", String.class, order)).containsOnly(approvalFirst ? "CONFIRMED" : "RELEASED");
+        } finally { release.countDown(); }
     }
 
 }
