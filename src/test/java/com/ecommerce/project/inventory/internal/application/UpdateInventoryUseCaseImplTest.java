@@ -42,6 +42,7 @@ class UpdateInventoryUseCaseImplTest {
     void updates_inventory_quantity(InventoryStatus status) {
         // given
         Inventory inventory = Inventory.of(2L, 10);
+        inventory.resume();
         var reservation = inventory.reserve(10L, 20L, 3);
         inventory.confirmReservation(reservation);
         if (status == InventoryStatus.CLOSED) {
@@ -130,6 +131,7 @@ class UpdateInventoryUseCaseImplTest {
         // given
         authorizeSellerAndVariant();
         Inventory inventory = Inventory.of(2L, 10);
+        inventory.resume();
         inventory.confirmReservation(inventory.reserve(10L, 20L, 3));
         when(inventoryRepository.findByVariantIdForUpdate(2L)).thenReturn(Optional.of(inventory));
 

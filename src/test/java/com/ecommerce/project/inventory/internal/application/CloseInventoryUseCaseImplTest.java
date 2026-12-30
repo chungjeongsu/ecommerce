@@ -33,6 +33,7 @@ class CloseInventoryUseCaseImplTest {
     void closes_after_release() {
         // given
         Inventory inventory = Inventory.of(2L, 10);
+        inventory.resume();
         var reservation = inventory.reserve(3L, 4L, 2);
         when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(variantApi.execute(new GetInventoryVariantReq(2L))).thenReturn(new GetInventoryVariantRes(10L, 1L, false, false));
@@ -51,6 +52,7 @@ class CloseInventoryUseCaseImplTest {
     void closes_immediately() {
         // given
         Inventory inventory = Inventory.of(2L, 10);
+        inventory.resume();
         when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(variantApi.execute(new GetInventoryVariantReq(2L))).thenReturn(new GetInventoryVariantRes(10L, 1L, false, false));
         when(repository.findByVariantIdForUpdate(2L)).thenReturn(Optional.of(inventory));

@@ -13,9 +13,9 @@ import com.ecommerce.project.inventory.internal.domain.Inventory;
 import com.ecommerce.project.inventory.internal.domain.InventoryStatus;
 import com.ecommerce.project.inventory.internal.exception.InventoryErrorCode;
 import com.ecommerce.project.inventory.internal.persist.InventoryRepository;
-import com.ecommerce.project.product.api.GetInventoryVariantApi;
-import com.ecommerce.project.product.api.request.GetInventoryVariantReq;
-import com.ecommerce.project.product.api.response.GetInventoryVariantRes;
+import com.ecommerce.project.product.api.LockProductVariantsApi;
+import com.ecommerce.project.product.api.request.LockProductVariantsReq;
+import com.ecommerce.project.product.api.response.LockProductVariantsRes;
 import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
@@ -32,16 +32,16 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class CreateInventoryUseCaseImplTest {
     @Mock InventoryRepository inventoryRepository;
     @Mock AuthorizeSellerApi authorizeSellerApi;
-    @Mock GetInventoryVariantApi getInventoryVariantApi;
+    @Mock LockProductVariantsApi lockProductVariantsApi;
     @InjectMocks CreateInventoryUseCaseImpl useCase;
 
     @Test
-    @DisplayName("활성 Variant의 재고를 활성 상태로 생성한다")
-    void creates_active_inventory() {
+    @DisplayName("활성 Variant의 재고를 종료 상태로 생성한다")
+    void creates_closed_inventory() {
         // given
         when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
-        when(getInventoryVariantApi.execute(new GetInventoryVariantReq(2L)))
-                .thenReturn(new GetInventoryVariantRes(10L, 1L, false, false));
+        when(lockProductVariantsApi.execute(new LockProductVariantsReq(java.util.List.of(2L))))
+                .thenReturn(new LockProductVariantsRes(java.util.List.of(new LockProductVariantsRes.VariantInfo(2L, 10L, 1L, false, false, 100, "Item", java.util.List.of()))));
         when(inventoryRepository.findByVariantId(2L)).thenReturn(Optional.empty());
         when(inventoryRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -50,7 +50,7 @@ class CreateInventoryUseCaseImplTest {
 
         // then
         assertEquals(10, result.totalQuantity());
-        assertEquals(InventoryStatus.ACTIVE, result.status());
+        assertEquals(InventoryStatus.CLOSED, result.status());
     }
 
     @Test
@@ -58,9 +58,8 @@ class CreateInventoryUseCaseImplTest {
     void rejects_deleted_variant() {
         // given
         when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
-        when(getInventoryVariantApi.execute(new GetInventoryVariantReq(2L)))
-                .thenReturn(new GetInventoryVariantRes(10L, 1L, false, true));
-        when(inventoryRepository.findByVariantId(2L)).thenReturn(Optional.empty());
+        when(lockProductVariantsApi.execute(new LockProductVariantsReq(java.util.List.of(2L))))
+                .thenReturn(new LockProductVariantsRes(java.util.List.of(new LockProductVariantsRes.VariantInfo(2L, 10L, 1L, false, true, 100, "Item", java.util.List.of()))));
         // when & then
         assertThrows(BusinessException.class, () -> useCase.execute(new CreateInventoryCommand(1L, 2L, 0)));
     }
@@ -70,8 +69,8 @@ class CreateInventoryUseCaseImplTest {
     void rejects_duplicate_inventory() {
         // given
         when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
-        when(getInventoryVariantApi.execute(new GetInventoryVariantReq(2L)))
-                .thenReturn(new GetInventoryVariantRes(10L, 1L, false, false));
+        when(lockProductVariantsApi.execute(new LockProductVariantsReq(java.util.List.of(2L))))
+                .thenReturn(new LockProductVariantsRes(java.util.List.of(new LockProductVariantsRes.VariantInfo(2L, 10L, 1L, false, false, 100, "Item", java.util.List.of()))));
         when(inventoryRepository.findByVariantId(2L)).thenReturn(Optional.of(Inventory.of(2L, 3)));
 
         // when & then
@@ -91,7 +90,7 @@ class CreateInventoryUseCaseImplTest {
         BusinessException error = assertThrows(BusinessException.class,
                 () -> useCase.execute(new CreateInventoryCommand(1L, 2L, 10)));
         assertEquals(InventoryErrorCode.SELLER_NOT_AUTHORIZED, error.getErrorCode());
-        verify(getInventoryVariantApi, never()).execute(any());
+        verify(lockProductVariantsApi, never()).execute(any());
     }
 
     @Test
@@ -99,8 +98,8 @@ class CreateInventoryUseCaseImplTest {
     void rejects_other_sellers_variant() {
         // given
         when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
-        when(getInventoryVariantApi.execute(new GetInventoryVariantReq(2L)))
-                .thenReturn(new GetInventoryVariantRes(10L, 3L, false, false));
+        when(lockProductVariantsApi.execute(new LockProductVariantsReq(java.util.List.of(2L))))
+                .thenReturn(new LockProductVariantsRes(java.util.List.of(new LockProductVariantsRes.VariantInfo(2L, 10L, 3L, false, false, 100, "Item", java.util.List.of()))));
 
         // when & then
         BusinessException error = assertThrows(BusinessException.class,
@@ -114,8 +113,8 @@ class CreateInventoryUseCaseImplTest {
     void maps_unique_violation_to_duplicate_error() {
         // given
         when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
-        when(getInventoryVariantApi.execute(new GetInventoryVariantReq(2L)))
-                .thenReturn(new GetInventoryVariantRes(10L, 1L, false, false));
+        when(lockProductVariantsApi.execute(new LockProductVariantsReq(java.util.List.of(2L))))
+                .thenReturn(new LockProductVariantsRes(java.util.List.of(new LockProductVariantsRes.VariantInfo(2L, 10L, 1L, false, false, 100, "Item", java.util.List.of()))));
         when(inventoryRepository.findByVariantId(2L)).thenReturn(Optional.empty());
         when(inventoryRepository.saveAndFlush(any())).thenThrow(
                 new DataIntegrityViolationException("Duplicate entry for key 'uk_inventory_variant'"));
@@ -125,4 +124,35 @@ class CreateInventoryUseCaseImplTest {
                 () -> useCase.execute(new CreateInventoryCommand(1L, 2L, 10)));
         assertEquals(InventoryErrorCode.INVENTORY_ALREADY_EXISTS, error.getErrorCode());
     }
+    @Test
+    @DisplayName("삭제된 Product는 저장소 조회 없이 재고 생성을 거절한다")
+    void rejects_deleted_product_before_inventory_access() {
+        // given
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(lockProductVariantsApi.execute(new LockProductVariantsReq(java.util.List.of(2L))))
+                .thenReturn(new LockProductVariantsRes(java.util.List.of(new LockProductVariantsRes.VariantInfo(
+                        2L, 10L, 1L, true, false, 100, "Item", java.util.List.of()))));
+        // when & then
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> useCase.execute(new CreateInventoryCommand(1L, 2L, 10)));
+        assertEquals(InventoryErrorCode.VARIANT_NOT_ACTIVE, error.getErrorCode());
+        org.mockito.Mockito.verifyNoInteractions(inventoryRepository);
+    }
+
+    @Test
+    @DisplayName("수량 0도 종료 상태로 등록한다")
+    void creates_zero_quantity_closed_inventory() {
+        // given
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(lockProductVariantsApi.execute(new LockProductVariantsReq(java.util.List.of(2L))))
+                .thenReturn(new LockProductVariantsRes(java.util.List.of(new LockProductVariantsRes.VariantInfo(
+                        2L, 10L, 1L, false, false, 100, "Item", java.util.List.of()))));
+        when(inventoryRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        // when
+        var result = useCase.execute(new CreateInventoryCommand(1L, 2L, 0));
+        // then
+        assertEquals(0, result.totalQuantity());
+        assertEquals(InventoryStatus.CLOSED, result.status());
+    }
+
 }

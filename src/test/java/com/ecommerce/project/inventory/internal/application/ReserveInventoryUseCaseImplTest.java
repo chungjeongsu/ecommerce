@@ -38,7 +38,9 @@ class ReserveInventoryUseCaseImplTest {
     void reserves_all_order_items() {
         // given
         Inventory firstInventory = Inventory.of(10L, 5);
+        firstInventory.resume();
         Inventory secondInventory = Inventory.of(20L, 8);
+        secondInventory.resume();
         List<ReserveInventoryCommand.OrderItem> items = List.of(
                 new ReserveInventoryCommand.OrderItem(101L, 10L, 3),
                 new ReserveInventoryCommand.OrderItem(102L, 20L, 4));
@@ -63,7 +65,9 @@ class ReserveInventoryUseCaseImplTest {
     void returns_every_shortage_without_reserving_any_item() {
         // given
         Inventory firstInventory = Inventory.of(10L, 2);
+        firstInventory.resume();
         Inventory secondInventory = Inventory.of(20L, 3);
+        secondInventory.resume();
         List<ReserveInventoryCommand.OrderItem> items = List.of(
                 new ReserveInventoryCommand.OrderItem(101L, 10L, 3),
                 new ReserveInventoryCommand.OrderItem(102L, 20L, 4));
@@ -88,6 +92,7 @@ class ReserveInventoryUseCaseImplTest {
     void rejects_duplicate_reservation_for_same_order_and_inventory() {
         // given
         Inventory inventory = Inventory.of(10L, 10);
+        inventory.resume();
         inventory.reserve(100L, 101L, 1);
         when(inventoryRepository.findAllByVariantIdInForUpdateOrderById(List.of(10L)))
                 .thenReturn(List.of(inventory));

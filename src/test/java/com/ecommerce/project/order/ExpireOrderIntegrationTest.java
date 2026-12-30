@@ -66,7 +66,11 @@ class ExpireOrderIntegrationTest {
         return tx().execute(s -> {
             var p = Product.of(Math.abs(UUID.randomUUID().getMostSignificantBits()), "테스트상품", null);
             var v = p.addVariant(10000, List.of());
-            products.saveAndFlush(p); inventories.saveAndFlush(Inventory.of(v.getId(), 5)); return v.getId();
+            products.saveAndFlush(p);
+            var preparedInventory = Inventory.of(v.getId(), 5);
+            preparedInventory.resume();
+            inventories.saveAndFlush(preparedInventory);
+            return v.getId();
         });
     }
     void payment(Fixture f, String status, boolean late) {

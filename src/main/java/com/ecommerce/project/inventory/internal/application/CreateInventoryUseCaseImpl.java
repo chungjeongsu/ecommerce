@@ -5,18 +5,18 @@ import com.ecommerce.project.inventory.internal.application.command.CreateInvent
 import com.ecommerce.project.inventory.internal.application.result.CreateInventoryResult;
 import com.ecommerce.project.inventory.internal.application.usecase.CreateInventoryUseCase;
 import com.ecommerce.project.inventory.internal.domain.Inventory;
-import com.ecommerce.project.inventory.internal.domain.InventoryStatus;
 import com.ecommerce.project.inventory.internal.exception.InventoryErrorCode;
 import com.ecommerce.project.inventory.internal.persist.InventoryRepository;
-import com.ecommerce.project.product.api.GetInventoryVariantApi;
-import com.ecommerce.project.product.api.request.GetInventoryVariantReq;
-import com.ecommerce.project.product.api.response.GetInventoryVariantRes;
+import com.ecommerce.project.product.api.LockProductVariantsApi;
+import com.ecommerce.project.product.api.request.LockProductVariantsReq;
+import java.util.List;
 import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.validation.annotation.Validated;
 
 @Service
@@ -25,10 +25,10 @@ import org.springframework.validation.annotation.Validated;
 public class CreateInventoryUseCaseImpl implements CreateInventoryUseCase {
     private final InventoryRepository inventoryRepository;
     private final AuthorizeSellerApi authorizeSellerApi;
-    private final GetInventoryVariantApi getInventoryVariantApi;
+    private final LockProductVariantsApi lockProductVariantsApi;
 
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public CreateInventoryResult execute(final CreateInventoryCommand command) {
         if (!isPositive(command.sellerId()) || !isPositive(command.variantId())) {
             throw new IllegalArgumentException("재고 생성 요청의 판매자와 Variant ID는 양수여야 합니다.");
@@ -40,18 +40,18 @@ public class CreateInventoryUseCaseImpl implements CreateInventoryUseCase {
         if (authorization == null || !authorization.authorized()) {
             throw new BusinessException(InventoryErrorCode.SELLER_NOT_AUTHORIZED);
         }
-        GetInventoryVariantRes variant = getInventoryVariantApi.execute(new GetInventoryVariantReq(command.variantId()));
+        var variant = lockProductVariantsApi.execute(new LockProductVariantsReq(List.of(command.variantId())))
+                .variants().getFirst();
         if (!command.sellerId().equals(variant.sellerId())) {
             throw new BusinessException(InventoryErrorCode.VARIANT_OWNER_MISMATCH);
-        }
-        if (inventoryRepository.findByVariantId(command.variantId()).isPresent()) {
-            throw new BusinessException(InventoryErrorCode.INVENTORY_ALREADY_EXISTS);
         }
         if (variant.productDeleted() || variant.variantDeleted()) {
             throw new BusinessException(InventoryErrorCode.VARIANT_NOT_ACTIVE);
         }
-        InventoryStatus status = InventoryStatus.ACTIVE;
-        Inventory inventory = Inventory.of(command.variantId(), command.totalQuantity(), status);
+        if (inventoryRepository.findByVariantId(command.variantId()).isPresent()) {
+            throw new BusinessException(InventoryErrorCode.INVENTORY_ALREADY_EXISTS);
+        }
+        Inventory inventory = Inventory.of(command.variantId(), command.totalQuantity());
         try {
             Inventory saved = inventoryRepository.saveAndFlush(inventory);
             return new CreateInventoryResult(saved.getId(), saved.getTotalQuantity(), saved.getStatus());

@@ -9,8 +9,8 @@ import org.junit.jupiter.api.Test;
 class InventoryTest {
 
     @Test
-    @DisplayName("재고는 생성 시 활성 상태여야 한다")
-    void inventory_starts_active() {
+    @DisplayName("재고는 수량을 보존한 종료 상태로 생성한다")
+    void inventory_starts_closed() {
         // given
         Inventory inventory = Inventory.of(1L, 10);
 
@@ -18,7 +18,10 @@ class InventoryTest {
         InventoryStatus status = inventory.getStatus();
 
         // then
-        assertEquals(InventoryStatus.ACTIVE, status);
+        assertEquals(InventoryStatus.CLOSED, status);
+        assertEquals(1L, inventory.getVariantId());
+        assertEquals(10, inventory.getTotalQuantity());
+        assertThrows(IllegalStateException.class, () -> inventory.reserve(1L, 1L, 1));
     }
 
     @Test
@@ -57,6 +60,7 @@ class InventoryTest {
     void active_inventory_can_reserve() {
         // given
         Inventory inventory = Inventory.of(1L, 10);
+        inventory.resume();
 
         // when
         InventoryReservation reservation = inventory.reserve(10L, 20L, 3);
@@ -71,6 +75,7 @@ class InventoryTest {
     void reservation_quantity_cannot_exceed_total_quantity() {
         // given
         Inventory inventory = Inventory.of(1L, 5);
+        inventory.resume();
 
         // when & then
         assertThrows(IllegalStateException.class, () -> inventory.reserve(10L, 20L, 6));
@@ -81,6 +86,7 @@ class InventoryTest {
     void cumulative_reservation_quantity_cannot_exceed_total_quantity() {
         // given
         Inventory inventory = Inventory.of(1L, 10);
+        inventory.resume();
         inventory.reserve(10L, 20L, 6);
 
         // when & then
@@ -92,6 +98,7 @@ class InventoryTest {
     void same_order_cannot_reserve_same_inventory_twice_for_different_order_items() {
         // given
         Inventory inventory = Inventory.of(1L, 10);
+        inventory.resume();
         inventory.reserve(10L, 20L, 1);
 
         // when & then
@@ -105,6 +112,7 @@ class InventoryTest {
     void reservation_quantity_must_be_positive_without_changing_inventory() {
         // given
         Inventory inventory = Inventory.of(1L, 10);
+        inventory.resume();
 
         // when & then
         assertThrows(IllegalArgumentException.class, () -> inventory.reserve(10L, 20L, 0));
@@ -118,6 +126,7 @@ class InventoryTest {
     void reservation_quantity_cannot_exceed_available_quantity_without_changing_inventory() {
         // given
         Inventory inventory = Inventory.of(1L, 10);
+        inventory.resume();
         inventory.reserve(10L, 20L, 6);
 
         // when & then
@@ -133,6 +142,7 @@ class InventoryTest {
     void non_active_inventory_cannot_reserve_without_changing_inventory() {
         // given
         Inventory inventory = Inventory.of(1L, 10);
+        inventory.resume();
         inventory.startClosing();
 
         // when & then
@@ -147,6 +157,7 @@ class InventoryTest {
     void confirming_reservation_preserves_quantities() {
         // given
         Inventory inventory = Inventory.of(1L, 10);
+        inventory.resume();
         InventoryReservation reservation = inventory.reserve(10L, 20L, 3);
 
         // when
@@ -164,6 +175,7 @@ class InventoryTest {
     void releasing_reservation_keeps_total_quantity() {
         // given
         Inventory inventory = Inventory.of(1L, 10);
+        inventory.resume();
         InventoryReservation reservation = inventory.reserve(10L, 20L, 3);
 
         // when
@@ -179,6 +191,7 @@ class InventoryTest {
     void changes_total_quantity_without_changing_reservations() {
         // given
         Inventory inventory = Inventory.of(1L, 10);
+        inventory.resume();
         InventoryReservation reservation = inventory.reserve(10L, 20L, 3);
 
         // when
@@ -196,6 +209,7 @@ class InventoryTest {
     void does_not_change_total_quantity_below_reserved_quantity() {
         // given
         Inventory inventory = Inventory.of(1L, 10);
+        inventory.resume();
         inventory.reserve(10L, 20L, 3);
 
         // when & then
@@ -209,6 +223,7 @@ class InventoryTest {
     void changed_total_quantity_must_not_be_negative() {
         // given
         Inventory inventory = Inventory.of(1L, 10);
+        inventory.resume();
 
         // when & then
         assertThrows(IllegalArgumentException.class, () -> inventory.changeTotalQuantity(-1));
@@ -220,6 +235,7 @@ class InventoryTest {
     void cannot_change_total_quantity_when_inventory_is_not_active() {
         // given
         Inventory closingInventory = Inventory.of(1L, 10);
+        closingInventory.resume();
         closingInventory.startClosing();
         Inventory closedInventory = Inventory.of(2L, 10, InventoryStatus.CLOSED);
 
@@ -236,6 +252,7 @@ class InventoryTest {
     void active_inventory_can_start_closing() {
         // given
         Inventory inventory = Inventory.of(1L, 10);
+        inventory.resume();
 
         // when
         inventory.startClosing();
@@ -249,6 +266,7 @@ class InventoryTest {
     void closing_inventory_cannot_reserve() {
         // given
         Inventory inventory = Inventory.of(1L, 10);
+        inventory.resume();
         inventory.startClosing();
 
         // when & then
@@ -260,6 +278,7 @@ class InventoryTest {
     void inventory_with_reserved_reservation_cannot_close() {
         // given
         Inventory inventory = Inventory.of(1L, 10);
+        inventory.resume();
         inventory.reserve(10L, 20L, 3);
         inventory.startClosing();
 
@@ -272,6 +291,7 @@ class InventoryTest {
     void closing_inventory_can_release_existing_reservation() {
         // given
         Inventory inventory = Inventory.of(1L, 10);
+        inventory.resume();
         InventoryReservation reservation = inventory.reserve(10L, 20L, 3);
         inventory.startClosing();
 
@@ -287,7 +307,9 @@ class InventoryTest {
     void reservation_from_another_inventory_cannot_be_processed() {
         // given
         Inventory inventory = Inventory.of(1L, 10);
+        inventory.resume();
         Inventory anotherInventory = Inventory.of(2L, 10);
+        anotherInventory.resume();
         InventoryReservation reservation = anotherInventory.reserve(10L, 20L, 3);
 
         // when & then
@@ -300,6 +322,7 @@ class InventoryTest {
     void closing_inventory_can_close_after_reservations_finish() {
         // given
         Inventory inventory = Inventory.of(1L, 10);
+        inventory.resume();
         InventoryReservation reservation = inventory.reserve(10L, 20L, 3);
         inventory.startClosing();
 
@@ -315,6 +338,7 @@ class InventoryTest {
     void closed_inventory_can_resume() {
         // given
         Inventory inventory = Inventory.of(1L, 10);
+        inventory.resume();
         inventory.startClosing();
         inventory.close();
 
@@ -330,6 +354,7 @@ class InventoryTest {
     void allocated_quantity_includes_confirmed_and_reserved_only() {
         // given
         Inventory inventory = Inventory.of(1L, 10);
+        inventory.resume();
         var confirmed = inventory.reserve(1L, 1L, 3);
         var released = inventory.reserve(2L, 2L, 2);
         inventory.reserve(3L, 3L, 1);
@@ -354,6 +379,7 @@ class InventoryTest {
     void closes_corrects_and_resumes_with_confirmed_history() {
         // given
         Inventory inventory = Inventory.of(1L, 10);
+        inventory.resume();
         var reservation = inventory.reserve(1L, 1L, 3);
         inventory.startClosing();
         // when

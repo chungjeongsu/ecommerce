@@ -60,6 +60,7 @@ class UpdateInventoryApiIntegrationTest {
             var variant = product.addVariant(10000, List.of());
             productRepository.saveAndFlush(product);
             Inventory inventory = Inventory.of(variant.getId(), 10);
+            inventory.resume();
             inventory.reserve(101L, 201L, 3);
             inventoryRepository.saveAndFlush(inventory);
             return new Long[] {seller.getId(), variant.getId()};
@@ -134,9 +135,12 @@ class UpdateInventoryApiIntegrationTest {
             productRepository.saveAndFlush(closedProduct);
 
             Inventory reservedInventory = Inventory.of(reservedVariant.getId(), 10);
+
+            reservedInventory.resume();
             reservedInventory.confirmReservation(reservedInventory.reserve(102L, 202L, 3));
             inventoryRepository.saveAndFlush(reservedInventory);
             Inventory closingInventory = Inventory.of(closingVariant.getId(), 10);
+            closingInventory.resume();
             closingInventory.startClosing();
             inventoryRepository.saveAndFlush(closingInventory);
             inventoryRepository.saveAndFlush(Inventory.of(closedVariant.getId(), 10, InventoryStatus.CLOSED));
@@ -182,7 +186,9 @@ class UpdateInventoryApiIntegrationTest {
             Product product = Product.of(seller.getId(), "Item", null);
             var variant = product.addVariant(10000, List.of());
             productRepository.saveAndFlush(product);
-            inventoryRepository.saveAndFlush(Inventory.of(variant.getId(), 10));
+            Inventory preparedInventory = Inventory.of(variant.getId(), 10);
+            preparedInventory.resume();
+            inventoryRepository.saveAndFlush(preparedInventory);
             return new Long[] {seller.getId(), otherSeller.getId(), buyer.getId(), variant.getId()};
         });
 
@@ -223,7 +229,9 @@ class UpdateInventoryApiIntegrationTest {
             Product product = Product.of(seller.getId(), "RaceItem", null);
             var variant = product.addVariant(10000, List.of());
             productRepository.saveAndFlush(product);
-            inventoryRepository.saveAndFlush(Inventory.of(variant.getId(), 10));
+            Inventory preparedInventory = Inventory.of(variant.getId(), 10);
+            preparedInventory.resume();
+            inventoryRepository.saveAndFlush(preparedInventory);
             return new Long[] {seller.getId(), variant.getId()};
         });
         CountDownLatch reservationSaved = new CountDownLatch(1);

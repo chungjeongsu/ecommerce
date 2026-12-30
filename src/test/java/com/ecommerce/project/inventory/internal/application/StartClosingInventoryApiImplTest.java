@@ -43,6 +43,7 @@ class StartClosingInventoryApiImplTest {
     void starts_closing_inventory() {
         // given
         Inventory inventory = Inventory.of(10L, 5);
+        inventory.resume();
         when(inventoryRepository.findByVariantIdForUpdate(10L)).thenReturn(Optional.of(inventory));
 
         // when
@@ -59,6 +60,7 @@ class StartClosingInventoryApiImplTest {
     void rejects_inventory_that_cannot_close() {
         // given
         Inventory inventory = Inventory.of(10L, 5);
+        inventory.resume();
         inventory.startClosing();
         when(inventoryRepository.findByVariantIdForUpdate(10L)).thenReturn(Optional.of(inventory));
 

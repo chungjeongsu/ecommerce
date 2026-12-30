@@ -264,7 +264,9 @@ class GetPayableOrderApiIntegrationTest {
             var item = product.addVariant(10000, List.of());
 
             products.saveAndFlush(product);
-            inventories.saveAndFlush(Inventory.of(item.getId(), 10));
+            var preparedInventory = Inventory.of(item.getId(), 10);
+            preparedInventory.resume();
+            inventories.saveAndFlush(preparedInventory);
             return item.getId();
         });
         String response = mvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON)

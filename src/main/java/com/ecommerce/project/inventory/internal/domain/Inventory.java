@@ -130,7 +130,7 @@ public class Inventory {
     }
 
     public static Inventory of(final Long variantId, final int totalQuantity) {
-        return of(variantId, totalQuantity, InventoryStatus.ACTIVE);
+        return of(variantId, totalQuantity, InventoryStatus.CLOSED);
     }
 
     public static Inventory of(final Long variantId, final int totalQuantity, final InventoryStatus status) {
