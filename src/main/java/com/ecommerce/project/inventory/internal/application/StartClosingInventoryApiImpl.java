@@ -19,17 +19,16 @@ public class StartClosingInventoryApiImpl implements StartClosingInventoryApi {
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public StartClosingInventoryRes execute(final StartClosingInventoryReq request) {
-        if (request == null || request.variantId() == null || request.variantId() <= 0) {
-            throw new IllegalArgumentException("Variant ID가 올바르지 않습니다.");
+        if (request == null) throw new IllegalArgumentException("마감 요청은 필수입니다.");
+        var inventories = inventoryRepository.findAllByVariantIdInForUpdateOrderById(request.variantIds());
+        boolean changed = false;
+        for (Inventory inventory : inventories) {
+            if (inventory.getStatus() == InventoryStatus.ACTIVE) {
+                inventory.startClosingAndCloseIfFinished();
+                changed = true;
+            }
         }
-        Inventory inventory = inventoryRepository.findByVariantIdForUpdate(request.variantId()).orElse(null);
-        if (inventory == null) {
-            return new StartClosingInventoryRes(false);
-        }
-        if (inventory.getStatus() == InventoryStatus.ACTIVE) {
-            inventory.startClosingAndCloseIfFinished();
-            inventoryRepository.saveAndFlush(inventory);
-        }
-        return new StartClosingInventoryRes(true);
+        if (changed) inventoryRepository.saveAllAndFlush(inventories);
+        return new StartClosingInventoryRes(!inventories.isEmpty());
     }
 }
