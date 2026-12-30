@@ -141,7 +141,9 @@ class ConfirmInventoryReservationApiIntegrationTest {
                 assertTrue(contender.get(10, TimeUnit.SECONDS).reserved());
                 tx.executeWithoutResult(s -> {
                     Inventory inventory = repository.findAllByVariantIdInForUpdateOrderById(List.of(90004L)).getFirst();
-                    assertEquals(7, inventory.getTotalQuantity());
+                    assertEquals(10, inventory.getTotalQuantity());
+                    assertEquals(10, inventory.getAllocatedQuantity());
+                    assertEquals(0, inventory.getAvailableQuantity());
                     assertEquals(7, inventory.getReservedQuantity());
                 });
             } finally { release.countDown(); }

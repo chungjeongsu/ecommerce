@@ -23,6 +23,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -34,12 +36,17 @@ class UpdateInventoryUseCaseImplTest {
     @Mock GetInventoryVariantApi getInventoryVariantApi;
     @InjectMocks UpdateInventoryUseCaseImpl useCase;
 
-    @Test
-    @DisplayName("판매자가 소유한 활성 재고의 총 수량을 변경한다")
-    void updates_inventory_quantity() {
+    @ParameterizedTest
+    @EnumSource(value = InventoryStatus.class, names = {"ACTIVE", "CLOSED"})
+    @DisplayName("판매자는 활성 또는 종료 재고를 배정량까지 정정하며 상태를 보존한다")
+    void updates_inventory_quantity(InventoryStatus status) {
         // given
         Inventory inventory = Inventory.of(2L, 10);
         var reservation = inventory.reserve(10L, 20L, 3);
+        inventory.confirmReservation(reservation);
+        if (status == InventoryStatus.CLOSED) {
+            inventory.startClosingAndCloseIfFinished();
+        }
         when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(getInventoryVariantApi.execute(new GetInventoryVariantReq(2L)))
                 .thenReturn(new GetInventoryVariantRes(1L, true, true));
@@ -47,13 +54,15 @@ class UpdateInventoryUseCaseImplTest {
         when(inventoryRepository.saveAndFlush(inventory)).thenReturn(inventory);
 
         // when
-        var result = useCase.execute(new UpdateInventoryCommand(1L, 2L, 8));
+        var result = useCase.execute(new UpdateInventoryCommand(1L, 2L, 3));
 
         // then
-        assertEquals(8, result.totalQuantity());
-        assertEquals(InventoryStatus.ACTIVE, result.status());
-        assertEquals(3, inventory.getReservedQuantity());
-        assertEquals(com.ecommerce.project.inventory.internal.domain.InventoryReservationStatus.RESERVED,
+        assertEquals(3, result.totalQuantity());
+        assertEquals(status, result.status());
+        assertEquals(0, inventory.getReservedQuantity());
+        assertEquals(3, inventory.getAllocatedQuantity());
+        assertEquals(0, inventory.getAvailableQuantity());
+        assertEquals(com.ecommerce.project.inventory.internal.domain.InventoryReservationStatus.CONFIRMED,
                 reservation.getStatus());
         verify(inventoryRepository).findByVariantIdForUpdate(2L);
     }
@@ -100,17 +109,17 @@ class UpdateInventoryUseCaseImplTest {
     }
 
     @Test
-    @DisplayName("CLOSING 또는 CLOSED 재고의 수량은 변경할 수 없다")
+    @DisplayName("CLOSING 재고의 수량은 변경할 수 없다")
     void rejects_non_active_inventory() {
         // given
         authorizeSellerAndVariant();
-        Inventory inventory = Inventory.of(2L, 10, InventoryStatus.CLOSED);
+        Inventory inventory = Inventory.of(2L, 10, InventoryStatus.CLOSING);
         when(inventoryRepository.findByVariantIdForUpdate(2L)).thenReturn(Optional.of(inventory));
 
         // when & then
         BusinessException error = assertThrows(BusinessException.class,
                 () -> useCase.execute(new UpdateInventoryCommand(1L, 2L, 10)));
-        assertEquals(InventoryErrorCode.INVENTORY_NOT_ACTIVE, error.getErrorCode());
+        assertEquals(InventoryErrorCode.INVENTORY_QUANTITY_CHANGE_NOT_ALLOWED, error.getErrorCode());
         assertEquals(10, inventory.getTotalQuantity());
         verify(inventoryRepository, never()).saveAndFlush(any());
     }
@@ -121,13 +130,13 @@ class UpdateInventoryUseCaseImplTest {
         // given
         authorizeSellerAndVariant();
         Inventory inventory = Inventory.of(2L, 10);
-        inventory.reserve(10L, 20L, 3);
+        inventory.confirmReservation(inventory.reserve(10L, 20L, 3));
         when(inventoryRepository.findByVariantIdForUpdate(2L)).thenReturn(Optional.of(inventory));
 
         // when & then
         BusinessException error = assertThrows(BusinessException.class,
                 () -> useCase.execute(new UpdateInventoryCommand(1L, 2L, 2)));
-        assertEquals(InventoryErrorCode.RESERVED_QUANTITY_EXCEEDED, error.getErrorCode());
+        assertEquals(InventoryErrorCode.ALLOCATED_QUANTITY_EXCEEDED, error.getErrorCode());
         assertEquals(10, inventory.getTotalQuantity());
         verify(inventoryRepository, never()).saveAndFlush(any());
     }

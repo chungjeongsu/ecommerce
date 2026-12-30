@@ -88,10 +88,35 @@ class UpdateInventoryApiIntegrationTest {
         assertEquals(8, saved[0]);
         assertEquals(3, saved[1]);
         assertEquals(1, saved[2]);
+
+        // when: 확정 이력만 남은 종료 재고를 배정량까지 정정한다
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            Inventory inventory = inventoryRepository.findByVariantIdForUpdate(variantId).orElseThrow();
+            inventory.confirmReservation(inventory.getReservations().getFirst());
+            inventory.startClosingAndCloseIfFinished();
+        });
+        mockMvc.perform(patch("/variants/{variantId}/inventory/quantity", variantId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":%d,\"totalQuantity\":3}".formatted(sellerId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalQuantity").value(3))
+                .andExpect(jsonPath("$.status").value("CLOSED"));
+        mockMvc.perform(patch("/variants/{variantId}/inventory/quantity", variantId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sellerId\":%d,\"totalQuantity\":2}".formatted(sellerId)))
+                .andExpect(status().isConflict());
+        // then
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            Inventory inventory = inventoryRepository.findByVariantIdForUpdate(variantId).orElseThrow();
+            assertEquals(3, inventory.getTotalQuantity());
+            assertEquals(3, inventory.getAllocatedQuantity());
+            assertEquals(0, inventory.getAvailableQuantity());
+            assertEquals(InventoryStatus.CLOSED, inventory.getStatus());
+        });
     }
 
     @Test
-    @DisplayName("예약 수량보다 적은 수량과 ACTIVE가 아닌 재고 변경을 거부한다")
+    @DisplayName("배정 미만과 마감 중 정정은 거부하고 종료 재고는 정정한다")
     void rejects_reserved_quantity_and_non_active_inventory() throws Exception {
         // given
         Long[] ids = new TransactionTemplate(transactionManager).execute(status -> {
@@ -109,7 +134,7 @@ class UpdateInventoryApiIntegrationTest {
             productRepository.saveAndFlush(closedProduct);
 
             Inventory reservedInventory = Inventory.of(reservedVariant.getId(), 10);
-            reservedInventory.reserve(102L, 202L, 3);
+            reservedInventory.confirmReservation(reservedInventory.reserve(102L, 202L, 3));
             inventoryRepository.saveAndFlush(reservedInventory);
             Inventory closingInventory = Inventory.of(closingVariant.getId(), 10);
             closingInventory.startClosing();
@@ -131,7 +156,9 @@ class UpdateInventoryApiIntegrationTest {
         mockMvc.perform(patch("/variants/{variantId}/inventory/quantity", ids[3])
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"sellerId\":%d,\"totalQuantity\":15}".formatted(sellerId)))
-                .andExpect(status().isConflict());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalQuantity").value(15))
+                .andExpect(jsonPath("$.status").value("CLOSED"));
 
         assertEquals(10, inventoryRepository.findByVariantId(ids[1]).orElseThrow().getTotalQuantity());
         assertEquals(InventoryStatus.CLOSING, inventoryRepository.findByVariantId(ids[2]).orElseThrow().getStatus());
@@ -251,7 +278,7 @@ class UpdateInventoryApiIntegrationTest {
             assertEquals(10, storedInventory[0],
                     "예약량보다 작은 총 재고가 저장되었습니다. reserved=" + storedInventory[1]);
             assertTrue(updateFailure.get() instanceof BusinessException);
-            assertEquals(InventoryErrorCode.RESERVED_QUANTITY_EXCEEDED,
+            assertEquals(InventoryErrorCode.ALLOCATED_QUANTITY_EXCEEDED,
                     ((BusinessException) updateFailure.get()).getErrorCode());
             assertEquals(4, storedInventory[1]);
         } finally {
