@@ -73,4 +73,22 @@ class CloseInventoryUseCaseImplTest {
         assertEquals(InventoryErrorCode.SELLER_NOT_AUTHORIZED, error.getErrorCode());
         verifyNoInteractions(repository);
     }
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {0, 1, 2, 3})
+    @DisplayName("수동 중지는 소유권 불일치·재고 없음·CLOSING·CLOSED를 오류로 반환한다")
+    void rejectsInvalidManualClose(int scenario) {
+        // given
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(variantApi.execute(new GetInventoryVariantReq(2L)))
+                .thenReturn(new GetInventoryVariantRes(10L, scenario == 0 ? 9L : 1L, false, false));
+        if (scenario == 1) when(repository.findByVariantIdForUpdate(2L)).thenReturn(Optional.empty());
+        if (scenario > 1) when(repository.findByVariantIdForUpdate(2L)).thenReturn(Optional.of(
+                Inventory.of(2L, 10, scenario == 2 ? InventoryStatus.CLOSING : InventoryStatus.CLOSED)));
+        // when & then
+        var error = assertThrows(BusinessException.class, () -> useCase.execute(new CloseInventoryCommand(1L, 2L)));
+        assertEquals(scenario == 0 ? InventoryErrorCode.VARIANT_OWNER_MISMATCH : scenario == 1
+                ? InventoryErrorCode.INVENTORY_NOT_FOUND : InventoryErrorCode.INVENTORY_NOT_ACTIVE, error.getErrorCode());
+        verify(repository, never()).saveAndFlush(any());
+    }
+
 }

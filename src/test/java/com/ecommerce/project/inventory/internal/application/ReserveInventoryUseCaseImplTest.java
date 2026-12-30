@@ -16,9 +16,9 @@ import com.ecommerce.project.inventory.internal.domain.Inventory;
 import com.ecommerce.project.inventory.internal.domain.InventoryStatus;
 import com.ecommerce.project.inventory.internal.exception.InventoryErrorCode;
 import com.ecommerce.project.inventory.internal.persist.InventoryRepository;
-import com.ecommerce.project.product.api.GetOrderableVariantApi;
-import com.ecommerce.project.product.api.request.GetOrderableVariantReq;
-import com.ecommerce.project.product.api.response.GetOrderableVariantRes;
+import com.ecommerce.project.product.api.LockProductVariantsApi;
+import com.ecommerce.project.product.api.request.LockProductVariantsReq;
+import com.ecommerce.project.product.api.response.LockProductVariantsRes;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -30,8 +30,17 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class ReserveInventoryUseCaseImplTest {
     @Mock InventoryRepository inventoryRepository;
-    @Mock GetOrderableVariantApi getOrderableVariantApi;
+    @Mock LockProductVariantsApi getOrderableVariantApi;
     @InjectMocks ReserveInventoryUseCaseImpl useCase;
+
+    @org.junit.jupiter.api.BeforeEach
+    void productsExist() {
+        org.mockito.Mockito.lenient().when(getOrderableVariantApi.execute(any())).thenAnswer(call -> {
+            LockProductVariantsReq req = call.getArgument(0);
+            return new LockProductVariantsRes(req.variantIds().stream().map(id ->
+                    new LockProductVariantsRes.VariantInfo(id, 1L, 1L, false, false, 100, "Item", List.of())).toList());
+        });
+    }
 
     @Test
     @DisplayName("모든 주문 항목의 재고를 잠근 뒤 한 번에 예약한다")
@@ -55,8 +64,7 @@ class ReserveInventoryUseCaseImplTest {
         assertTrue(result.shortages().isEmpty());
         assertEquals(3, firstInventory.getReservedQuantity());
         assertEquals(4, secondInventory.getReservedQuantity());
-        verify(getOrderableVariantApi).execute(new GetOrderableVariantReq(10L));
-        verify(getOrderableVariantApi).execute(new GetOrderableVariantReq(20L));
+        verify(getOrderableVariantApi).execute(new LockProductVariantsReq(List.of(10L, 20L)));
         verify(inventoryRepository).saveAllAndFlush(List.of(firstInventory, secondInventory));
     }
 
@@ -121,10 +129,10 @@ class ReserveInventoryUseCaseImplTest {
     }
 
     @Test
-    @DisplayName("판매 중이 아니거나 Variant가 중지된 경우 재고 예약을 시작하지 않는다")
+    @DisplayName("상품 검증 실패 시 Inventory 잠금 전에 예약을 거절한다")
     void rejects_unorderable_variant_before_locking_inventory() {
         // given
-        when(getOrderableVariantApi.execute(new GetOrderableVariantReq(10L)))
+        when(getOrderableVariantApi.execute(new LockProductVariantsReq(List.of(10L))))
                 .thenThrow(new BusinessException(InventoryErrorCode.INVENTORY_NOT_ACTIVE));
 
         // when & then

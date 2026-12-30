@@ -16,7 +16,7 @@ import com.ecommerce.project.inventory.api.request.ConfirmInventoryReservationRe
 import com.ecommerce.project.inventory.api.request.ReserveInventoryReq;
 import com.ecommerce.project.inventory.internal.application.ReserveInventoryApiImpl;
 import com.ecommerce.project.inventory.internal.application.ReserveInventoryUseCaseImpl;
-import com.ecommerce.project.product.api.GetOrderableVariantApi;
+import com.ecommerce.project.product.api.LockProductVariantsApi;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import com.ecommerce.project.inventory.internal.application.ConfirmInventoryReservationApiImpl;
 import com.ecommerce.project.inventory.internal.domain.Inventory;
@@ -46,10 +46,20 @@ class ReleaseInventoryReservationApiIntegrationTest {
     @Autowired com.ecommerce.project.inventory.api.ReleaseInventoryReservationApi releaseApi;
     @Autowired PlatformTransactionManager transactionManager;
     @Autowired ReserveInventoryApiImpl reserveApi;
-    @MockitoBean GetOrderableVariantApi orderableVariantApi;
+    @MockitoBean LockProductVariantsApi orderableVariantApi;
     @MockitoBean AuthorizeSellerApi authorizeSellerApi;
     @MockitoBean GetInventoryVariantApi inventoryVariantApi;
     @Autowired UpdateInventoryUseCase updateUseCase;
+
+    @org.junit.jupiter.api.BeforeEach
+    void productsExist() {
+        org.mockito.Mockito.when(orderableVariantApi.execute(org.mockito.ArgumentMatchers.any())).thenAnswer(call -> {
+            com.ecommerce.project.product.api.request.LockProductVariantsReq req = call.getArgument(0);
+            return new com.ecommerce.project.product.api.response.LockProductVariantsRes(req.variantIds().stream().map(id ->
+                    new com.ecommerce.project.product.api.response.LockProductVariantsRes.VariantInfo(
+                            id, 1L, 1L, false, false, 100, "Item", java.util.List.of())).toList());
+        });
+    }
 
     @Test
     @DisplayName("여러 재고의 예약을 해제하면 총 수량을 보존하고 마지막 예약의 마감을 완료한다")

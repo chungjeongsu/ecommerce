@@ -125,7 +125,8 @@ class LockProductVariantsApiIntegrationTest {
                 awaitLatch(firstProbe.beforeSecondLock);
                 long firstId = firstConnection.get(10, TimeUnit.SECONDS);
                 // The inspector only pauses SQL submission. Actual acquired records come from InnoDB.
-                assertRootLocks(observer, firstId, List.of(ids[0]));
+                org.awaitility.Awaitility.await().atMost(5, TimeUnit.SECONDS).untilAsserted(
+                        () -> assertRootLocks(observer, firstId, List.of(ids[0])));
                 Future<com.ecommerce.project.product.api.response.LockProductVariantsRes> second = executor.submit(() -> {
                     LockSqlInspector.probe.set(secondProbe);
                     try {

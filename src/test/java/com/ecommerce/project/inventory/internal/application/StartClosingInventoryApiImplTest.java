@@ -28,14 +28,14 @@ class StartClosingInventoryApiImplTest {
     @DisplayName("Inventory가 없으면 없음 결과를 반환한다")
     void returns_absent_when_inventory_missing() {
         // given
-        when(inventoryRepository.findByVariantIdForUpdate(10L)).thenReturn(Optional.empty());
+        when(inventoryRepository.findAllByVariantIdInForUpdateOrderById(java.util.List.of(10L))).thenReturn(java.util.List.of());
 
         // when
         var result = api.execute(new StartClosingInventoryReq(10L));
 
         // then
         assertFalse(result.found());
-        verify(inventoryRepository, never()).saveAndFlush(any());
+        verify(inventoryRepository, never()).saveAllAndFlush(any());
     }
 
     @Test
@@ -44,7 +44,7 @@ class StartClosingInventoryApiImplTest {
         // given
         Inventory inventory = Inventory.of(10L, 5);
         inventory.resume();
-        when(inventoryRepository.findByVariantIdForUpdate(10L)).thenReturn(Optional.of(inventory));
+        when(inventoryRepository.findAllByVariantIdInForUpdateOrderById(java.util.List.of(10L))).thenReturn(java.util.List.of(inventory));
 
         // when
         var result = api.execute(new StartClosingInventoryReq(10L));
@@ -52,7 +52,7 @@ class StartClosingInventoryApiImplTest {
         // then
         assertTrue(result.found());
         assertTrue(inventory.getStatus() == InventoryStatus.CLOSED);
-        verify(inventoryRepository).saveAndFlush(inventory);
+        verify(inventoryRepository).saveAllAndFlush(java.util.List.of(inventory));
     }
 
     @Test
@@ -62,7 +62,7 @@ class StartClosingInventoryApiImplTest {
         Inventory inventory = Inventory.of(10L, 5);
         inventory.resume();
         inventory.startClosing();
-        when(inventoryRepository.findByVariantIdForUpdate(10L)).thenReturn(Optional.of(inventory));
+        when(inventoryRepository.findAllByVariantIdInForUpdateOrderById(java.util.List.of(10L))).thenReturn(java.util.List.of(inventory));
 
         // when
         var result = api.execute(new StartClosingInventoryReq(10L));
@@ -70,6 +70,6 @@ class StartClosingInventoryApiImplTest {
         // then
         assertTrue(result.found());
         assertTrue(inventory.getStatus() == InventoryStatus.CLOSING);
-        verify(inventoryRepository, never()).saveAndFlush(any());
+        verify(inventoryRepository, never()).saveAllAndFlush(any());
     }
 }
