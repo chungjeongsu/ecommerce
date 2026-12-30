@@ -105,7 +105,7 @@ class ExpireOrderIntegrationTest {
         assertFalse(run(f, f.deadline().plusSeconds(seconds)));
         state(f, "EXPIRED", "RELEASED");
     }
-    @ParameterizedTest @ValueSource(booleans = {false, true}) @DisplayName("종료 이력은 유지하고 준비 결제만 모두 만료한다")
+    @ParameterizedTest @ValueSource(booleans = {false, true}) @DisplayName("종료 이력은 유지하고 준비 결제도 모두 보존한다")
     void histories(boolean ready) {
         // given
         var f = order(); payment(f, "ABORTED", true); payment(f, "EXPIRED", false);
@@ -116,17 +116,17 @@ class ExpireOrderIntegrationTest {
         // then
         var after = tx().execute(s -> jdbc.queryForList("select * from payment where order_id = ? order by payment_id", f.id()).subList(0, 2));
         assertEquals(before, after);
-        if (ready) state(f, "EXPIRED", "RELEASED", PaymentStatus.ABORTED, PaymentStatus.EXPIRED, PaymentStatus.EXPIRED, PaymentStatus.EXPIRED);
+        if (ready) state(f, "EXPIRED", "RELEASED", PaymentStatus.ABORTED, PaymentStatus.EXPIRED, PaymentStatus.READY, PaymentStatus.READY);
         else state(f, "EXPIRED", "RELEASED", PaymentStatus.ABORTED, PaymentStatus.EXPIRED);
     }
-    @Test @DisplayName("복수의 준비 결제는 각 결제 기한과 관계없이 모두 만료된다")
+    @Test @DisplayName("복수의 준비 결제는 주문 만료 후에도 상태를 유지한다")
     void multipleReady() {
         // given
         var f = order(); payment(f, "READY", false); payment(f, "READY", true);
         // when
         assertFalse(run(f, f.deadline()));
         // then
-        state(f, "EXPIRED", "RELEASED", PaymentStatus.EXPIRED, PaymentStatus.EXPIRED);
+        state(f, "EXPIRED", "RELEASED", PaymentStatus.READY, PaymentStatus.READY);
     }
     @ParameterizedTest @ValueSource(strings = {"IN_PROGRESS", "UNKNOWN", "DONE"}) @DisplayName("차단 결제와 준비 결제가 함께 있으면 모두 유지된다")
     void blocked(String status) {

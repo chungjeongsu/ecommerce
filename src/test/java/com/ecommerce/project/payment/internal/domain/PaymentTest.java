@@ -17,26 +17,26 @@ class PaymentTest {
     private static final LocalDateTime EXPIRES_AT = CREATED_AT.plusMinutes(15);
 
     @Test
-    @DisplayName("주문 기한 도달 시 결제 자체 기한이 남아도 만료한다")
+    @DisplayName("결제 기한 도달 시 결제 자체 기한에 따라 만료한다")
     void expires_at_order_deadline() {
         // given
         Payment payment = createPayment();
         LocalDateTime deadline = CREATED_AT.plusMinutes(1);
         // when
-        payment.expireByOrderExpiration(deadline, deadline);
+        payment.expire(EXPIRES_AT);
         // then
         assertEquals(PaymentStatus.EXPIRED, payment.getStatus());
         assertEquals(EXPIRES_AT, payment.getExpiresAt());
     }
 
     @Test
-    @DisplayName("주문 기한 이후에는 결제 자체 기한이 남아도 만료한다")
+    @DisplayName("결제 기한 이후에는 결제 자체 기한에 따라 만료한다")
     void expires_after_order_deadline() {
         // given
         Payment payment = createPayment();
         LocalDateTime deadline = CREATED_AT.plusMinutes(1);
         // when
-        payment.expireByOrderExpiration(deadline.plusSeconds(1), deadline);
+        payment.expire(EXPIRES_AT.plusSeconds(1));
         // then
         assertEquals(PaymentStatus.EXPIRED, payment.getStatus());
         assertEquals(EXPIRES_AT, payment.getExpiresAt());
@@ -63,18 +63,18 @@ class PaymentTest {
             assertEquals(status, payment.getStatus());
             // when & then
             assertThrows(IllegalStateException.class,
-                    () -> payment.expireByOrderExpiration(CREATED_AT.plusMinutes(2), CREATED_AT.plusMinutes(1)));
+                    () -> payment.expire(EXPIRES_AT));
             assertEquals(status, payment.getStatus());
         }
     }
 
     @Test
-    @DisplayName("주문 기한 전에는 결제 상태를 유지한다")
+    @DisplayName("결제 기한 전에는 결제 상태를 유지한다")
     void does_not_expire_before_order_deadline() {
         // given
         Payment payment = createPayment();
         // when & then
-        assertThrows(IllegalStateException.class, () -> payment.expireByOrderExpiration(CREATED_AT, CREATED_AT.plusMinutes(1)));
+        assertThrows(IllegalStateException.class, () -> payment.expire(CREATED_AT));
         assertEquals(PaymentStatus.READY, payment.getStatus());
     }
 
