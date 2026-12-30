@@ -106,6 +106,7 @@ class ApprovePaymentImplTest {
     void results(PgPaymentRes.Status status) {
         // given
         payment.startApproval("key");
+        if (status == PgPaymentRes.Status.EXPIRED) when(orders.execute(any())).thenReturn(new GetPaymentOrderRes(3L, 2L, 100, now, PaymentOrderStatus.ACCEPTED, List.of(new GetPaymentOrderRes.Item(1L, 2L, 1))));
         // when
         var result = impl.applyResult(processing, new PgPaymentRes("key", "pg-order", 100, status, status.name()));
         // then
@@ -115,10 +116,11 @@ class ApprovePaymentImplTest {
         else if (status == PgPaymentRes.Status.FINAL_FAILURE) { verify(cancel).execute(any()); verify(release).execute(any()); }
         else verifyNoInteractions(cancel, expired, confirm, release);
     }
-    @Test @DisplayName("주문 만료 API의 기한 오류는 그대로 전달하고 예약을 해제하지 않는다")
+    @Test @DisplayName("기한 도달 후 주문 만료 API의 오류는 그대로 전달하고 예약을 해제하지 않는다")
     void prematureExpiry() {
         // given
         payment.startApproval("key");
+        when(orders.execute(any())).thenReturn(new GetPaymentOrderRes(3L, 2L, 100, now, PaymentOrderStatus.ACCEPTED, List.of(new GetPaymentOrderRes.Item(1L, 2L, 1))));
         var failure = new BusinessException(com.ecommerce.project.payment.internal.exception.PaymentException.CONFLICT);
         doThrow(failure).when(expired).execute(new com.ecommerce.project.order.api.request.ExpireOrderByPaymentReq(3L, now));
         // when & then

@@ -21,6 +21,11 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.*;
 
 @MySqlSpringBootTest
+@org.springframework.test.context.TestPropertySource(properties = {
+        "spring.datasource.hikari.maximum-pool-size=2",
+        "spring.datasource.hikari.connection-timeout=3000"
+})
+@org.springframework.test.context.TestPropertySource(properties = "spring.jpa.show-sql=true")
 class ApprovePaymentIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired ApprovePaymentUseCase approve;
@@ -92,7 +97,7 @@ class ApprovePaymentIntegrationTest {
         assertThat(jdbc.queryForList("SELECT total_quantity FROM inventory WHERE variant_id IN (SELECT variant_id FROM order_item WHERE order_id=?)",Integer.class,order)).containsOnly(10);
     }
 
-    @Test @DisplayName("기한 전 PG 만료 응답은 주문 기한 오류를 전달하고 결제 주문 전체 예약과 키를 보존한다")
+    @Test @DisplayName("기한 전 PG 확정 만료는 결제만 만료하고 주문 전체 예약과 키를 보존한다")
     void prematurePgExpiry() {
         // given
         when(pg.approve(any())).thenAnswer(inv -> {
@@ -100,11 +105,8 @@ class ApprovePaymentIntegrationTest {
             return new PgPaymentRes(req.pgPaymentKey(),req.pgOrderId(),100,PgPaymentRes.Status.EXPIRED,"EXPIRED");
         });
         // when & then
-        assertThatThrownBy(() -> approve.execute(new ApprovePaymentCommand(payment,buyer,key)))
-                .isInstanceOf(com.ecommerce.project.global.exception.BusinessException.class)
-                .hasMessage("주문 상태를 변경할 수 없습니다.")
-                .satisfies(ex -> assertThat(((com.ecommerce.project.global.exception.BusinessException) ex).getErrorCode().getStatus()).isEqualTo(org.springframework.http.HttpStatus.CONFLICT));
-        assertThat(jdbc.queryForObject("SELECT payment_status FROM payment WHERE payment_id=?",String.class,payment)).isEqualTo("IN_PROGRESS");
+        assertThat(approve.execute(new ApprovePaymentCommand(payment,buyer,key)).status().name()).isEqualTo("EXPIRED");
+        assertThat(jdbc.queryForObject("SELECT payment_status FROM payment WHERE payment_id=?",String.class,payment)).isEqualTo("EXPIRED");
         assertThat(jdbc.queryForObject("SELECT pg_payment_key FROM payment WHERE payment_id=?",String.class,payment)).isEqualTo(key);
         assertThat(jdbc.queryForObject("SELECT order_status FROM orders WHERE order_id=?",String.class,order)).isEqualTo("ACCEPTED");
         assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?",String.class,order)).containsExactly("RESERVED","RESERVED");
@@ -321,7 +323,7 @@ class ApprovePaymentIntegrationTest {
             try {
                 long id = connectionId.get(10, TimeUnit.SECONDS);
                 String url;
-                try (var c = dataSource.getConnection()) { url = c.getMetaData().getURL(); }
+                url = dataSource.unwrap(com.zaxxer.hikari.HikariDataSource.class).getJdbcUrl();
                 try (var observer = java.sql.DriverManager.getConnection(url, "root", "test");
                      var statement = observer.prepareStatement("SELECT COUNT(*) FROM performance_schema.data_lock_waits w JOIN performance_schema.threads t ON t.THREAD_ID=w.REQUESTING_THREAD_ID JOIN performance_schema.data_locks l ON l.ENGINE_LOCK_ID=w.REQUESTING_ENGINE_LOCK_ID WHERE l.OBJECT_NAME='orders' AND t.PROCESSLIST_ID=?")) {
                     statement.setLong(1, id);
@@ -344,6 +346,117 @@ class ApprovePaymentIntegrationTest {
             assertThat(jdbc.queryForObject("SELECT payment_status FROM payment WHERE payment_id=?", String.class, payment)).isEqualTo(approvalFirst ? "DONE" : "READY");
             assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?", String.class, order)).containsOnly(approvalFirst ? "CONFIRMED" : "RELEASED");
         } finally { release.countDown(); }
+    }
+
+    @Autowired com.ecommerce.project.order.internal.application.usecase.ExpireOrderUseCase expireOrder;
+    @Autowired ExpirePaymentUseCaseImpl expirePayment;
+    @Autowired jakarta.persistence.EntityManager em;
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"APPROVE,false", "ORDER,false", "PAYMENT,false", "ORDER_APPROVE,false", "HISTORY,false", "APPROVE,true", "ORDER,true", "PAYMENT,true", "HISTORY,true", "HISTORY_APPROVE,false", "APPROVE_PAYMENT,false"})
+    @DisplayName("사전 조회와 상위 변경을 가진 만료 경쟁은 최신 상태와 변경 추적을 보존한다")
+    void expirationRaceWithPreloadedCaller(String firstAction, boolean rollback) throws Exception {
+        // given
+        var deadline = jdbc.queryForObject("select expires_at from orders where order_id=?", LocalDateTime.class, order);
+        var held = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var loaded = new CountDownLatch(1);
+        var begin = new CountDownLatch(1);
+        var connectionId = new CompletableFuture<Long>();
+        var tx = new TransactionTemplate(manager);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var second = executor.submit(() -> tx.executeWithoutResult(status -> {
+                var staleOrder = em.find(com.ecommerce.project.order.internal.domain.Order.class, order);
+                var stalePayment = em.find(com.ecommerce.project.payment.internal.domain.Payment.class, payment);
+                staleOrder.getItems().size();
+                var caller = em.find(com.ecommerce.project.user.internal.domain.User.class, buyer);
+                caller.changeName("이전");
+                connectionId.complete(jdbc.queryForObject("select connection_id()", Long.class));
+                loaded.countDown();
+                try { assertThat(begin.await(20, TimeUnit.SECONDS)).isTrue(); }
+                catch (InterruptedException ex) { throw new AssertionError(ex); }
+                if (firstAction.endsWith("_APPROVE")) {
+                    assertThatThrownBy(() -> impl.startApproval(new ApprovePaymentCommand(payment, buyer, key)))
+                            .isInstanceOf(com.ecommerce.project.global.exception.BusinessException.class);
+                    // A rejected participating call marks the outer transaction rollback-only.
+                    return;
+                } else if (firstAction.equals("APPROVE_PAYMENT")) {
+                    doReturn(deadline.plusHours(1).atZone(clock.getZone()).toInstant()).when(clock).instant();
+                    var snapshot = expirePayment.prepare(payment);
+                    assertThat(snapshot.status()).isEqualTo(com.ecommerce.project.payment.internal.domain.PaymentStatus.IN_PROGRESS);
+                    assertThat(snapshot.queryPg()).isTrue();
+                } else if (firstAction.equals("ORDER")) {
+                    assertThat(expirePayment.prepare(payment).status()).isEqualTo(com.ecommerce.project.payment.internal.domain.PaymentStatus.EXPIRED);
+                } else {
+                    assertThat(expireOrder.execute(new com.ecommerce.project.order.internal.application.command.ExpireOrderCommand(order, deadline)).skipped()).isEqualTo(firstAction.startsWith("APPROVE") || firstAction.startsWith("HISTORY"));
+                }
+                assertThat(em.contains(caller)).isTrue();
+                assertThat(caller.getName()).isEqualTo("이전");
+                caller.changeName("이후");
+                if (rollback) status.setRollbackOnly();
+            }));
+            assertThat(loaded.await(10, TimeUnit.SECONDS)).isTrue();
+            var first = executor.submit(() -> tx.executeWithoutResult(status -> {
+                if (firstAction.startsWith("APPROVE")) impl.startApproval(new ApprovePaymentCommand(payment, buyer, key));
+                else if (firstAction.startsWith("ORDER")) expireOrder.execute(new com.ecommerce.project.order.internal.application.command.ExpireOrderCommand(order, deadline));
+                else if (firstAction.startsWith("HISTORY")) {
+                    // A newly committed attempt must be included despite the caller's old snapshot.
+                    em.find(com.ecommerce.project.order.internal.domain.Order.class, order, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+                    var history = com.ecommerce.project.payment.internal.domain.Payment.of(order, 100L, UUID.randomUUID().toString(), UUID.randomUUID().toString(), deadline.minusHours(1), deadline.plusHours(1));
+                    history.startApproval(UUID.randomUUID().toString());
+                    em.persist(history);
+                    em.flush();
+                } else {
+                    doReturn(deadline.plusHours(1).atZone(clock.getZone()).toInstant()).when(clock).instant();
+                    expirePayment.prepare(payment);
+                }
+                held.countDown();
+                try { assertThat(release.await(20, TimeUnit.SECONDS)).isTrue(); }
+                catch (InterruptedException ex) { throw new AssertionError(ex); }
+            }));
+            assertThat(held.await(10, TimeUnit.SECONDS)).isTrue();
+            if (firstAction.equals("ORDER")) doReturn(deadline.plusHours(1).atZone(clock.getZone()).toInstant()).when(clock).instant();
+            begin.countDown();
+            // when
+            try { recordExpirationWait(connectionId.get(10, TimeUnit.SECONDS)); }
+            finally { release.countDown(); }
+            first.get(15, TimeUnit.SECONDS);
+            if (firstAction.endsWith("_APPROVE")) assertThatThrownBy(() -> second.get(15, TimeUnit.SECONDS)).hasCauseInstanceOf(org.springframework.transaction.UnexpectedRollbackException.class);
+            else second.get(15, TimeUnit.SECONDS);
+            // then
+            System.out.println("EXPIRATION FINAL " + firstAction + " rollback=" + rollback + " " + jdbc.queryForMap("select order_status from orders where order_id=?", order) + " " + jdbc.queryForList("select payment_id,payment_status from payment where order_id=? order by payment_id", order) + " " + jdbc.queryForList("select inventory_reservation_status from inventory_reservation where order_id=?", order));
+            assertThat(jdbc.queryForObject("select name from users where user_id=?", String.class, buyer)).isEqualTo(rollback || firstAction.endsWith("_APPROVE") ? "buyer" : "이후");
+            assertThat(jdbc.queryForObject("select order_status from orders where order_id=?", String.class, order)).isEqualTo((firstAction.startsWith("APPROVE") || firstAction.startsWith("HISTORY") || (rollback && firstAction.equals("PAYMENT"))) ? "ACCEPTED" : "EXPIRED");
+            assertThat(jdbc.queryForObject("select payment_status from payment where payment_id=?", String.class, payment)).isEqualTo(firstAction.startsWith("APPROVE") ? "IN_PROGRESS" : (firstAction.startsWith("HISTORY") || firstAction.equals("ORDER_APPROVE") || (rollback && firstAction.equals("ORDER"))) ? "READY" : "EXPIRED");
+            assertThat(jdbc.queryForList("select inventory_reservation_status from inventory_reservation where order_id=?", String.class, order)).containsOnly((firstAction.startsWith("APPROVE") || firstAction.startsWith("HISTORY") || (rollback && firstAction.equals("PAYMENT"))) ? "RESERVED" : "RELEASED");
+        } finally { begin.countDown(); release.countDown(); }
+    }
+
+    private void recordExpirationWait(long connectionId) throws Exception {
+        String url;
+        url = dataSource.unwrap(com.zaxxer.hikari.HikariDataSource.class).getJdbcUrl();
+        try (var observer = java.sql.DriverManager.getConnection(url, "root", "test");
+             var statement = observer.prepareStatement("select r.OBJECT_NAME, r.INDEX_NAME, r.LOCK_DATA, r.LOCK_MODE, b.OBJECT_NAME as blocker_table, b.LOCK_DATA as blocker_key from performance_schema.data_lock_waits w join performance_schema.data_locks r on r.ENGINE_LOCK_ID=w.REQUESTING_ENGINE_LOCK_ID join performance_schema.data_locks b on b.ENGINE_LOCK_ID=w.BLOCKING_ENGINE_LOCK_ID join performance_schema.threads t on t.THREAD_ID=w.REQUESTING_THREAD_ID where t.PROCESSLIST_ID=?")) {
+            statement.setLong(1, connectionId);
+            boolean waiting = false;
+            long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            while (System.nanoTime() < limit && !waiting) {
+                try (var rows = statement.executeQuery()) {
+                    while (rows.next()) {
+                        assertThat(rows.getString(1)).isEqualTo("orders");
+                        System.out.println("EXPIRATION WAIT " + rows.getString(1) + " " + rows.getString(2) + " " + rows.getString(3) + " " + rows.getString(4) + " -> " + rows.getString(5) + " " + rows.getString(6));
+                        waiting = true;
+                    }
+                }
+            }
+            assertThat(waiting).isTrue();
+            for (String sql : java.util.List.of("select order_id from orders where order_id=" + order + " for update", "select payment_id from payment force index (idx_payment_order_id) where order_id=" + order + " and payment_id > 0 order by payment_id asc limit 1 for update", "select payment_id from payment where payment_id=" + payment + " for update")) {
+                try (var explain = observer.createStatement(); var rows = explain.executeQuery("EXPLAIN " + sql)) {
+                    System.out.println("SQL " + sql);
+                    while (rows.next()) System.out.println("EXPLAIN table=" + rows.getString("table") + " type=" + rows.getString("type") + " key=" + rows.getString("key") + " extra=" + rows.getString("Extra"));
+                }
+            }
+        }
     }
 
 }

@@ -123,7 +123,7 @@ class PrepareOrderTerminationApiIntegrationTest {
     }
 
     @Test
-    @DisplayName("주문 기한에 도달하면 결제별 기한과 무관하게 모든 준비 결제를 만료한다")
+    @DisplayName("주문 기한에 도달하면 결제별 기한과 무관하게 모든 준비 결제를 보존한다")
     void expiresReadyPaymentsRegardlessOfTheirDeadlines() {
         // given
         var now = LocalDateTime.of(2026, 11, 26, 10, 0);
@@ -142,7 +142,7 @@ class PrepareOrderTerminationApiIntegrationTest {
             var result = tx.execute(s -> api.prepare(new PrepareOrderTerminationReq(990034L, Purpose.EXPIRE, now, now)));
             // then
             assertTrue(result.allowed());
-            tx.executeWithoutResult(s -> ids.forEach(id -> assertEquals(PaymentStatus.EXPIRED, repository.findById(id).orElseThrow().getStatus())));
+            tx.executeWithoutResult(s -> ids.forEach(id -> assertEquals(PaymentStatus.READY, repository.findById(id).orElseThrow().getStatus())));
         } finally {
             tx.executeWithoutResult(s -> repository.deleteAllById(ids));
         }
@@ -178,7 +178,7 @@ class PrepareOrderTerminationApiIntegrationTest {
             var result = tx.execute(s -> api.prepare(new PrepareOrderTerminationReq(orderId, Purpose.EXPIRE, now, now.minusSeconds(1))));
             // then
             assertFalse(result.allowed());
-            assertEquals(done ? com.ecommerce.project.payment.api.response.PrepareOrderTerminationRes.BlockingReason.PAYMENT_SUCCESS_REQUIRES_APPLICATION
+            assertEquals(done ? com.ecommerce.project.payment.api.response.PrepareOrderTerminationRes.BlockingReason.PAYMENT_COMPLETED
                     : com.ecommerce.project.payment.api.response.PrepareOrderTerminationRes.BlockingReason.PG_RESULT_REQUIRED, result.blockingReason());
             tx.executeWithoutResult(s -> {
                 assertEquals(PaymentStatus.READY, repository.findById(ids.get(0)).orElseThrow().getStatus());
@@ -252,6 +252,35 @@ class PrepareOrderTerminationApiIntegrationTest {
         } finally {
             tx.executeWithoutResult(s -> repository.deleteAllById(ids));
         }
+    }
+
+    @Test
+    @DisplayName("조회 API는 호출자가 변경한 결제 상태를 보존하고 호출자 실패 시 함께 롤백한다")
+    void preservesCallerChangesAndRollback() {
+        // given
+        var now = LocalDateTime.of(2026,11,26,10,0);
+        var tx = new TransactionTemplate(transactionManager);
+        long orderId=990039L;
+        long id=tx.execute(state -> repository.saveAndFlush(Payment.of(orderId,100,"caller-pg","caller-idem",now.minusHours(1),now.plusHours(1))).getId());
+        try {
+            // when & then
+            assertThrows(IllegalStateException.class, () -> tx.executeWithoutResult(state -> {
+                var payment=repository.findById(id).orElseThrow();
+                payment.startApproval("caller-key");
+                assertFalse(api.prepare(new PrepareOrderTerminationReq(orderId,Purpose.EXPIRE,now,now)).allowed());
+                assertEquals(PaymentStatus.IN_PROGRESS,payment.getStatus());
+                throw new IllegalStateException("caller rollback");
+            }));
+            tx.executeWithoutResult(state -> assertEquals(PaymentStatus.READY,repository.findById(id).orElseThrow().getStatus()));
+            tx.executeWithoutResult(state -> {
+                var payment=repository.findById(id).orElseThrow();
+                payment.startApproval("caller-key");
+                payment.abort();
+                assertTrue(api.prepare(new PrepareOrderTerminationReq(orderId,Purpose.EXPIRE,now,now)).allowed());
+                assertEquals(PaymentStatus.ABORTED,payment.getStatus());
+            });
+            tx.executeWithoutResult(state -> assertEquals(PaymentStatus.ABORTED,repository.findById(id).orElseThrow().getStatus()));
+        } finally { tx.executeWithoutResult(state -> repository.deleteById(id)); }
     }
 
 }

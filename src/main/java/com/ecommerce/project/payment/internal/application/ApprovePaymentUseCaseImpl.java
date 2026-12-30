@@ -83,9 +83,13 @@ public class ApprovePaymentUseCaseImpl {
             case SUCCESS -> { atStage("completePayment", () -> { payment.complete(); payments.flush(); }); atStage("confirmInventory", () -> confirm.execute(new ConfirmInventoryReservationReq(processing.orderId()))); }
             case FINAL_FAILURE -> { payment.abort(); atStage("cancelOrder", () -> cancelled.execute(new CancelOrderByPaymentReq(processing.orderId()))); atStage("releaseInventory", () -> release.execute(new ReleaseInventoryReservationReq(processing.orderId()))); }
             case EXPIRED -> {
-                atStage("expireOrder", () -> expired.execute(new ExpireOrderByPaymentReq(processing.orderId(), LocalDateTime.now(clock))));
                 payment.expireByPgConfirmation();
-                atStage("releaseInventory", () -> release.execute(new ReleaseInventoryReservationReq(processing.orderId())));
+                var order = orders.execute(new GetPaymentOrderReq(processing.orderId()));
+                var now = LocalDateTime.now(clock);
+                if (order.status() == PaymentOrderStatus.ACCEPTED && !now.isBefore(order.expiresAt())) {
+                    atStage("expireOrder", () -> expired.execute(new ExpireOrderByPaymentReq(processing.orderId(), now)));
+                    atStage("releaseInventory", () -> release.execute(new ReleaseInventoryReservationReq(processing.orderId())));
+                }
             }
             case UNKNOWN -> { if (status == PaymentStatus.IN_PROGRESS) payment.markUnknown(); }
             case IN_PROGRESS -> { }

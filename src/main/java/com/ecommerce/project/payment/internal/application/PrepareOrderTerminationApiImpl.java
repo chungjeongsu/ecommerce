@@ -27,14 +27,10 @@ public class PrepareOrderTerminationApiImpl implements PrepareOrderTerminationAp
         }
         List<Payment> payments = paymentRepository.findAllByOrderIdOrderByIdAsc(request.orderId());
         if (payments.stream().anyMatch(p -> p.getStatus() == PaymentStatus.DONE)) {
-            return new PrepareOrderTerminationRes(false, BlockingReason.PAYMENT_SUCCESS_REQUIRES_APPLICATION);
+            return new PrepareOrderTerminationRes(false, BlockingReason.PAYMENT_COMPLETED);
         }
         if (payments.stream().anyMatch(p -> p.getStatus() == PaymentStatus.IN_PROGRESS || p.getStatus() == PaymentStatus.UNKNOWN)) {
             return new PrepareOrderTerminationRes(false, BlockingReason.PG_RESULT_REQUIRED);
-        }
-        if (request.purpose() == Purpose.EXPIRE) {
-            payments.stream().filter(p -> p.getStatus() == PaymentStatus.READY)
-                    .forEach(p -> p.expireByOrderExpiration(request.currentTime(), request.orderExpiresAt()));
         }
         return new PrepareOrderTerminationRes(true, null);
     }
