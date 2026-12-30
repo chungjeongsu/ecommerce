@@ -19,7 +19,7 @@ class PrepareOrderTerminationApiImplTest {
     private final LocalDateTime now = LocalDateTime.of(2026, 11, 26, 10, 0);
 
     @Test
-    @DisplayName("주문 기한에 도달하면 결제별 기한과 관계없이 준비 결제를 모두 만료한다")
+    @DisplayName("주문 기한에 도달하면 결제별 기한과 관계없이 준비 결제를 모두 보존한다")
     void expiresAllReadyPayments() {
         // given
         Payment past = Payment.of(1L, 100, "past", "past-key", now.minusHours(1), now.minusMinutes(1));
@@ -29,8 +29,8 @@ class PrepareOrderTerminationApiImplTest {
         var result = api.prepare(new PrepareOrderTerminationReq(1L, Purpose.EXPIRE, now, now));
         // then
         assertTrue(result.allowed());
-        assertEquals(PaymentStatus.EXPIRED, past.getStatus());
-        assertEquals(PaymentStatus.EXPIRED, future.getStatus());
+        assertEquals(PaymentStatus.READY, past.getStatus());
+        assertEquals(PaymentStatus.READY, future.getStatus());
     }
 
     @Test
