@@ -23,7 +23,7 @@ public class GetOrderableVariantUseCaseImpl implements GetOrderableVariantUseCas
         if (command == null || command.variantId() == null || command.variantId() <= 0) {
             throw new BusinessException(ProductErrorCode.VARIANT_NOT_FOUND);
         }
-        Product product = productRepository.findByVariantIdForChange(command.variantId())
+        Product product = productRepository.findByVariantId(command.variantId())
                 .orElseThrow(() -> new BusinessException(ProductErrorCode.VARIANT_NOT_FOUND));
         Variant variant = product.getVariants().stream()
                 .filter(candidate -> command.variantId().equals(candidate.getId()))

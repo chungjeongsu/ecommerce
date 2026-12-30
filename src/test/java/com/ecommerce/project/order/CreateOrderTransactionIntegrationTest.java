@@ -185,8 +185,7 @@ class CreateOrderTransactionIntegrationTest {
         return new TransactionTemplate(transactionManager).execute(status -> {
             Product product = Product.of(Math.abs(UUID.randomUUID().getMostSignificantBits()), name, null);
             var variant = product.addVariant(10000, List.of());
-            product.activateVariant(variant);
-            product.changeStatus(ProductStatus.ON_SALE);
+
             products.saveAndFlush(product);
             inventories.saveAndFlush(Inventory.of(variant.getId(), quantity));
             return variant.getId();

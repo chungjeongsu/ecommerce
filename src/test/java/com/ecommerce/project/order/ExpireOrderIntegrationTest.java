@@ -65,7 +65,7 @@ class ExpireOrderIntegrationTest {
     long variant() {
         return tx().execute(s -> {
             var p = Product.of(Math.abs(UUID.randomUUID().getMostSignificantBits()), "테스트상품", null);
-            var v = p.addVariant(10000, List.of()); p.activateVariant(v); p.changeStatus(ProductStatus.ON_SALE);
+            var v = p.addVariant(10000, List.of());
             products.saveAndFlush(p); inventories.saveAndFlush(Inventory.of(v.getId(), 5)); return v.getId();
         });
     }

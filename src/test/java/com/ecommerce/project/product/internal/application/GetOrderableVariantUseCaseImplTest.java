@@ -34,11 +34,10 @@ class GetOrderableVariantUseCaseImplTest {
         Product product = Product.of(1L, "노트북 거치대", null);
         Option color = product.addOption("Color", "Silver");
         Variant variant = product.addVariant(10000, List.of(color.getOptionValues().get(0)));
-        product.activateVariant(variant);
-        product.changeStatus(ProductStatus.ON_SALE);
+
         ReflectionTestUtils.setField(product, "id", 10L);
         ReflectionTestUtils.setField(variant, "id", 20L);
-        when(productRepository.findByVariantIdForChange(20L)).thenReturn(Optional.of(product));
+        when(productRepository.findByVariantId(20L)).thenReturn(Optional.of(product));
 
         // when
         var result = useCase.execute(new GetOrderableVariantCommand(20L));
@@ -59,10 +58,11 @@ class GetOrderableVariantUseCaseImplTest {
         // given
         Product product = Product.of(1L, "노트북 거치대", null);
         Variant variant = product.addVariant(10000, List.of());
-        product.activateVariant(variant);
-        ReflectionTestUtils.setField(variant, "id", 20L);
-        when(productRepository.findByVariantIdForChange(20L)).thenReturn(Optional.of(product));
 
+        ReflectionTestUtils.setField(variant, "id", 20L);
+        when(productRepository.findByVariantId(20L)).thenReturn(Optional.of(product));
+
+        product.delete();
         // when & then
         BusinessException error = assertThrows(BusinessException.class,
                 () -> useCase.execute(new GetOrderableVariantCommand(20L)));
@@ -73,7 +73,7 @@ class GetOrderableVariantUseCaseImplTest {
     @DisplayName("없는 Variant는 주문 가능 결과를 주지 않는다")
     void rejects_missing_variant() {
         // given
-        when(productRepository.findByVariantIdForChange(20L)).thenReturn(Optional.empty());
+        when(productRepository.findByVariantId(20L)).thenReturn(Optional.empty());
 
         // when & then
         BusinessException error = assertThrows(BusinessException.class,

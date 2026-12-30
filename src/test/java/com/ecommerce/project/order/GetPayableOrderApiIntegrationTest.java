@@ -262,8 +262,7 @@ class GetPayableOrderApiIntegrationTest {
         long variant = tx().execute(s -> {
             Product product = Product.of(1L, "테스트상품", null);
             var item = product.addVariant(10000, List.of());
-            product.activateVariant(item);
-            product.changeStatus(ProductStatus.ON_SALE);
+
             products.saveAndFlush(product);
             inventories.saveAndFlush(Inventory.of(item.getId(), 10));
             return item.getId();

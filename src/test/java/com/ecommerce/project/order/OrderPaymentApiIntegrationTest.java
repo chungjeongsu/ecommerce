@@ -91,8 +91,7 @@ class OrderPaymentApiIntegrationTest {
         long variant = tx.execute(s -> {
             Product product = Product.of(1L, "테스트상품", null);
             var item = product.addVariant(10000, List.of());
-            product.activateVariant(item);
-            product.changeStatus(ProductStatus.ON_SALE);
+
             products.saveAndFlush(product);
             inventories.saveAndFlush(Inventory.of(item.getId(), 10));
             return item.getId();
@@ -154,7 +153,10 @@ class OrderPaymentApiIntegrationTest {
             String paymentStatus = switch (outcome) { case PAID -> "DONE"; case CANCELLED -> "ABORTED"; case EXPIRED -> "EXPIRED"; };
             assertEquals(paymentStatus, jdbc.queryForObject("select payment_status from payment where payment_id=?", String.class, paymentId));
             assertEquals(outcome == Outcome.PAID ? "CONFIRMED" : "RELEASED", jdbc.queryForObject("select inventory_reservation_status from inventory_reservation where order_id=?", String.class, orderId));
-            assertEquals(outcome == Outcome.PAID ? 8 : 10, jdbc.queryForObject("select total_quantity from inventory where variant_id=?", Integer.class, variant));
+            assertEquals(10, jdbc.queryForObject("select total_quantity from inventory where variant_id=?", Integer.class, variant));
+            assertEquals(outcome == Outcome.PAID ? 8 : 10, jdbc.queryForObject(
+                    "select i.total_quantity - (select coalesce(sum(r.quantity), 0) from inventory_reservation r where r.inventory_id=i.inventory_id and r.inventory_reservation_status in ('RESERVED','CONFIRMED')) from inventory i where i.variant_id=?",
+                    Integer.class, variant));
         });
     }
 
@@ -168,8 +170,7 @@ class OrderPaymentApiIntegrationTest {
         long variant = tx.execute(s -> {
             Product product = Product.of(1L, "테스트상품", null);
             var item = product.addVariant(10000, List.of());
-            product.activateVariant(item);
-            product.changeStatus(ProductStatus.ON_SALE);
+
             products.saveAndFlush(product);
             inventories.saveAndFlush(Inventory.of(item.getId(), 10));
             return item.getId();
@@ -233,8 +234,7 @@ class OrderPaymentApiIntegrationTest {
         long variant = tx.execute(s -> {
             Product product = Product.of(1L, "테스트상품", null);
             var item = product.addVariant(10000, List.of());
-            product.activateVariant(item);
-            product.changeStatus(ProductStatus.ON_SALE);
+
             products.saveAndFlush(product);
             inventories.saveAndFlush(Inventory.of(item.getId(), 10));
             return item.getId();
