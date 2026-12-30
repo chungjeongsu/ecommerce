@@ -143,8 +143,8 @@ class InventoryTest {
     }
 
     @Test
-    @DisplayName("예약 확정 시 총 재고가 확정 수량만큼 감소해야 한다")
-    void confirming_reservation_decreases_total_quantity() {
+    @DisplayName("예약 확정 시 총량과 배정량 및 가용량을 보존한다")
+    void confirming_reservation_preserves_quantities() {
         // given
         Inventory inventory = Inventory.of(1L, 10);
         InventoryReservation reservation = inventory.reserve(10L, 20L, 3);
@@ -153,7 +153,9 @@ class InventoryTest {
         inventory.confirmReservation(reservation);
 
         // then
-        assertEquals(7, inventory.getTotalQuantity());
+        assertEquals(10, inventory.getTotalQuantity());
+        assertEquals(3, inventory.getAllocatedQuantity());
+        assertEquals(7, inventory.getAvailableQuantity());
         assertEquals(InventoryReservationStatus.CONFIRMED, reservation.getStatus());
     }
 
@@ -214,7 +216,7 @@ class InventoryTest {
     }
 
     @Test
-    @DisplayName("마감 또는 종료된 재고의 총 수량을 변경하지 않는다")
+    @DisplayName("마감 중인 재고의 총 수량을 변경하지 않는다")
     void cannot_change_total_quantity_when_inventory_is_not_active() {
         // given
         Inventory closingInventory = Inventory.of(1L, 10);
@@ -223,9 +225,10 @@ class InventoryTest {
 
         // when & then
         assertThrows(IllegalStateException.class, () -> closingInventory.changeTotalQuantity(15));
-        assertThrows(IllegalStateException.class, () -> closedInventory.changeTotalQuantity(15));
+        closedInventory.changeTotalQuantity(15);
         assertEquals(10, closingInventory.getTotalQuantity());
-        assertEquals(10, closedInventory.getTotalQuantity());
+        assertEquals(15, closedInventory.getTotalQuantity());
+        assertEquals(InventoryStatus.CLOSED, closedInventory.getStatus());
     }
 
     @Test
@@ -320,6 +323,54 @@ class InventoryTest {
 
         // then
         assertEquals(InventoryStatus.ACTIVE, inventory.getStatus());
+    }
+
+    @Test
+    @DisplayName("확정과 예약은 배정량에 포함하고 해제 이력은 제외한다")
+    void allocated_quantity_includes_confirmed_and_reserved_only() {
+        // given
+        Inventory inventory = Inventory.of(1L, 10);
+        var confirmed = inventory.reserve(1L, 1L, 3);
+        var released = inventory.reserve(2L, 2L, 2);
+        inventory.reserve(3L, 3L, 1);
+        // when
+        inventory.confirmReservation(confirmed);
+        inventory.releaseReservation(released);
+        // then
+        assertEquals(1, inventory.getReservedQuantity());
+        assertEquals(4, inventory.getAllocatedQuantity());
+        assertEquals(6, inventory.getAvailableQuantity());
+        assertEquals(3, inventory.getReservations().size());
+        assertEquals(InventoryReservationStatus.RELEASED, released.getStatus());
+        assertThrows(IllegalArgumentException.class, () -> inventory.changeTotalQuantity(3));
+        assertEquals(10, inventory.getTotalQuantity());
+        inventory.changeTotalQuantity(4);
+        assertEquals(0, inventory.getAvailableQuantity());
+        assertEquals(InventoryStatus.ACTIVE, inventory.getStatus());
+    }
+
+    @Test
+    @DisplayName("마지막 예약 확정으로 종료한 뒤 배정량 이상 정정하고 이력을 유지하며 재개한다")
+    void closes_corrects_and_resumes_with_confirmed_history() {
+        // given
+        Inventory inventory = Inventory.of(1L, 10);
+        var reservation = inventory.reserve(1L, 1L, 3);
+        inventory.startClosing();
+        // when
+        inventory.confirmReservation(reservation);
+        // then
+        assertEquals(InventoryStatus.CLOSED, inventory.getStatus());
+        assertEquals(10, inventory.getTotalQuantity());
+        assertEquals(7, inventory.getAvailableQuantity());
+        assertThrows(IllegalStateException.class, () -> inventory.confirmReservation(reservation));
+        assertThrows(IllegalStateException.class, () -> inventory.releaseReservation(reservation));
+        assertThrows(IllegalArgumentException.class, () -> inventory.changeTotalQuantity(2));
+        inventory.changeTotalQuantity(3);
+        assertEquals(InventoryStatus.CLOSED, inventory.getStatus());
+        inventory.resume();
+        assertEquals(0, inventory.getAvailableQuantity());
+        assertEquals(InventoryReservationStatus.CONFIRMED, reservation.getStatus());
+        assertThrows(IllegalStateException.class, () -> inventory.reserve(2L, 2L, 1));
     }
 
 }

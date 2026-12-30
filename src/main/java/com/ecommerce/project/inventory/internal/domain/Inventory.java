@@ -59,15 +59,16 @@ public class Inventory {
     }
 
     public void confirmReservation(final InventoryReservation reservation) {
+        ensureReservationProcessingAllowed();
         ensureReservationBelongsToInventory(reservation);
         reservation.confirm();
-        totalQuantity -= reservation.getQuantity();
         if (status == InventoryStatus.CLOSING && reservedQuantity() == 0) {
             close();
         }
     }
 
     public void releaseReservation(final InventoryReservation reservation) {
+        ensureReservationProcessingAllowed();
         ensureReservationBelongsToInventory(reservation);
         reservation.release();
         if (status == InventoryStatus.CLOSING && reservedQuantity() == 0) {
@@ -76,10 +77,12 @@ public class Inventory {
     }
 
     public void changeTotalQuantity(final int totalQuantity) {
-        ensureActive();
+        if (status == InventoryStatus.CLOSING) {
+            throw new IllegalStateException("마감 중인 재고의 수량은 정정할 수 없습니다.");
+        }
         int validatedTotalQuantity = validateTotalQuantity(totalQuantity);
-        if (validatedTotalQuantity < reservedQuantity()) {
-            throw new IllegalArgumentException("총 재고 수량은 예약 수량보다 적을 수 없습니다.");
+        if (validatedTotalQuantity < getAllocatedQuantity()) {
+            throw new IllegalArgumentException("총 재고 수량은 배정 수량보다 적을 수 없습니다.");
         }
         this.totalQuantity = validatedTotalQuantity;
     }
@@ -88,8 +91,15 @@ public class Inventory {
         return reservedQuantity();
     }
 
+    public int getAllocatedQuantity() {
+        return reservations.stream()
+                .filter(reservation -> reservation.getStatus() != InventoryReservationStatus.RELEASED)
+                .mapToInt(InventoryReservation::getQuantity)
+                .sum();
+    }
+
     public int getAvailableQuantity() {
-        return totalQuantity - reservedQuantity();
+        return totalQuantity - getAllocatedQuantity();
     }
 
     public boolean hasReservationForOrder(final Long orderId) {
@@ -139,6 +149,12 @@ public class Inventory {
     }
 
     //불변식======================================
+
+    private void ensureReservationProcessingAllowed() {
+        if (status == InventoryStatus.CLOSED) {
+            throw new IllegalStateException("종료된 재고의 예약은 처리할 수 없습니다.");
+        }
+    }
 
     private void ensureActive() {
         if (status != InventoryStatus.ACTIVE) {

@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 
 class ConfirmInventoryReservationApiImplTest {
     @Test
-    @DisplayName("마지막 예약 확정 시 재고를 차감하고 마감을 완료한다")
+    @DisplayName("마지막 예약 확정 시 총량과 가용량을 보존하고 마감을 완료한다")
     void confirmLastReservation() {
         // given
         InventoryRepository repository = mock(InventoryRepository.class);
@@ -32,7 +32,9 @@ class ConfirmInventoryReservationApiImplTest {
         // then
         assertThat(result.confirmedReservationCount()).isEqualTo(1);
         assertThat(result.deductedQuantity()).isEqualTo(3);
-        assertThat(inventory.getTotalQuantity()).isEqualTo(7);
+        assertThat(inventory.getTotalQuantity()).isEqualTo(10);
+        assertThat(inventory.getAllocatedQuantity()).isEqualTo(3);
+        assertThat(inventory.getAvailableQuantity()).isEqualTo(7);
         assertThat(inventory.getStatus()).isEqualTo(InventoryStatus.CLOSED);
     }
 
@@ -50,6 +52,8 @@ class ConfirmInventoryReservationApiImplTest {
         // when & then
         assertThatThrownBy(() -> api.execute(new ConfirmInventoryReservationReq(1L)))
                 .isInstanceOf(BusinessException.class);
-        assertThat(inventory.getTotalQuantity()).isEqualTo(7);
+        assertThat(inventory.getTotalQuantity()).isEqualTo(10);
+        assertThat(inventory.getAllocatedQuantity()).isEqualTo(3);
+        assertThat(inventory.getAvailableQuantity()).isEqualTo(7);
     }
 }
