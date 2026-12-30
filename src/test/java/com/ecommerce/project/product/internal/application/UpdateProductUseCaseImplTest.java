@@ -19,7 +19,10 @@ import com.ecommerce.project.product.internal.persist.ProductRepository;
 import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
 import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
+import java.util.List;
 import java.util.Optional;
+import com.ecommerce.project.product.internal.domain.Variant;
+import com.ecommerce.project.product.internal.domain.VariantStatus;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -50,7 +53,7 @@ class UpdateProductUseCaseImplTest {
         UpdateProductCommand command = new UpdateProductCommand(
                 1L, 10L, JsonNullable.of("새 상품"), JsonNullable.undefined());
         authorizeSeller();
-        when(productRepository.findById(10L)).thenReturn(Optional.of(product));
+        when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
         when(productRepository.existsBySellerIdAndNameAndIdNot(any(), any(), any())).thenReturn(false);
 
         // when
@@ -70,7 +73,7 @@ class UpdateProductUseCaseImplTest {
         UpdateProductCommand command = new UpdateProductCommand(
                 1L, 10L, JsonNullable.undefined(), JsonNullable.of("새 설명"));
         authorizeSeller();
-        when(productRepository.findById(10L)).thenReturn(Optional.of(product));
+        when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
 
         // when
         UpdateProductResult result = useCase.execute(command);
@@ -89,7 +92,7 @@ class UpdateProductUseCaseImplTest {
         UpdateProductCommand command = new UpdateProductCommand(
                 1L, 10L, JsonNullable.undefined(), JsonNullable.ofNull());
         authorizeSeller();
-        when(productRepository.findById(10L)).thenReturn(Optional.of(product));
+        when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
 
         // when
         UpdateProductResult result = useCase.execute(command);
@@ -141,7 +144,7 @@ class UpdateProductUseCaseImplTest {
         UpdateProductCommand command = new UpdateProductCommand(
                 1L, 10L, JsonNullable.of("   "), JsonNullable.undefined());
         authorizeSeller();
-        when(productRepository.findById(10L)).thenReturn(Optional.of(product));
+        when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
         when(productRepository.existsBySellerIdAndNameAndIdNot(any(), any(), any())).thenReturn(false);
 
         // when & then
@@ -161,7 +164,7 @@ class UpdateProductUseCaseImplTest {
 
         // when & then
         assertProductError(ProductErrorCode.SELLER_NOT_AUTHORIZED, () -> useCase.execute(command));
-        verify(productRepository, never()).findById(any());
+        verify(productRepository, never()).findForChange(any());
     }
 
     @Test
@@ -171,7 +174,7 @@ class UpdateProductUseCaseImplTest {
         UpdateProductCommand command = new UpdateProductCommand(
                 1L, 10L, JsonNullable.of("새 상품"), JsonNullable.undefined());
         authorizeSeller();
-        when(productRepository.findById(10L)).thenReturn(Optional.empty());
+        when(productRepository.findForChange(10L)).thenReturn(Optional.empty());
 
         // when & then
         assertProductError(ProductErrorCode.PRODUCT_NOT_FOUND, () -> useCase.execute(command));
@@ -185,7 +188,7 @@ class UpdateProductUseCaseImplTest {
         UpdateProductCommand command = new UpdateProductCommand(
                 1L, 10L, JsonNullable.of("새 상품"), JsonNullable.undefined());
         authorizeSeller();
-        when(productRepository.findById(10L)).thenReturn(Optional.of(product));
+        when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
 
         // when & then
         assertProductError(ProductErrorCode.PRODUCT_OWNER_MISMATCH, () -> useCase.execute(command));
@@ -199,7 +202,7 @@ class UpdateProductUseCaseImplTest {
         UpdateProductCommand command = new UpdateProductCommand(
                 1L, 10L, JsonNullable.of("기존 상품"), JsonNullable.undefined());
         authorizeSeller();
-        when(productRepository.findById(10L)).thenReturn(Optional.of(product));
+        when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
         when(productRepository.existsBySellerIdAndNameAndIdNot(any(), eq("기존 상품"), any()))
                 .thenReturn(false);
 
@@ -218,7 +221,7 @@ class UpdateProductUseCaseImplTest {
         UpdateProductCommand command = new UpdateProductCommand(
                 1L, 10L, JsonNullable.of("중복 상품"), JsonNullable.undefined());
         authorizeSeller();
-        when(productRepository.findById(10L)).thenReturn(Optional.of(product));
+        when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
         when(productRepository.existsBySellerIdAndNameAndIdNot(any(), eq("중복 상품"), any()))
                 .thenReturn(true);
 
@@ -235,13 +238,37 @@ class UpdateProductUseCaseImplTest {
         UpdateProductCommand command = new UpdateProductCommand(
                 1L, 10L, JsonNullable.of("새 상품"), JsonNullable.undefined());
         authorizeSeller();
-        when(productRepository.findById(10L)).thenReturn(Optional.of(product));
+        when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
         when(productRepository.existsBySellerIdAndNameAndIdNot(any(), any(), any())).thenReturn(false);
         doThrow(new DataIntegrityViolationException("uk_product_seller_name duplicate"))
                 .when(productRepository).saveAndFlush(product);
 
         // when & then
         assertProductError(ProductErrorCode.PRODUCT_NAME_DUPLICATED, () -> useCase.execute(command));
+    }
+
+    @Test
+    @DisplayName("삭제 상품은 루트 잠금 조회 후 정보 변경을 거절하고 기존 상태와 가격을 보존한다")
+    void rejects_deleted_product_without_changes() {
+        // given
+        Product product = Product.of(1L, "기존 상품", "기존 설명");
+        Variant variant = product.addVariant(10000, List.of());
+        product.delete();
+        UpdateProductCommand command = new UpdateProductCommand(
+                1L, 10L, JsonNullable.of("새 상품"), JsonNullable.of("새 설명"));
+        authorizeSeller();
+        when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
+
+        // when & then
+        assertProductError(ProductErrorCode.PRODUCT_DELETED, () -> useCase.execute(command));
+        verify(productRepository).findForChange(10L);
+        verify(productRepository, never()).saveAndFlush(any());
+        verify(productRepository, never()).save(any());
+        assertEquals(ProductStatus.DELETED, product.getStatus());
+        assertEquals("기존 상품", product.getName());
+        assertEquals("기존 설명", product.getDescription());
+        assertEquals(VariantStatus.ACTIVE, variant.getStatus());
+        assertEquals(10000, variant.getPrice());
     }
 
     private void authorizeSeller() {

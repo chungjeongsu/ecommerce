@@ -129,8 +129,7 @@ class CancelOrderApiIntegrationTest {
         return new TransactionTemplate(manager).execute(s -> {
             Product product = Product.of(Math.abs(UUID.randomUUID().getMostSignificantBits()), "테스트상품", null);
             var variant = product.addVariant(10000, List.of());
-            product.activateVariant(variant);
-            product.changeStatus(ProductStatus.ON_SALE);
+
             products.saveAndFlush(product);
             inventories.saveAndFlush(Inventory.of(variant.getId(), 5));
             return variant.getId();

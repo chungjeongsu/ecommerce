@@ -28,16 +28,16 @@ class DeleteVariantUseCaseImplTest {
     @DisplayName("삭제 요청은 기존 Inventory 연동 중지 흐름을 실행한다")
     void delegates_to_stop_flow() {
         // given
-        ChangeVariantStatusCommand stop = new ChangeVariantStatusCommand(1L, 20L, VariantStatus.STOPPED);
+        ChangeVariantStatusCommand stop = new ChangeVariantStatusCommand(1L, 20L, VariantStatus.DELETED);
         when(changeVariantStatusUseCase.execute(stop))
-                .thenReturn(new ChangeVariantStatusResult(20L, VariantStatus.STOPPED));
+                .thenReturn(new ChangeVariantStatusResult(20L, VariantStatus.DELETED));
 
         // when
         var result = useCase.execute(new DeleteVariantCommand(1L, 20L));
 
         // then
         assertEquals(20L, result.variantId());
-        assertEquals(VariantStatus.STOPPED, result.status());
+        assertEquals(VariantStatus.DELETED, result.status());
         verify(changeVariantStatusUseCase).execute(stop);
     }
 
@@ -45,7 +45,7 @@ class DeleteVariantUseCaseImplTest {
     @DisplayName("Inventory 마감 실패는 삭제 요청에도 전달된다")
     void propagates_inventory_failure() {
         // given
-        ChangeVariantStatusCommand stop = new ChangeVariantStatusCommand(1L, 20L, VariantStatus.STOPPED);
+        ChangeVariantStatusCommand stop = new ChangeVariantStatusCommand(1L, 20L, VariantStatus.DELETED);
         when(changeVariantStatusUseCase.execute(stop))
                 .thenThrow(new BusinessException(ProductErrorCode.INVENTORY_CLOSING_FAILED));
 

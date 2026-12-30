@@ -236,7 +236,9 @@ class ExpirePaymentIntegrationTest {
             // then
             verify(paidApi, times(1)).execute(new com.ecommerce.project.order.api.request.MarkOrderPaidReq(order));
             verify(confirmApi, times(1)).execute(new com.ecommerce.project.inventory.api.request.ConfirmInventoryReservationReq(order));
-            assertThat(jdbc.queryForList("SELECT total_quantity FROM inventory WHERE variant_id IN (SELECT variant_id FROM order_item WHERE order_id=?)",Integer.class,order)).containsExactly(9,9);
+            assertThat(jdbc.queryForList("SELECT total_quantity FROM inventory WHERE variant_id IN (SELECT variant_id FROM order_item WHERE order_id=?)",Integer.class,order)).containsExactly(10, 10);
+            assertThat(jdbc.queryForList("SELECT i.total_quantity - (SELECT COALESCE(SUM(r.quantity), 0) FROM inventory_reservation r WHERE r.inventory_id=i.inventory_id AND r.inventory_reservation_status IN ('RESERVED','CONFIRMED')) FROM inventory i WHERE i.variant_id IN (SELECT variant_id FROM order_item WHERE order_id=?)", Integer.class, order)).containsExactly(9, 9);
+            assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?", String.class, order)).containsExactly("CONFIRMED", "CONFIRMED");
             verify(pg, never()).approve(any());
         } finally { executor.shutdownNow(); }
     }

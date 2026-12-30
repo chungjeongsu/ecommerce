@@ -29,7 +29,7 @@ public class ChangeVariantStatusUseCaseFacade extends ChangeVariantStatusUseCase
     @Transactional
     public ChangeVariantStatusResult execute(final ChangeVariantStatusCommand command) {
         validateForChange(command);
-        if (command.status() == VariantStatus.STOPPED) {
+        if (command.status() == VariantStatus.DELETED) {
             try {
                 startClosingInventoryApi.execute(new StartClosingInventoryReq(command.variantId()));
             } catch (IllegalStateException exception) {

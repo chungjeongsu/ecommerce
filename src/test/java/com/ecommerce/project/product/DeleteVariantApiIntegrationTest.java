@@ -42,7 +42,7 @@ class DeleteVariantApiIntegrationTest {
                 User.of("판매자", "delete-variant@example.com", PASSWORD_HASH, UserRole.SELLER));
         Product product = Product.of(seller.getId(), "노트북 거치대", null);
         var variant = product.addVariant(10000, List.of());
-        product.activateVariant(variant);
+
         productRepository.saveAndFlush(product);
         Inventory inventory = inventoryRepository.saveAndFlush(Inventory.of(variant.getId(), 5));
 
@@ -51,8 +51,8 @@ class DeleteVariantApiIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"sellerId\":%d}".formatted(seller.getId())))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("STOPPED"));
-        assertEquals(VariantStatus.STOPPED, productRepository.findById(product.getId())
+                .andExpect(jsonPath("$.status").value("DELETED"));
+        assertEquals(VariantStatus.DELETED, productRepository.findById(product.getId())
                 .orElseThrow().getVariants().getFirst().getStatus());
         assertEquals(InventoryStatus.CLOSED, inventoryRepository.findById(inventory.getId())
                 .orElseThrow().getStatus());

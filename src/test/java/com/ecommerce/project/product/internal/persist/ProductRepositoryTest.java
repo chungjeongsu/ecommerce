@@ -81,7 +81,7 @@ class ProductRepositoryTest {
         assertNotNull(savedProduct.getId());
         assertEquals(savedProduct.getId(), foundProduct.getId());
         assertEquals(1L, foundProduct.getSellerId());
-        assertEquals(ProductStatus.STOPPED, foundProduct.getStatus());
+        assertEquals(ProductStatus.ACTIVE, foundProduct.getStatus());
     }
 
     @Test
@@ -190,5 +190,31 @@ class ProductRepositoryTest {
 
         // then
         assertFalse(duplicated);
+    }
+    @Test
+    @DisplayName("삭제 상품과 Variant도 조회와 잠금 및 복구를 위해 저장소에서 숨기지 않는다")
+    void includesDeletedRows() {
+        // given
+        Product product = Product.of(7L, "삭제조회상품", null);
+        var variant = product.addVariant(100, List.of());
+        product.deleteVariant(variant);
+        product.delete();
+        productRepository.saveAndFlush(product);
+        Long productId = product.getId();
+        Long variantId = variant.getId();
+        entityManager.clear();
+        // when
+        var loaded = productRepository.findByVariantIdForChange(variantId).orElseThrow();
+        // then
+        assertEquals(productId, loaded.getId());
+        assertEquals(ProductStatus.DELETED, loaded.getStatus());
+        assertEquals(com.ecommerce.project.product.internal.domain.VariantStatus.DELETED,
+                loaded.getVariants().getFirst().getStatus());
+        assertTrue(productRepository.findBySellerIdAndName(7L, "삭제조회상품").isPresent());
+        loaded.restore();
+        loaded.restoreVariant(loaded.getVariants().getFirst());
+        productRepository.flush();
+        entityManager.clear();
+        assertEquals(ProductStatus.ACTIVE, productRepository.findById(productId).orElseThrow().getStatus());
     }
 }

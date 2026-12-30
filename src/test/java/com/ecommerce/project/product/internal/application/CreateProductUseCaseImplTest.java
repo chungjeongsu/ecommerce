@@ -64,7 +64,7 @@ class CreateProductUseCaseImplTest {
         verify(productRepository).save(any(Product.class));
         assertEquals(1L, result.sellerId());
         assertEquals("노트북 거치대", result.name());
-        assertEquals(ProductStatus.STOPPED, result.status());
+        assertEquals(ProductStatus.ACTIVE, result.status());
     }
 
     @Test

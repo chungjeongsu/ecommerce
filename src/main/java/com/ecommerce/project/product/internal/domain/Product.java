@@ -1,5 +1,7 @@
 package com.ecommerce.project.product.internal.domain;
 
+import com.ecommerce.project.global.exception.BusinessException;
+import com.ecommerce.project.product.internal.exception.ProductErrorCode;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -52,10 +54,11 @@ public class Product {
         this.sellerId = sellerId;
         this.name = validateName(name);
         this.description = validateDescription(description);
-        this.status = ProductStatus.STOPPED;
+        this.status = ProductStatus.ACTIVE;
     }
 
     public Option addOption(final String name, final String... optionValueNames) {
+        ensureActive();
         ensureOptionValueNamesExist(optionValueNames);
         ensureOptionCanBeAdded();
         ensureOptionNameNotDuplicated(name);
@@ -68,11 +71,13 @@ public class Product {
     }
 
     public OptionValue addOptionValue(final Option option, final String name) {
+        ensureActive();
         ensureOptionBelongsToProduct(option);
         return option.addValue(name);
     }
 
     public void removeOption(final Option option) {
+        ensureActive();
         ensureOptionBelongsToProduct(option);
         if (!variants.isEmpty()) {
             throw new IllegalStateException("Variant가 있는 Product에서는 Option을 삭제할 수 없습니다.");
@@ -81,6 +86,7 @@ public class Product {
     }
 
     public void removeOptionValue(final OptionValue value) {
+        ensureActive();
         Option option = value == null ? null : value.getOption();
         ensureOptionBelongsToProduct(option);
         if (!option.getOptionValues().contains(value)) {
@@ -93,6 +99,7 @@ public class Product {
     }
 
     public Variant addVariant(final int price, final List<OptionValue> optionValues) {
+        ensureActive();
         ensureVariantOptionValuesValid(optionValues);
         ensureVariantOptionCombinationNotDuplicated(optionValues);
         Variant variant = Variant.of(this, price, optionValues);
@@ -102,7 +109,7 @@ public class Product {
 
     public boolean isOrderableVariant(final Variant variant) {
         ensureVariantBelongsToProduct(variant);
-        return status == ProductStatus.ON_SALE && variant.isActive();
+        return status == ProductStatus.ACTIVE && variant.isActive();
     }
 
     public List<OptionValue> findOptionValues(final List<Long> optionValueIds) {
@@ -116,20 +123,44 @@ public class Product {
         return optionValues;
     }
 
+    public void delete() {
+        ensureActive();
+        status = ProductStatus.DELETED;
+    }
+
+    public void restore() {
+        if (status != ProductStatus.DELETED) {
+            throw new IllegalStateException("삭제된 상품만 복구할 수 있습니다.");
+        }
+        validateName(name);
+        validateDescription(description);
+        for (Variant variant : variants) {
+            ensureVariantOptionValuesValid(variant.getOptionValues());
+            if (variant.getPrice() < 0) {
+                throw new IllegalArgumentException("가격은 0 이상이어야 합니다.");
+            }
+        }
+        status = ProductStatus.ACTIVE;
+    }
+
     public void changeStatus(final ProductStatus status) {
-        ensureStatusChangeAllowed(status);
-        this.status = status;
+        if (status == null) throw new IllegalArgumentException("상품 상태는 필수입니다.");
+        if (status == ProductStatus.DELETED) delete();
+        else restore();
     }
 
     public void changeName(final String name) {
+        ensureActive();
         this.name = validateName(name);
     }
 
     public void changeDescription(final String description) {
+        ensureActive();
         this.description = validateDescription(description);
     }
 
     public void changeInformation(final String name, final String description) {
+        ensureActive();
         String validatedName = validateName(name);
         String validatedDescription = validateDescription(description);
         this.name = validatedName;
@@ -137,12 +168,14 @@ public class Product {
     }
 
     public void changeOptionName(final Option option, final String name) {
+        ensureActive();
         ensureOptionBelongsToProduct(option);
         ensureOptionNameNotDuplicated(option, name);
         option.changeName(name);
     }
 
     public void changeOptionValueName(final OptionValue optionValue, final String name) {
+        ensureActive();
         Option option = optionValue == null ? null : optionValue.getOption();
         ensureOptionBelongsToProduct(option);
         if (!option.getOptionValues().contains(optionValue)) {
@@ -155,17 +188,21 @@ public class Product {
         optionValue.changeName(name);
     }
 
-    public void activateVariant(final Variant variant) {
+    public void restoreVariant(final Variant variant) {
         ensureVariantBelongsToProduct(variant);
-        variant.activate();
+        ensureActive();
+        ensureVariantOptionValuesValid(variant.getOptionValues());
+        variant.restore();
     }
 
-    public void stopVariant(final Variant variant) {
+    public void deleteVariant(final Variant variant) {
         ensureVariantBelongsToProduct(variant);
-        variant.stop();
+        ensureActive();
+        variant.delete();
     }
 
     public void changeVariantPrice(final Variant variant, final int price) {
+        ensureActive();
         ensureVariantBelongsToProduct(variant);
         variant.changePrice(price);
     }
@@ -271,18 +308,10 @@ public class Product {
         }
     }
 
-    private void ensureStatusChangeAllowed(final ProductStatus status) {
-        if (status == null) {
-            throw new IllegalArgumentException("상품 상태는 필수입니다.");
-        }
-        if (status == ProductStatus.ON_SALE && variants.stream().noneMatch(Variant::isActive)) {
-            throw new IllegalStateException("판매 가능한 Variant가 있어야 상품을 판매할 수 있습니다.");
-        }
-        if (status == ProductStatus.ON_SALE && options.stream().anyMatch(option -> option.getOptionValues().isEmpty())) {
-            throw new IllegalStateException("모든 Product 옵션은 하나 이상의 옵션값을 가져야 합니다.");
-        }
-        if (status == this.status) {
-            throw new IllegalStateException("Product 상태는 ON_SALE과 STOPPED 사이에서만 전환할 수 있습니다.");
+    private void ensureActive() {
+        if (status == ProductStatus.DELETED) {
+            throw new BusinessException(
+                    ProductErrorCode.PRODUCT_DELETED);
         }
     }
 

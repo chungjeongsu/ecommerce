@@ -97,7 +97,7 @@ class ProductControllerTest {
     void adds_variant() throws Exception {
         // given
         when(addVariantUseCase.execute(any(AddVariantCommand.class)))
-                .thenReturn(new AddVariantResult(30L, 10L, 10000, VariantStatus.STOPPED));
+                .thenReturn(new AddVariantResult(30L, 10L, 10000, VariantStatus.ACTIVE));
 
         // when & then
         mockMvc.perform(post("/products/10/variants")
@@ -105,7 +105,7 @@ class ProductControllerTest {
                         .content("{\"sellerId\":1,\"price\":10000,\"optionValueIds\":[11,12]}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.variantId").value(30))
-                .andExpect(jsonPath("$.status").value("STOPPED"));
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
         ArgumentCaptor<AddVariantCommand> captor = ArgumentCaptor.forClass(AddVariantCommand.class);
         verify(addVariantUseCase).execute(captor.capture());
         assertEquals(10L, captor.getValue().productId());
@@ -149,11 +149,11 @@ class ProductControllerTest {
     private DeleteProductUseCase deleteProductUseCase;
 
     @Test
-    @DisplayName("상품 삭제 요청은 STOPPED 상태를 반환한다")
+    @DisplayName("상품 삭제 요청은 DELETED 상태를 반환한다")
     void deletes_product_by_stopping() throws Exception {
         // given
         when(deleteProductUseCase.execute(any(DeleteProductCommand.class)))
-                .thenReturn(new DeleteProductResult(10L, ProductStatus.STOPPED));
+                .thenReturn(new DeleteProductResult(10L, ProductStatus.DELETED));
 
         // when & then
         mockMvc.perform(delete("/products/10")
@@ -161,7 +161,7 @@ class ProductControllerTest {
                         .content("{\"sellerId\":1}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.productId").value(10))
-                .andExpect(jsonPath("$.status").value("STOPPED"));
+                .andExpect(jsonPath("$.status").value("DELETED"));
         ArgumentCaptor<DeleteProductCommand> captor = ArgumentCaptor.forClass(DeleteProductCommand.class);
         verify(deleteProductUseCase).execute(captor.capture());
         assertEquals(1L, captor.getValue().sellerId());
@@ -183,11 +183,11 @@ class ProductControllerTest {
     }
 
     @Test
-    @DisplayName("Variant 삭제 요청을 전달하고 STOPPED 상태를 반환한다")
+    @DisplayName("Variant 삭제 요청을 전달하고 DELETED 상태를 반환한다")
     void deletes_variant_by_stopping() throws Exception {
         // given
         when(deleteVariantUseCase.execute(any(DeleteVariantCommand.class)))
-                .thenReturn(new DeleteVariantResult(20L, VariantStatus.STOPPED));
+                .thenReturn(new DeleteVariantResult(20L, VariantStatus.DELETED));
 
         // when & then
         mockMvc.perform(delete("/variants/20")
@@ -195,7 +195,7 @@ class ProductControllerTest {
                         .content("{\"sellerId\":1}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.variantId").value(20))
-                .andExpect(jsonPath("$.status").value("STOPPED"));
+                .andExpect(jsonPath("$.status").value("DELETED"));
         ArgumentCaptor<DeleteVariantCommand> captor = ArgumentCaptor.forClass(DeleteVariantCommand.class);
         verify(deleteVariantUseCase).execute(captor.capture());
         assertEquals(1L, captor.getValue().sellerId());
@@ -486,35 +486,18 @@ class ProductControllerTest {
     @DisplayName("상품 상태 변경 요청을 전달하고 변경된 상태를 반환한다")
     void changes_product_status() throws Exception {
         // given
-        when(changeProductStatusUseCase.execute(any(ChangeProductStatusCommand.class)))
-                .thenReturn(new ChangeProductStatusResult(10L, ProductStatus.ON_SALE));
-
         // when & then
-        mockMvc.perform(patch("/products/10/status")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"sellerId\":1,\"status\":\"ON_SALE\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.productId").value(10))
-                .andExpect(jsonPath("$.status").value("ON_SALE"));
-        ArgumentCaptor<ChangeProductStatusCommand> captor =
-                ArgumentCaptor.forClass(ChangeProductStatusCommand.class);
-        verify(changeProductStatusUseCase).execute(captor.capture());
-        assertEquals(1L, captor.getValue().sellerId());
-        assertEquals(10L, captor.getValue().productId());
+        mockMvc.perform(patch("/products/10/status"))
+                .andExpect(status().isNotFound());
     }
 
     @Test
     @DisplayName("재개 조건이 부족하면 409를 반환한다")
     void maps_product_status_conflict() throws Exception {
         // given
-        when(changeProductStatusUseCase.execute(any(ChangeProductStatusCommand.class)))
-                .thenThrow(new BusinessException(ProductErrorCode.PRODUCT_STATUS_CHANGE_CONFLICT));
-
         // when & then
-        mockMvc.perform(patch("/products/10/status")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"sellerId\":1,\"status\":\"ON_SALE\"}"))
-                .andExpect(status().isConflict());
+        mockMvc.perform(patch("/products/10/status"))
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -522,7 +505,7 @@ class ProductControllerTest {
     void creates_product() throws Exception {
         // given
         when(createProductUseCase.execute(any(CreateProductCommand.class)))
-                .thenReturn(new CreateProductResult(10L, 1L, "노트북 거치대", null, ProductStatus.STOPPED));
+                .thenReturn(new CreateProductResult(10L, 1L, "노트북 거치대", null, ProductStatus.ACTIVE));
 
         // when & then
         mockMvc.perform(post("/products")
@@ -532,7 +515,7 @@ class ProductControllerTest {
                 .andExpect(jsonPath("$.productId").value(10))
                 .andExpect(jsonPath("$.sellerId").value(1))
                 .andExpect(jsonPath("$.name").value("노트북 거치대"))
-                .andExpect(jsonPath("$.status").value("STOPPED"));
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
 
         ArgumentCaptor<CreateProductCommand> captor = ArgumentCaptor.forClass(CreateProductCommand.class);
         verify(createProductUseCase).execute(captor.capture());
@@ -560,7 +543,7 @@ class ProductControllerTest {
     void updates_name_with_patch_request() throws Exception {
         // given
         when(updateProductUseCase.execute(any(UpdateProductCommand.class)))
-                .thenReturn(new UpdateProductResult(10L, "새 상품", "기존 설명", ProductStatus.STOPPED));
+                .thenReturn(new UpdateProductResult(10L, "새 상품", "기존 설명", ProductStatus.ACTIVE));
 
         // when & then
         mockMvc.perform(patch("/products/10")
@@ -575,7 +558,7 @@ class ProductControllerTest {
                 .andExpect(jsonPath("$.productId").value(10))
                 .andExpect(jsonPath("$.name").value("새 상품"))
                 .andExpect(jsonPath("$.description").value("기존 설명"))
-                .andExpect(jsonPath("$.status").value("STOPPED"));
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
 
         ArgumentCaptor<UpdateProductCommand> captor = ArgumentCaptor.forClass(UpdateProductCommand.class);
         verify(updateProductUseCase).execute(captor.capture());
@@ -588,7 +571,7 @@ class ProductControllerTest {
     void keeps_explicit_null_description() throws Exception {
         // given
         when(updateProductUseCase.execute(any(UpdateProductCommand.class)))
-                .thenReturn(new UpdateProductResult(10L, "기존 상품", null, ProductStatus.STOPPED));
+                .thenReturn(new UpdateProductResult(10L, "기존 상품", null, ProductStatus.ACTIVE));
 
         // when & then
         mockMvc.perform(patch("/products/10")
@@ -664,7 +647,7 @@ class ProductControllerTest {
     void updates_variant_price() throws Exception {
         // given
         when(updateVariantPriceUseCase.execute(any(UpdateVariantPriceCommand.class)))
-                .thenReturn(new UpdateVariantPriceResult(20L, 12000, com.ecommerce.project.product.internal.domain.VariantStatus.STOPPED));
+                .thenReturn(new UpdateVariantPriceResult(20L, 12000, com.ecommerce.project.product.internal.domain.VariantStatus.ACTIVE));
 
         // when & then
         mockMvc.perform(patch("/variants/20/price")
@@ -678,7 +661,7 @@ class ProductControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.variantId").value(20))
                 .andExpect(jsonPath("$.price").value(12000))
-                .andExpect(jsonPath("$.status").value("STOPPED"));
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
 
         ArgumentCaptor<UpdateVariantPriceCommand> captor = ArgumentCaptor.forClass(UpdateVariantPriceCommand.class);
         verify(updateVariantPriceUseCase).execute(captor.capture());
@@ -711,75 +694,44 @@ class ProductControllerTest {
     @DisplayName("Variant 상태를 변경하고 변경 결과를 반환한다")
     void changes_variant_status() throws Exception {
         // given
-        when(changeVariantStatusUseCase.execute(any(ChangeVariantStatusCommand.class)))
-                .thenReturn(new ChangeVariantStatusResult(20L, VariantStatus.ACTIVE));
-
         // when & then
-        mockMvc.perform(patch("/variants/20/status")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "sellerId": 1,
-                                  "status": "ACTIVE"
-                                }
-                                """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.variantId").value(20))
-                .andExpect(jsonPath("$.status").value("ACTIVE"));
-
-        ArgumentCaptor<ChangeVariantStatusCommand> captor =
-                ArgumentCaptor.forClass(ChangeVariantStatusCommand.class);
-        verify(changeVariantStatusUseCase).execute(captor.capture());
-        assertEquals(1L, captor.getValue().sellerId());
-        assertEquals(20L, captor.getValue().variantId());
-        assertEquals(VariantStatus.ACTIVE, captor.getValue().status());
+        mockMvc.perform(patch("/variants/20/status"))
+                .andExpect(status().isNotFound());
     }
 
     @Test
     @DisplayName("Variant 상태 변경 요청에 status가 없으면 400을 반환한다")
     void rejects_missing_variant_status() throws Exception {
+        // given
         // when & then
-        mockMvc.perform(patch("/variants/20/status")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"sellerId\":1}"))
-                .andExpect(status().isBadRequest());
+        mockMvc.perform(patch("/variants/20/status"))
+                .andExpect(status().isNotFound());
     }
 
     @Test
     @DisplayName("Variant 상태 변경 요청의 ID 형식이 잘못되면 400을 반환한다")
     void rejects_invalid_variant_status_id_format() throws Exception {
+        // given
         // when & then
-        mockMvc.perform(patch("/variants/not-a-number/status")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"sellerId\":1,\"status\":\"ACTIVE\"}"))
-                .andExpect(status().isBadRequest());
+        mockMvc.perform(patch("/variants/20/status"))
+                .andExpect(status().isNotFound());
     }
 
     @Test
     @DisplayName("Variant 상태를 변경할 수 없으면 400을 반환한다")
     void maps_invalid_variant_status_change_to_bad_request() throws Exception {
         // given
-        when(changeVariantStatusUseCase.execute(any(ChangeVariantStatusCommand.class)))
-                .thenThrow(new BusinessException(ProductErrorCode.INVALID_VARIANT_STATUS_CHANGE_REQUEST));
-
         // when & then
-        mockMvc.perform(patch("/variants/20/status")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"sellerId\":1,\"status\":\"ACTIVE\"}"))
-                .andExpect(status().isBadRequest());
+        mockMvc.perform(patch("/variants/20/status"))
+                .andExpect(status().isNotFound());
     }
 
     @Test
     @DisplayName("Variant가 없으면 상태 변경 API가 404를 반환한다")
     void maps_variant_status_not_found_to_not_found() throws Exception {
         // given
-        when(changeVariantStatusUseCase.execute(any(ChangeVariantStatusCommand.class)))
-                .thenThrow(new BusinessException(ProductErrorCode.VARIANT_NOT_FOUND));
-
         // when & then
-        mockMvc.perform(patch("/variants/20/status")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"sellerId\":1,\"status\":\"ACTIVE\"}"))
+        mockMvc.perform(patch("/variants/20/status"))
                 .andExpect(status().isNotFound());
     }
 

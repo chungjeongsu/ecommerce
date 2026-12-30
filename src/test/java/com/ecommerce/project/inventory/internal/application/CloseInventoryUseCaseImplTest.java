@@ -35,7 +35,7 @@ class CloseInventoryUseCaseImplTest {
         Inventory inventory = Inventory.of(2L, 10);
         var reservation = inventory.reserve(3L, 4L, 2);
         when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
-        when(variantApi.execute(new GetInventoryVariantReq(2L))).thenReturn(new GetInventoryVariantRes(1L, true, true));
+        when(variantApi.execute(new GetInventoryVariantReq(2L))).thenReturn(new GetInventoryVariantRes(10L, 1L, false, false));
         when(repository.findByVariantIdForUpdate(2L)).thenReturn(Optional.of(inventory));
         when(repository.saveAndFlush(inventory)).thenReturn(inventory);
         // when
@@ -52,7 +52,7 @@ class CloseInventoryUseCaseImplTest {
         // given
         Inventory inventory = Inventory.of(2L, 10);
         when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
-        when(variantApi.execute(new GetInventoryVariantReq(2L))).thenReturn(new GetInventoryVariantRes(1L, true, true));
+        when(variantApi.execute(new GetInventoryVariantReq(2L))).thenReturn(new GetInventoryVariantRes(10L, 1L, false, false));
         when(repository.findByVariantIdForUpdate(2L)).thenReturn(Optional.of(inventory));
         when(repository.saveAndFlush(inventory)).thenReturn(inventory);
         // when

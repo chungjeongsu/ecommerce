@@ -38,8 +38,7 @@ class DeleteProductApiIntegrationTest {
                 User.of("판매자", "delete-product@example.com", PASSWORD_HASH, UserRole.SELLER));
         Product product = Product.of(seller.getId(), "노트북 거치대", null);
         var variant = product.addVariant(10000, List.of());
-        product.activateVariant(variant);
-        product.changeStatus(ProductStatus.ON_SALE);
+
         Product saved = productRepository.saveAndFlush(product);
 
         // when & then
@@ -47,9 +46,9 @@ class DeleteProductApiIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"sellerId\":%d}".formatted(seller.getId())))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("STOPPED"));
+                .andExpect(jsonPath("$.status").value("DELETED"));
         Product found = productRepository.findForChange(saved.getId()).orElseThrow();
-        assertEquals(ProductStatus.STOPPED, found.getStatus());
+        assertEquals(ProductStatus.DELETED, found.getStatus());
         assertEquals(1, found.getVariants().size());
     }
 }

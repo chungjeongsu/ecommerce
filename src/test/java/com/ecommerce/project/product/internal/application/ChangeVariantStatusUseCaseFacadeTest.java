@@ -48,17 +48,17 @@ class ChangeVariantStatusUseCaseFacadeTest {
         Product product = Product.of(1L, "노트북 거치대", null);
         Variant variant = product.addVariant(10000, List.of());
         ReflectionTestUtils.setField(variant, "id", 20L);
-        product.activateVariant(variant);
+
         when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findByVariantIdForChange(20L)).thenReturn(Optional.of(product));
         when(inventoryApi.execute(new StartClosingInventoryReq(20L))).thenReturn(new StartClosingInventoryRes(true));
         when(productRepository.saveAndFlush(product)).thenReturn(product);
 
         // when
-        var result = facade.execute(new ChangeVariantStatusCommand(1L, 20L, VariantStatus.STOPPED));
+        var result = facade.execute(new ChangeVariantStatusCommand(1L, 20L, VariantStatus.DELETED));
 
         // then
-        assertEquals(VariantStatus.STOPPED, result.status());
+        assertEquals(VariantStatus.DELETED, result.status());
         verify(inventoryApi).execute(new StartClosingInventoryReq(20L));
         verify(productRepository).saveAndFlush(product);
     }
@@ -70,7 +70,7 @@ class ChangeVariantStatusUseCaseFacadeTest {
         Product product = Product.of(1L, "노트북 거치대", null);
         Variant variant = product.addVariant(10000, List.of());
         ReflectionTestUtils.setField(variant, "id", 20L);
-        product.activateVariant(variant);
+
         when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findByVariantIdForChange(20L)).thenReturn(Optional.of(product));
         when(inventoryApi.execute(new StartClosingInventoryReq(20L)))
@@ -78,7 +78,7 @@ class ChangeVariantStatusUseCaseFacadeTest {
 
         // when & then
         assertThrows(BusinessException.class,
-                () -> facade.execute(new ChangeVariantStatusCommand(1L, 20L, VariantStatus.STOPPED)));
+                () -> facade.execute(new ChangeVariantStatusCommand(1L, 20L, VariantStatus.DELETED)));
         assertEquals(VariantStatus.ACTIVE, variant.getStatus());
         verify(productRepository, never()).saveAndFlush(any());
     }

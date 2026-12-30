@@ -129,6 +129,10 @@ class ReserveInventoryApiIntegrationTest {
     void rejects_variant_from_product_that_is_not_on_sale() {
         // given
         Long variantId = createStoppedVariantWithInventory(5);
+        new org.springframework.transaction.support.TransactionTemplate(transactionManager).executeWithoutResult(tx -> {
+            var product = productRepository.findByVariantIdForChange(variantId).orElseThrow();
+            product.delete();
+        });
 
         // when & then
         BusinessException error = assertThrows(BusinessException.class, () -> api.execute(new ReserveInventoryReq(
@@ -236,8 +240,7 @@ class ReserveInventoryApiIntegrationTest {
         return new TransactionTemplate(transactionManager).execute(status -> {
             Product product = Product.of(1L, uniqueName(), null);
             var variant = product.addVariant(10000, List.of());
-            product.activateVariant(variant);
-            product.changeStatus(ProductStatus.ON_SALE);
+
             productRepository.saveAndFlush(product);
             inventoryRepository.saveAndFlush(Inventory.of(variant.getId(), totalQuantity));
             return variant.getId();

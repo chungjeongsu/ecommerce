@@ -94,7 +94,7 @@ class RecoverPaymentIntegrationTest {
         if (status == PgPaymentRes.Status.SUCCESS || status == PgPaymentRes.Status.FINAL_FAILURE || status == PgPaymentRes.Status.EXPIRED) verify(pg, never()).approve(any());
     }
 
-    @Test @DisplayName("일반 승인과 중첩 복구가 동시에 실행되어도 재고는 한 번만 차감된다")
+    @Test @DisplayName("일반 승인과 중첩 복구가 동시에 실행되어도 재고 예약은 한 번만 확정되고 총량은 보존된다")
     void concurrentRecoveryAndApproval() throws Exception {
         // given
         var called = new CountDownLatch(1);
@@ -119,7 +119,9 @@ class RecoverPaymentIntegrationTest {
             complete.countDown();
             assertThat(ordinary.get(10,TimeUnit.SECONDS).status().name()).isEqualTo("DONE");
             // then
-            assertThat(jdbc.queryForList("SELECT total_quantity FROM inventory WHERE variant_id IN (SELECT variant_id FROM order_item WHERE order_id=?)",Integer.class,order)).containsExactly(9,9);
+            assertThat(jdbc.queryForList("SELECT total_quantity FROM inventory WHERE variant_id IN (SELECT variant_id FROM order_item WHERE order_id=?)",Integer.class,order)).containsExactly(10, 10);
+            assertThat(jdbc.queryForList("SELECT i.total_quantity - (SELECT COALESCE(SUM(r.quantity), 0) FROM inventory_reservation r WHERE r.inventory_id=i.inventory_id AND r.inventory_reservation_status IN ('RESERVED','CONFIRMED')) FROM inventory i WHERE i.variant_id IN (SELECT variant_id FROM order_item WHERE order_id=?)", Integer.class, order)).containsExactly(9, 9);
+            assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?", String.class, order)).containsExactly("CONFIRMED", "CONFIRMED");
         } finally { complete.countDown(); executor.shutdownNow(); }
     }
 
@@ -169,7 +171,9 @@ class RecoverPaymentIntegrationTest {
             assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?",
                     String.class, order)).containsExactly("CONFIRMED", "CONFIRMED");
             assertThat(jdbc.queryForList("SELECT total_quantity FROM inventory WHERE variant_id IN "
-                    + "(SELECT variant_id FROM order_item WHERE order_id=?)", Integer.class, order)).containsExactly(9, 9);
+                    + "(SELECT variant_id FROM order_item WHERE order_id=?)", Integer.class, order)).containsExactly(10, 10);
+            assertThat(jdbc.queryForList("SELECT i.total_quantity - (SELECT COALESCE(SUM(r.quantity), 0) FROM inventory_reservation r WHERE r.inventory_id=i.inventory_id AND r.inventory_reservation_status IN ('RESERVED','CONFIRMED')) FROM inventory i WHERE i.variant_id IN (SELECT variant_id FROM order_item WHERE order_id=?)", Integer.class, order)).containsExactly(9, 9);
+            assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?", String.class, order)).containsExactly("CONFIRMED", "CONFIRMED");
         } finally {
             respond.countDown();
             executor.shutdownNow();
@@ -212,7 +216,9 @@ class RecoverPaymentIntegrationTest {
             second.get(15,TimeUnit.SECONDS);
             // then
             assertThat(jdbc.queryForObject("SELECT payment_status FROM payment WHERE payment_id=?",String.class,payment)).isEqualTo("DONE");
-            assertThat(jdbc.queryForList("SELECT total_quantity FROM inventory WHERE variant_id IN (SELECT variant_id FROM order_item WHERE order_id=?)",Integer.class,order)).containsExactly(9,9);
+            assertThat(jdbc.queryForList("SELECT total_quantity FROM inventory WHERE variant_id IN (SELECT variant_id FROM order_item WHERE order_id=?)",Integer.class,order)).containsExactly(10, 10);
+            assertThat(jdbc.queryForList("SELECT i.total_quantity - (SELECT COALESCE(SUM(r.quantity), 0) FROM inventory_reservation r WHERE r.inventory_id=i.inventory_id AND r.inventory_reservation_status IN ('RESERVED','CONFIRMED')) FROM inventory i WHERE i.variant_id IN (SELECT variant_id FROM order_item WHERE order_id=?)", Integer.class, order)).containsExactly(9, 9);
+            assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?", String.class, order)).containsExactly("CONFIRMED", "CONFIRMED");
             verify(pg, never()).approve(any());
         } finally { executor.shutdownNow(); }
     }

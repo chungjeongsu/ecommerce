@@ -54,7 +54,7 @@ class UpdateProductApiIntegrationTest {
                 .andExpect(jsonPath("$.productId").value(product.getId()))
                 .andExpect(jsonPath("$.name").value("새 상품"))
                 .andExpect(jsonPath("$.description").value("기존 설명"))
-                .andExpect(jsonPath("$.status").value("STOPPED"));
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
     }
 
     @Test

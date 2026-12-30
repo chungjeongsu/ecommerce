@@ -204,7 +204,7 @@ class ConfirmInventoryReservationApiIntegrationTest {
             repository.saveAndFlush(inventory);
         });
         when(authorizeSellerApi.execute(any())).thenReturn(new AuthorizeSellerRes(true));
-        when(inventoryVariantApi.execute(any())).thenReturn(new GetInventoryVariantRes(1L, true, true));
+        when(inventoryVariantApi.execute(any())).thenReturn(new GetInventoryVariantRes(10L, 1L, false, false));
         CountDownLatch confirmed = new CountDownLatch(1);
         CountDownLatch commit = new CountDownLatch(1);
         try (var executor = Executors.newFixedThreadPool(2)) {

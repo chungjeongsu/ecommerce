@@ -181,7 +181,7 @@ class ApprovePaymentIntegrationTest {
             verify(pg,times(1)).approve(any());
         } finally { finish.countDown(); executor.shutdown(); }
     }
-    @Test @DisplayName("동일 PG 결과의 동시 반영은 재고를 한 번만 차감한다")
+    @Test @DisplayName("동일 PG 결과의 동시 반영은 재고 예약을 한 번만 확정하고 총량을 보존한다")
     void duplicateResults() throws Exception {
         // given
         var p=impl.startApproval(new ApprovePaymentCommand(payment,buyer,key)).processing();
@@ -195,7 +195,9 @@ class ApprovePaymentIntegrationTest {
             // then
             assertThat(first.get(10,TimeUnit.SECONDS).status().name()).isEqualTo("DONE");
             assertThat(second.get(10,TimeUnit.SECONDS).status().name()).isEqualTo("DONE");
-            assertThat(jdbc.queryForList("SELECT total_quantity FROM inventory WHERE variant_id IN (SELECT variant_id FROM order_item WHERE order_id=?)",Integer.class,order)).containsExactly(9,9);
+            assertThat(jdbc.queryForList("SELECT total_quantity FROM inventory WHERE variant_id IN (SELECT variant_id FROM order_item WHERE order_id=?)",Integer.class,order)).containsExactly(10, 10);
+            assertThat(jdbc.queryForList("SELECT i.total_quantity - (SELECT COALESCE(SUM(r.quantity), 0) FROM inventory_reservation r WHERE r.inventory_id=i.inventory_id AND r.inventory_reservation_status IN ('RESERVED','CONFIRMED')) FROM inventory i WHERE i.variant_id IN (SELECT variant_id FROM order_item WHERE order_id=?)", Integer.class, order)).containsExactly(9, 9);
+            assertThat(jdbc.queryForList("SELECT inventory_reservation_status FROM inventory_reservation WHERE order_id=?", String.class, order)).containsExactly("CONFIRMED", "CONFIRMED");
         } finally { executor.shutdown(); }
     }
     @Autowired com.ecommerce.project.payment.internal.persist.PaymentRepository repository;

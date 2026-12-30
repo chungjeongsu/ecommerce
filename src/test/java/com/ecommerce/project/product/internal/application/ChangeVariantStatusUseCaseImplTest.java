@@ -59,7 +59,7 @@ class ChangeVariantStatusUseCaseImplTest {
         ChangeVariantStatusResult result = useCase.execute(command);
 
         // then
-        verify(product).activateVariant(variant);
+        verify(product).restoreVariant(variant);
         verify(productRepository).saveAndFlush(product);
         assertEquals(10L, result.variantId());
         assertEquals(VariantStatus.ACTIVE, result.status());
@@ -69,18 +69,18 @@ class ChangeVariantStatusUseCaseImplTest {
     @DisplayName("ACTIVE Variant를 STOPPED로 변경하고 저장한다")
     void stops_variant() {
         // given
-        ChangeVariantStatusCommand command = new ChangeVariantStatusCommand(1L, 10L, VariantStatus.STOPPED);
+        ChangeVariantStatusCommand command = new ChangeVariantStatusCommand(1L, 10L, VariantStatus.DELETED);
         givenAuthorizedSeller();
         givenVariantBelongsToProduct(1L, 10L);
-        when(variant.getStatus()).thenReturn(VariantStatus.STOPPED);
+        when(variant.getStatus()).thenReturn(VariantStatus.DELETED);
 
         // when
         ChangeVariantStatusResult result = useCase.execute(command);
 
         // then
-        verify(product).stopVariant(variant);
+        verify(product).deleteVariant(variant);
         verify(productRepository).saveAndFlush(product);
-        assertEquals(VariantStatus.STOPPED, result.status());
+        assertEquals(VariantStatus.DELETED, result.status());
     }
 
     @Test
@@ -135,7 +135,7 @@ class ChangeVariantStatusUseCaseImplTest {
 
         // when & then
         assertProductError(ProductErrorCode.PRODUCT_OWNER_MISMATCH, () -> useCase.execute(command));
-        verify(product, never()).activateVariant(any());
+        verify(product, never()).restoreVariant(any());
         verify(productRepository, never()).saveAndFlush(any());
     }
 
@@ -169,7 +169,7 @@ class ChangeVariantStatusUseCaseImplTest {
         ChangeVariantStatusCommand command = new ChangeVariantStatusCommand(1L, 10L, VariantStatus.ACTIVE);
         givenAuthorizedSeller();
         givenVariantBelongsToProduct(1L, 10L);
-        doThrow(new IllegalStateException()).when(product).activateVariant(variant);
+        doThrow(new IllegalStateException()).when(product).restoreVariant(variant);
 
         // when & then
         assertProductError(

@@ -12,6 +12,8 @@ import com.ecommerce.project.global.exception.BusinessException;
 import com.ecommerce.project.product.internal.application.command.UpdateVariantPriceCommand;
 import com.ecommerce.project.product.internal.application.result.UpdateVariantPriceResult;
 import com.ecommerce.project.product.internal.domain.Product;
+import com.ecommerce.project.product.internal.domain.ProductStatus;
+import org.springframework.test.util.ReflectionTestUtils;
 import com.ecommerce.project.product.internal.domain.Variant;
 import com.ecommerce.project.product.internal.domain.VariantStatus;
 import com.ecommerce.project.product.internal.exception.ProductErrorCode;
@@ -57,7 +59,7 @@ class UpdateVariantPriceUseCaseImplTest {
         when(product.getVariants()).thenReturn(List.of(variant));
         when(variant.getId()).thenReturn(10L);
         when(variant.getPrice()).thenReturn(12000);
-        when(variant.getStatus()).thenReturn(VariantStatus.STOPPED);
+        when(variant.getStatus()).thenReturn(VariantStatus.ACTIVE);
 
         // when
         UpdateVariantPriceResult result = useCase.execute(command);
@@ -67,7 +69,7 @@ class UpdateVariantPriceUseCaseImplTest {
         verify(productRepository).saveAndFlush(product);
         assertEquals(10L, result.variantId());
         assertEquals(12000, result.price());
-        assertEquals(VariantStatus.STOPPED, result.status());
+        assertEquals(VariantStatus.ACTIVE, result.status());
     }
 
     @Test
@@ -141,6 +143,54 @@ class UpdateVariantPriceUseCaseImplTest {
                 () -> useCase.execute(new UpdateVariantPriceCommand(1L, 10L, null))
         );
         verify(authorizeSellerApi, never()).execute(any(AuthorizeSellerReq.class));
+    }
+
+    @Test
+    @DisplayName("삭제 상품 하위 Variant 가격 변경은 루트 잠금 조회 후 거절하고 정보와 가격을 보존한다")
+    void rejects_deleted_product_without_changes() {
+        // given
+        Product existingProduct = Product.of(1L, "기존 상품", "기존 설명");
+        Variant existingVariant = existingProduct.addVariant(10000, List.of());
+        ReflectionTestUtils.setField(existingVariant, "id", 10L);
+        existingProduct.delete();
+        UpdateVariantPriceCommand command = new UpdateVariantPriceCommand(1L, 10L, 12000);
+        authorizeSeller();
+        when(productRepository.findByVariantIdForChange(10L)).thenReturn(Optional.of(existingProduct));
+
+        // when & then
+        assertProductError(ProductErrorCode.PRODUCT_DELETED, () -> useCase.execute(command));
+        verify(productRepository).findByVariantIdForChange(10L);
+        verify(productRepository, never()).saveAndFlush(any());
+        verify(productRepository, never()).save(any());
+        assertEquals(ProductStatus.DELETED, existingProduct.getStatus());
+        assertEquals("기존 상품", existingProduct.getName());
+        assertEquals("기존 설명", existingProduct.getDescription());
+        assertEquals(VariantStatus.ACTIVE, existingVariant.getStatus());
+        assertEquals(10000, existingVariant.getPrice());
+    }
+
+    @Test
+    @DisplayName("삭제 Variant 가격 변경은 루트 잠금 조회 후 거절하고 정보와 가격을 보존한다")
+    void rejects_deleted_variant_without_changes() {
+        // given
+        Product existingProduct = Product.of(1L, "기존 상품", "기존 설명");
+        Variant existingVariant = existingProduct.addVariant(10000, List.of());
+        ReflectionTestUtils.setField(existingVariant, "id", 10L);
+        existingProduct.deleteVariant(existingVariant);
+        UpdateVariantPriceCommand command = new UpdateVariantPriceCommand(1L, 10L, 12000);
+        authorizeSeller();
+        when(productRepository.findByVariantIdForChange(10L)).thenReturn(Optional.of(existingProduct));
+
+        // when & then
+        assertProductError(ProductErrorCode.VARIANT_DELETED, () -> useCase.execute(command));
+        verify(productRepository).findByVariantIdForChange(10L);
+        verify(productRepository, never()).saveAndFlush(any());
+        verify(productRepository, never()).save(any());
+        assertEquals(ProductStatus.ACTIVE, existingProduct.getStatus());
+        assertEquals("기존 상품", existingProduct.getName());
+        assertEquals("기존 설명", existingProduct.getDescription());
+        assertEquals(VariantStatus.DELETED, existingVariant.getStatus());
+        assertEquals(10000, existingVariant.getPrice());
     }
 
     private void authorizeSeller() {

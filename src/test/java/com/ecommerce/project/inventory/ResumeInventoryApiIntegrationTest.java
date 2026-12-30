@@ -38,11 +38,11 @@ class ResumeInventoryApiIntegrationTest {
             var other = users.saveAndFlush(User.of("other", UUID.randomUUID() + "@example.com", "$2a$10$" + "a".repeat(53), UserRole.SELLER));
             var product = Product.of(seller.getId(), "Item", null);
             var first = product.addVariant(10000, List.of());
-            product.activateVariant(first);
+
             products.saveAndFlush(product);
             var secondProduct = Product.of(seller.getId(), "Other item", null);
             var second = secondProduct.addVariant(20000, List.of());
-            secondProduct.activateVariant(second);
+
             products.saveAndFlush(secondProduct);
             var closed = Inventory.of(first.getId(), 10);
             closed.startClosingAndCloseIfFinished();
@@ -71,7 +71,7 @@ class ResumeInventoryApiIntegrationTest {
             var buyer = users.saveAndFlush(User.of("buyer", UUID.randomUUID() + "@example.com", "$2a$10$" + "a".repeat(53), UserRole.BUYER));
             var product = Product.of(seller.getId(), "Item", null);
             var variant = product.addVariant(10000, List.of());
-            product.activateVariant(variant);
+
             products.saveAndFlush(product);
             var inventory = Inventory.of(variant.getId(), 10);
             inventory.startClosingAndCloseIfFinished();

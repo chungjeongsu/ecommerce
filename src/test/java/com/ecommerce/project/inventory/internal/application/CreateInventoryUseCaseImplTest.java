@@ -41,7 +41,7 @@ class CreateInventoryUseCaseImplTest {
         // given
         when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(getInventoryVariantApi.execute(new GetInventoryVariantReq(2L)))
-                .thenReturn(new GetInventoryVariantRes(1L, true, true));
+                .thenReturn(new GetInventoryVariantRes(10L, 1L, false, false));
         when(inventoryRepository.findByVariantId(2L)).thenReturn(Optional.empty());
         when(inventoryRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -54,20 +54,15 @@ class CreateInventoryUseCaseImplTest {
     }
 
     @Test
-    @DisplayName("중지된 Variant의 재고를 종료 상태로 생성한다")
-    void creates_closed_inventory_for_stopped_variant() {
+    @DisplayName("삭제된 Variant의 재고 생성은 거절한다")
+    void rejects_deleted_variant() {
         // given
         when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(getInventoryVariantApi.execute(new GetInventoryVariantReq(2L)))
-                .thenReturn(new GetInventoryVariantRes(1L, true, false));
+                .thenReturn(new GetInventoryVariantRes(10L, 1L, false, true));
         when(inventoryRepository.findByVariantId(2L)).thenReturn(Optional.empty());
-        when(inventoryRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
-
-        // when
-        var result = useCase.execute(new CreateInventoryCommand(1L, 2L, 0));
-
-        // then
-        assertEquals(InventoryStatus.CLOSED, result.status());
+        // when & then
+        assertThrows(BusinessException.class, () -> useCase.execute(new CreateInventoryCommand(1L, 2L, 0)));
     }
 
     @Test
@@ -76,7 +71,7 @@ class CreateInventoryUseCaseImplTest {
         // given
         when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(getInventoryVariantApi.execute(new GetInventoryVariantReq(2L)))
-                .thenReturn(new GetInventoryVariantRes(1L, true, true));
+                .thenReturn(new GetInventoryVariantRes(10L, 1L, false, false));
         when(inventoryRepository.findByVariantId(2L)).thenReturn(Optional.of(Inventory.of(2L, 3)));
 
         // when & then
@@ -105,7 +100,7 @@ class CreateInventoryUseCaseImplTest {
         // given
         when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(getInventoryVariantApi.execute(new GetInventoryVariantReq(2L)))
-                .thenReturn(new GetInventoryVariantRes(3L, true, true));
+                .thenReturn(new GetInventoryVariantRes(10L, 3L, false, false));
 
         // when & then
         BusinessException error = assertThrows(BusinessException.class,
@@ -120,7 +115,7 @@ class CreateInventoryUseCaseImplTest {
         // given
         when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(getInventoryVariantApi.execute(new GetInventoryVariantReq(2L)))
-                .thenReturn(new GetInventoryVariantRes(1L, true, true));
+                .thenReturn(new GetInventoryVariantRes(10L, 1L, false, false));
         when(inventoryRepository.findByVariantId(2L)).thenReturn(Optional.empty());
         when(inventoryRepository.saveAndFlush(any())).thenThrow(
                 new DataIntegrityViolationException("Duplicate entry for key 'uk_inventory_variant'"));
