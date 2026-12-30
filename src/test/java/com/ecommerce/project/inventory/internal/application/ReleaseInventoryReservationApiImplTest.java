@@ -50,6 +50,7 @@ class ReleaseInventoryReservationApiImplTest {
         // when & then
         assertThatThrownBy(() -> api.execute(new ReleaseInventoryReservationReq(1L)))
                 .isInstanceOf(BusinessException.class);
-        assertThat(inventory.getTotalQuantity()).isEqualTo(7);
+        assertThat(inventory.getTotalQuantity()).isEqualTo(10);
+        assertThat(inventory.getAvailableQuantity()).isEqualTo(7);
     }
 }

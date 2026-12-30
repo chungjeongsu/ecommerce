@@ -18,7 +18,8 @@ public enum InventoryErrorCode implements ErrorCode {
     VARIANT_NOT_ACTIVE(HttpStatus.CONFLICT, "활성 Variant만 재고를 재개할 수 있습니다."),
     RESERVATION_NOT_FOUND(HttpStatus.NOT_FOUND, "주문의 재고 예약을 찾을 수 없습니다."),
     RESERVATION_ALREADY_FINISHED(HttpStatus.CONFLICT, "이미 종료된 재고 예약입니다."),
-    RESERVED_QUANTITY_EXCEEDED(HttpStatus.CONFLICT, "총 재고 수량은 예약 수량보다 적을 수 없습니다.");
+    INVENTORY_QUANTITY_CHANGE_NOT_ALLOWED(HttpStatus.CONFLICT, "마감 중인 재고의 수량은 정정할 수 없습니다."),
+    ALLOCATED_QUANTITY_EXCEEDED(HttpStatus.CONFLICT, "총 재고 수량은 배정 수량보다 적을 수 없습니다.");
 
     private final HttpStatus status;
     private final String message;

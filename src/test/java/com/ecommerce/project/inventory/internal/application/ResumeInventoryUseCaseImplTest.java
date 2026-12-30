@@ -50,7 +50,8 @@ class ResumeInventoryUseCaseImplTest {
         var result = useCase.execute(new ResumeInventoryCommand(1L, 2L));
         // then
         assertEquals(InventoryStatus.ACTIVE, result.status());
-        assertEquals(8, result.totalQuantity());
+        assertEquals(10, result.totalQuantity());
+        assertEquals(8, inventory.getAvailableQuantity());
         assertEquals(2, inventory.getReservations().size());
         assertTrue(inventory.hasReservationForOrder(3L));
         assertTrue(inventory.hasReservationForOrder(5L));

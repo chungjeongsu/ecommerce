@@ -74,6 +74,8 @@ class ReleaseInventoryReservationApiIntegrationTest {
             tx.executeWithoutResult(s -> {
                 var inventories = repository.findAllByOrderIdForUpdateOrderById(906L);
                 assertEquals(10, inventories.get(0).getTotalQuantity());
+                assertEquals(10, inventories.get(0).getAvailableQuantity());
+                assertEquals(0, inventories.get(0).getAllocatedQuantity());
                 assertEquals(com.ecommerce.project.inventory.internal.domain.InventoryStatus.CLOSED, inventories.get(0).getStatus());
                 assertEquals(8, inventories.get(1).getTotalQuantity());
                 assertTrue(inventories.stream().allMatch(inv -> inv.getReservations().getFirst().getStatus() == InventoryReservationStatus.RELEASED));
