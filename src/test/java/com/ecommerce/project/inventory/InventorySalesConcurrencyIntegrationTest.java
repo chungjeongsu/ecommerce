@@ -180,7 +180,7 @@ class InventorySalesConcurrencyIntegrationTest {
             var order = pool.submit(() -> {
                 started.countDown();
                 return createOrder.execute(new com.ecommerce.project.order.internal.application.command.CreateOrderCommand(
-                        ids[0], List.of(new com.ecommerce.project.order.internal.application.command.CreateOrderCommand.Item(ids[1], 7))));
+                        ids[0], List.of(new com.ecommerce.project.order.internal.application.command.CreateOrderCommand.Item(ids[1], 7, 100L))));
             });
             try {
                 assertThat(started.await(10, TimeUnit.SECONDS)).isTrue();

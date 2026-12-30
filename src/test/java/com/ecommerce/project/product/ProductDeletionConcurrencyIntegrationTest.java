@@ -64,7 +64,7 @@ class ProductDeletionConcurrencyIntegrationTest {
             if (action == 0) create.execute(new CreateInventoryCommand(ids[0], ids[2], 10));
             else if (action == 1) resume.execute(new ResumeInventoryCommand(ids[0], ids[2]));
             else assertThat(order.execute(new com.ecommerce.project.order.internal.application.command.CreateOrderCommand(ids[3],
-                    List.of(new com.ecommerce.project.order.internal.application.command.CreateOrderCommand.Item(ids[2], 2)))))
+                    List.of(new com.ecommerce.project.order.internal.application.command.CreateOrderCommand.Item(ids[2], 2, 100L)))))
                     .isInstanceOf(com.ecommerce.project.order.internal.application.result.CreateOrderSuccessResult.class);
         };
         var held = new CountDownLatch(1);

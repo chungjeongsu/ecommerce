@@ -123,7 +123,7 @@ class CancelOrderTransactionIntegrationTest {
         long first = variant();
         long second = variant();
         var result = assertInstanceOf(CreateOrderSuccessResult.class, create.execute(new CreateOrderCommand(buyer,
-                List.of(new CreateOrderCommand.Item(first, 1), new CreateOrderCommand.Item(second, 2)))));
+                List.of(new CreateOrderCommand.Item(first, 1, 10000L), new CreateOrderCommand.Item(second, 2, 10000L)))));
         return new Fixture(buyer, result);
     }
 

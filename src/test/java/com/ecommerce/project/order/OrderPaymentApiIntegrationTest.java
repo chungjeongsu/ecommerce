@@ -99,7 +99,7 @@ class OrderPaymentApiIntegrationTest {
             return item.getId();
         });
         mvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON)
-                .content(("{\"buyerId\":%d,\"items\":[{\"variantId\":%d,\"quantity\":2}]}").formatted(buyer, variant)))
+                .content(("{\"buyerId\":%d,\"items\":[{\"variantId\":%d,\"expectedUnitPrice\":10000,\"quantity\":2}]}").formatted(buyer, variant)))
                 .andExpect(status().isCreated());
         var row = jdbc.queryForMap("select order_id, expires_at from orders where buyer_id=?", buyer);
         long orderId = ((Number) row.get("order_id")).longValue();
@@ -180,7 +180,7 @@ class OrderPaymentApiIntegrationTest {
             return item.getId();
         });
         mvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON)
-                .content(("{\"buyerId\":%d,\"items\":[{\"variantId\":%d,\"quantity\":2}]}").formatted(buyer, variant)))
+                .content(("{\"buyerId\":%d,\"items\":[{\"variantId\":%d,\"expectedUnitPrice\":10000,\"quantity\":2}]}").formatted(buyer, variant)))
                 .andExpect(status().isCreated());
         var row = jdbc.queryForMap("select order_id, expires_at from orders where buyer_id=?", buyer);
         long orderId = ((Number) row.get("order_id")).longValue();
@@ -246,7 +246,7 @@ class OrderPaymentApiIntegrationTest {
             return item.getId();
         });
         mvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON)
-                .content(("{\"buyerId\":%d,\"items\":[{\"variantId\":%d,\"quantity\":2}]}").formatted(buyer, variant)))
+                .content(("{\"buyerId\":%d,\"items\":[{\"variantId\":%d,\"expectedUnitPrice\":10000,\"quantity\":2}]}").formatted(buyer, variant)))
                 .andExpect(status().isCreated());
         var row = jdbc.queryForMap("select order_id, expires_at from orders where buyer_id=?", buyer);
         long orderId = ((Number) row.get("order_id")).longValue();
