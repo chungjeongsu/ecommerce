@@ -47,7 +47,10 @@ public class CreateInventoryUseCaseImpl implements CreateInventoryUseCase {
         if (inventoryRepository.findByVariantId(command.variantId()).isPresent()) {
             throw new BusinessException(InventoryErrorCode.INVENTORY_ALREADY_EXISTS);
         }
-        InventoryStatus status = variant.variantActive() ? InventoryStatus.ACTIVE : InventoryStatus.CLOSED;
+        if (variant.productDeleted() || variant.variantDeleted()) {
+            throw new BusinessException(InventoryErrorCode.VARIANT_NOT_ACTIVE);
+        }
+        InventoryStatus status = InventoryStatus.ACTIVE;
         Inventory inventory = Inventory.of(command.variantId(), command.totalQuantity(), status);
         try {
             Inventory saved = inventoryRepository.saveAndFlush(inventory);

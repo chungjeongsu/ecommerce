@@ -49,7 +49,7 @@ class UpdateInventoryUseCaseImplTest {
         }
         when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(getInventoryVariantApi.execute(new GetInventoryVariantReq(2L)))
-                .thenReturn(new GetInventoryVariantRes(1L, true, true));
+                .thenReturn(new GetInventoryVariantRes(10L, 1L, false, false));
         when(inventoryRepository.findByVariantIdForUpdate(2L)).thenReturn(Optional.of(inventory));
         when(inventoryRepository.saveAndFlush(inventory)).thenReturn(inventory);
 
@@ -86,7 +86,7 @@ class UpdateInventoryUseCaseImplTest {
         // given
         when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(getInventoryVariantApi.execute(new GetInventoryVariantReq(2L)))
-                .thenReturn(new GetInventoryVariantRes(3L, true, true));
+                .thenReturn(new GetInventoryVariantRes(10L, 3L, false, false));
 
         // when & then
         BusinessException error = assertThrows(BusinessException.class,
@@ -144,6 +144,6 @@ class UpdateInventoryUseCaseImplTest {
     private void authorizeSellerAndVariant() {
         when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(getInventoryVariantApi.execute(new GetInventoryVariantReq(2L)))
-                .thenReturn(new GetInventoryVariantRes(1L, true, true));
+                .thenReturn(new GetInventoryVariantRes(10L, 1L, false, false));
     }
 }

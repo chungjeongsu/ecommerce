@@ -30,8 +30,8 @@ public class GetInventoryVariantApiImpl implements GetInventoryVariantApi {
         Variant variant = product.getVariants().stream()
                 .filter(candidate -> request.variantId().equals(candidate.getId()))
                 .findFirst().orElseThrow(() -> new BusinessException(ProductErrorCode.VARIANT_NOT_FOUND));
-        return new GetInventoryVariantRes(product.getSellerId(),
-                product.getStatus() == ProductStatus.ON_SALE,
-                variant.getStatus() == VariantStatus.ACTIVE);
+        return new GetInventoryVariantRes(product.getId(), product.getSellerId(),
+                product.getStatus() == ProductStatus.DELETED,
+                variant.getStatus() == VariantStatus.DELETED);
     }
 }

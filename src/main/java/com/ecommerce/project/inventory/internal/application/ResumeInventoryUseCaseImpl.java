@@ -41,7 +41,7 @@ public class ResumeInventoryUseCaseImpl implements ResumeInventoryUseCase {
         if (!command.sellerId().equals(variant.sellerId())) {
             throw new BusinessException(InventoryErrorCode.VARIANT_OWNER_MISMATCH);
         }
-        if (!variant.variantActive()) {
+        if (variant.productDeleted() || variant.variantDeleted()) {
             throw new BusinessException(InventoryErrorCode.VARIANT_NOT_ACTIVE);
         }
         Inventory inventory = inventoryRepository.findByVariantIdForUpdate(command.variantId())

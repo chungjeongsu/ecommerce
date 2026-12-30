@@ -39,7 +39,7 @@ class ResumeInventoryUseCaseImplTest {
         inventory.releaseReservation(released);
         inventory.startClosingAndCloseIfFinished();
         when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
-        when(variantApi.execute(new GetInventoryVariantReq(2L))).thenReturn(new GetInventoryVariantRes(1L, true, true));
+        when(variantApi.execute(new GetInventoryVariantReq(2L))).thenReturn(new GetInventoryVariantRes(10L, 1L, false, false));
         when(repository.findByVariantIdForUpdate(2L)).thenReturn(Optional.of(inventory));
         when(repository.saveAndFlush(inventory)).thenReturn(inventory);
         var confirmedStatus = confirmed.getStatus();
@@ -65,7 +65,7 @@ class ResumeInventoryUseCaseImplTest {
     void rejects_stopped_variant() {
         // given
         when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
-        when(variantApi.execute(new GetInventoryVariantReq(2L))).thenReturn(new GetInventoryVariantRes(1L, true, false));
+        when(variantApi.execute(new GetInventoryVariantReq(2L))).thenReturn(new GetInventoryVariantRes(10L, 1L, false, true));
         // when & then
         var error = assertThrows(BusinessException.class, () -> useCase.execute(new ResumeInventoryCommand(1L, 2L)));
         assertEquals(InventoryErrorCode.VARIANT_NOT_ACTIVE, error.getErrorCode());
@@ -78,7 +78,7 @@ class ResumeInventoryUseCaseImplTest {
         Inventory inventory = Inventory.of(2L, 10);
         inventory.startClosing();
         when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
-        when(variantApi.execute(new GetInventoryVariantReq(2L))).thenReturn(new GetInventoryVariantRes(1L, true, true));
+        when(variantApi.execute(new GetInventoryVariantReq(2L))).thenReturn(new GetInventoryVariantRes(10L, 1L, false, false));
         when(repository.findByVariantIdForUpdate(2L)).thenReturn(Optional.of(inventory));
         // when & then
         var error = assertThrows(BusinessException.class, () -> useCase.execute(new ResumeInventoryCommand(1L, 2L)));

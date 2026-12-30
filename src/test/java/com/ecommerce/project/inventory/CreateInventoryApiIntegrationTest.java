@@ -61,7 +61,7 @@ class CreateInventoryApiIntegrationTest {
                     "seller", "inventory-create-" + UUID.randomUUID() + "@example.com", PASSWORD_HASH, UserRole.SELLER));
             Product product = Product.of(seller.getId(), "Item", null);
             var variant = product.addVariant(10000, java.util.List.of());
-            product.activateVariant(variant);
+
             productRepository.saveAndFlush(product);
             return new Long[] {seller.getId(), variant.getId()};
         });
@@ -91,15 +91,15 @@ class CreateInventoryApiIntegrationTest {
                 "seller", "inventory-stopped-" + UUID.randomUUID() + "@example.com", PASSWORD_HASH, UserRole.SELLER));
         Product product = Product.of(seller.getId(), "Item", null);
         var variant = product.addVariant(10000, java.util.List.of());
+        product.deleteVariant(variant);
         productRepository.saveAndFlush(product);
 
         // when & then
         mockMvc.perform(post("/variants/{variantId}/inventory", variant.getId())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"sellerId\":%d,\"totalQuantity\":0}".formatted(seller.getId())))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.status").value("CLOSED"));
-        assertEquals(InventoryStatus.CLOSED, inventoryRepository.findByVariantId(variant.getId()).orElseThrow().getStatus());
+                .andExpect(status().isConflict());
+        org.junit.jupiter.api.Assertions.assertTrue(inventoryRepository.findByVariantId(variant.getId()).isEmpty());
     }
 
     @Test
@@ -165,7 +165,7 @@ class CreateInventoryApiIntegrationTest {
                     "seller", "inventory-race-" + UUID.randomUUID() + "@example.com", PASSWORD_HASH, UserRole.SELLER));
             Product product = Product.of(seller.getId(), "Race item", null);
             var variant = product.addVariant(10000, java.util.List.of());
-            product.activateVariant(variant);
+
             productRepository.saveAndFlush(product);
             return new Long[] {seller.getId(), variant.getId()};
         });
