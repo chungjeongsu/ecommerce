@@ -158,7 +158,7 @@ class AddVariantUseCaseImplTest {
         when(product.getVariants()).thenReturn(List.of(variant));
         when(variant.getId()).thenReturn(20L);
         when(variant.getPrice()).thenReturn(10_000);
-        when(variant.getStatus()).thenReturn(VariantStatus.STOPPED);
+        when(variant.getStatus()).thenReturn(VariantStatus.ACTIVE);
 
         // when
         AddVariantResult result = useCase.execute(command);
@@ -168,7 +168,7 @@ class AddVariantUseCaseImplTest {
         assertEquals(10L, result.productId());
         assertEquals(20L, result.variantId());
         assertEquals(10_000, result.price());
-        assertEquals(VariantStatus.STOPPED, result.status());
+        assertEquals(VariantStatus.ACTIVE, result.status());
     }
 
     @Test

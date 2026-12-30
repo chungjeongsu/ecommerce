@@ -46,7 +46,7 @@ class AddVariantApiIntegrationTest {
                                 .formatted(seller.getId(), valueId)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.variantId").isNumber())
-                .andExpect(jsonPath("$.status").value("STOPPED"));
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
         assertEquals(1, productRepository.findForChange(saved.getId()).orElseThrow().getVariants().size());
     }
 }

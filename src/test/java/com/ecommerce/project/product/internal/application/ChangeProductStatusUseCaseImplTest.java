@@ -38,17 +38,18 @@ class ChangeProductStatusUseCaseImplTest {
         // given
         Product product = Product.of(1L, "노트북 거치대", null);
         var variant = product.addVariant(10000, List.of());
-        product.activateVariant(variant);
+
+        product.delete();
         ReflectionTestUtils.setField(product, "id", 10L);
         when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(productRepository.findForChange(10L)).thenReturn(Optional.of(product));
         when(productRepository.saveAndFlush(product)).thenReturn(product);
 
         // when
-        var result = useCase.execute(new ChangeProductStatusCommand(1L, 10L, ProductStatus.ON_SALE));
+        var result = useCase.execute(new ChangeProductStatusCommand(1L, 10L, ProductStatus.ACTIVE));
 
         // then
-        assertEquals(ProductStatus.ON_SALE, result.status());
+        assertEquals(ProductStatus.ACTIVE, result.status());
         verify(productRepository).saveAndFlush(product);
     }
 
@@ -62,7 +63,7 @@ class ChangeProductStatusUseCaseImplTest {
 
         // when & then
         BusinessException error = assertThrows(BusinessException.class,
-                () -> useCase.execute(new ChangeProductStatusCommand(1L, 10L, ProductStatus.ON_SALE)));
+                () -> useCase.execute(new ChangeProductStatusCommand(1L, 10L, ProductStatus.ACTIVE)));
         assertEquals(ProductErrorCode.PRODUCT_STATUS_CHANGE_CONFLICT, error.getErrorCode());
         verify(productRepository, never()).saveAndFlush(any());
     }
@@ -77,7 +78,7 @@ class ChangeProductStatusUseCaseImplTest {
 
         // when & then
         BusinessException error = assertThrows(BusinessException.class,
-                () -> useCase.execute(new ChangeProductStatusCommand(1L, 10L, ProductStatus.STOPPED)));
+                () -> useCase.execute(new ChangeProductStatusCommand(1L, 10L, ProductStatus.DELETED)));
         assertEquals(ProductErrorCode.PRODUCT_OWNER_MISMATCH, error.getErrorCode());
         verify(productRepository, never()).saveAndFlush(any());
     }

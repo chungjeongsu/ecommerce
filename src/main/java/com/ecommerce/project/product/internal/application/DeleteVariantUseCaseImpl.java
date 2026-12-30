@@ -26,7 +26,7 @@ public class DeleteVariantUseCaseImpl implements DeleteVariantUseCase {
             throw new BusinessException(ProductErrorCode.INVALID_VARIANT_STATUS_CHANGE_REQUEST);
         }
         ChangeVariantStatusResult result = changeVariantStatusUseCase.execute(
-                new ChangeVariantStatusCommand(command.sellerId(), command.variantId(), VariantStatus.STOPPED));
+                new ChangeVariantStatusCommand(command.sellerId(), command.variantId(), VariantStatus.DELETED));
         return new DeleteVariantResult(result.variantId(), result.status());
     }
 }

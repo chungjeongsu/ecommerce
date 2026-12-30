@@ -25,15 +25,15 @@ class ResumeProductUseCaseImplTest {
     @DisplayName("상품 재개는 ON_SALE 상태 변경 흐름을 사용한다")
     void delegates_to_status_change() {
         // given
-        ChangeProductStatusCommand command = new ChangeProductStatusCommand(1L, 10L, ProductStatus.ON_SALE);
+        ChangeProductStatusCommand command = new ChangeProductStatusCommand(1L, 10L, ProductStatus.ACTIVE);
         when(changeProductStatusUseCase.execute(command))
-                .thenReturn(new ChangeProductStatusResult(10L, ProductStatus.ON_SALE));
+                .thenReturn(new ChangeProductStatusResult(10L, ProductStatus.ACTIVE));
 
         // when
         var result = useCase.execute(new ResumeProductCommand(1L, 10L));
 
         // then
-        assertEquals(ProductStatus.ON_SALE, result.status());
+        assertEquals(ProductStatus.ACTIVE, result.status());
         verify(changeProductStatusUseCase).execute(command);
     }
 }

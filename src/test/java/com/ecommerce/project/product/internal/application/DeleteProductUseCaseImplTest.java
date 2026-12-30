@@ -28,15 +28,15 @@ class DeleteProductUseCaseImplTest {
     @DisplayName("상품 삭제 요청은 STOPPED 상태 변경 흐름을 사용한다")
     void delegates_to_stop_flow() {
         // given
-        ChangeProductStatusCommand stop = new ChangeProductStatusCommand(1L, 10L, ProductStatus.STOPPED);
+        ChangeProductStatusCommand stop = new ChangeProductStatusCommand(1L, 10L, ProductStatus.DELETED);
         when(changeProductStatusUseCase.execute(stop))
-                .thenReturn(new ChangeProductStatusResult(10L, ProductStatus.STOPPED));
+                .thenReturn(new ChangeProductStatusResult(10L, ProductStatus.DELETED));
 
         // when
         var result = useCase.execute(new DeleteProductCommand(1L, 10L));
 
         // then
-        assertEquals(ProductStatus.STOPPED, result.status());
+        assertEquals(ProductStatus.DELETED, result.status());
         verify(changeProductStatusUseCase).execute(stop);
     }
 
@@ -44,7 +44,7 @@ class DeleteProductUseCaseImplTest {
     @DisplayName("상품 소유권 오류를 그대로 반환한다")
     void propagates_owner_error() {
         // given
-        ChangeProductStatusCommand stop = new ChangeProductStatusCommand(1L, 10L, ProductStatus.STOPPED);
+        ChangeProductStatusCommand stop = new ChangeProductStatusCommand(1L, 10L, ProductStatus.DELETED);
         when(changeProductStatusUseCase.execute(stop))
                 .thenThrow(new BusinessException(ProductErrorCode.PRODUCT_OWNER_MISMATCH));
 

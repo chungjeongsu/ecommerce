@@ -26,7 +26,7 @@ public class DeleteProductUseCaseImpl implements DeleteProductUseCase {
             throw new BusinessException(ProductErrorCode.INVALID_PRODUCT_STATUS_CHANGE_REQUEST);
         }
         ChangeProductStatusResult result = changeProductStatusUseCase.execute(
-                new ChangeProductStatusCommand(command.sellerId(), command.productId(), ProductStatus.STOPPED));
+                new ChangeProductStatusCommand(command.sellerId(), command.productId(), ProductStatus.DELETED));
         return new DeleteProductResult(result.productId(), result.status());
     }
 }

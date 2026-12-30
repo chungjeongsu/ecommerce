@@ -54,7 +54,7 @@ class CreateProductApiIntegrationTest {
                 .andExpect(jsonPath("$.sellerId").value(seller.getId()))
                 .andExpect(jsonPath("$.name").value("노트북 거치대"))
                 .andExpect(jsonPath("$.description").value("알루미늄 거치대"))
-                .andExpect(jsonPath("$.status").value("STOPPED"));
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
 
         Product saved = productRepository.findBySellerIdAndName(seller.getId(), "노트북 거치대").orElseThrow();
         assertEquals("알루미늄 거치대", saved.getDescription());

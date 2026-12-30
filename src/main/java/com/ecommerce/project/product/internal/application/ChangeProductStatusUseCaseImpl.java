@@ -37,7 +37,11 @@ public class ChangeProductStatusUseCaseImpl implements ChangeProductStatusUseCas
             throw new BusinessException(ProductErrorCode.PRODUCT_OWNER_MISMATCH);
         }
         try {
-            product.changeStatus(command.status());
+            if (command.status() == com.ecommerce.project.product.internal.domain.ProductStatus.DELETED) {
+                product.delete();
+            } else {
+                product.restore();
+            }
         } catch (IllegalStateException exception) {
             throw new BusinessException(ProductErrorCode.PRODUCT_STATUS_CHANGE_CONFLICT);
         }

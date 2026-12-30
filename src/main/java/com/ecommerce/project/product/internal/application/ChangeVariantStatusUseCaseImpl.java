@@ -93,10 +93,10 @@ public class ChangeVariantStatusUseCaseImpl implements ChangeVariantStatusUseCas
     ) {
         try {
             if (status == VariantStatus.ACTIVE) {
-                product.activateVariant(variant);
+                product.restoreVariant(variant);
                 return;
             }
-            product.stopVariant(variant);
+            product.deleteVariant(variant);
         } catch (IllegalStateException exception) {
             throw new BusinessException(ProductErrorCode.INVALID_VARIANT_STATUS_CHANGE_REQUEST);
         }

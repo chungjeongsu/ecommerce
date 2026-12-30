@@ -25,7 +25,7 @@ public class ResumeProductUseCaseImpl implements ResumeProductUseCase {
             throw new BusinessException(ProductErrorCode.INVALID_PRODUCT_STATUS_CHANGE_REQUEST);
         }
         ChangeProductStatusResult result = changeProductStatusUseCase.execute(
-                new ChangeProductStatusCommand(command.sellerId(), command.productId(), ProductStatus.ON_SALE));
+                new ChangeProductStatusCommand(command.sellerId(), command.productId(), ProductStatus.ACTIVE));
         return new ResumeProductResult(result.productId(), result.status());
     }
 }
