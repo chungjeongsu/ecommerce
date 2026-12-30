@@ -58,10 +58,12 @@ class ReleaseInventoryReservationApiIntegrationTest {
         var tx = new TransactionTemplate(transactionManager);
         tx.executeWithoutResult(s -> {
             Inventory first = Inventory.of(90601L, 10);
+            first.resume();
             first.reserve(906L, 9061L, 3);
             first.startClosing();
             repository.saveAndFlush(first);
             Inventory second = Inventory.of(90602L, 8);
+            second.resume();
             second.reserve(906L, 9062L, 2);
             repository.saveAndFlush(second);
         });
@@ -92,9 +94,11 @@ class ReleaseInventoryReservationApiIntegrationTest {
         var tx = new TransactionTemplate(transactionManager);
         tx.executeWithoutResult(s -> {
             Inventory first = Inventory.of(90001L, 10);
+            first.resume();
             first.reserve(900L, 9001L, 3);
             repository.saveAndFlush(first);
             Inventory second = Inventory.of(90002L, 10);
+            second.resume();
             var reservation = second.reserve(900L, 9002L, 2);
             second.confirmReservation(reservation);
             repository.saveAndFlush(second);
@@ -119,6 +123,7 @@ class ReleaseInventoryReservationApiIntegrationTest {
         var tx = new TransactionTemplate(transactionManager);
         tx.executeWithoutResult(s -> {
             Inventory inventory = Inventory.of(90005L, 10);
+            inventory.resume();
             inventory.reserve(904L, 9041L, 3);
             repository.saveAndFlush(inventory);
         });

@@ -45,9 +45,11 @@ class ResumeInventoryApiIntegrationTest {
 
             products.saveAndFlush(secondProduct);
             var closed = Inventory.of(first.getId(), 10);
+            closed.resume();
             closed.startClosingAndCloseIfFinished();
             inventories.saveAndFlush(closed);
             var reserved = Inventory.of(second.getId(), 10);
+            reserved.resume();
             reserved.reserve(101L, 201L, 2);
             reserved.startClosing();
             inventories.saveAndFlush(reserved);
@@ -74,6 +76,7 @@ class ResumeInventoryApiIntegrationTest {
 
             products.saveAndFlush(product);
             var inventory = Inventory.of(variant.getId(), 10);
+            inventory.resume();
             inventory.startClosingAndCloseIfFinished();
             inventories.saveAndFlush(inventory);
             return new Long[]{buyer.getId(), variant.getId()};

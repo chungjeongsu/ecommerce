@@ -33,6 +33,7 @@ class ResumeInventoryUseCaseImplTest {
     void resumes_with_history() {
         // given
         Inventory inventory = Inventory.of(2L, 10);
+        inventory.resume();
         var confirmed = inventory.reserve(3L, 4L, 2);
         var released = inventory.reserve(5L, 6L, 1);
         inventory.confirmReservation(confirmed);
@@ -76,6 +77,7 @@ class ResumeInventoryUseCaseImplTest {
     void rejects_closing() {
         // given
         Inventory inventory = Inventory.of(2L, 10);
+        inventory.resume();
         inventory.startClosing();
         when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
         when(variantApi.execute(new GetInventoryVariantReq(2L))).thenReturn(new GetInventoryVariantRes(10L, 1L, false, false));

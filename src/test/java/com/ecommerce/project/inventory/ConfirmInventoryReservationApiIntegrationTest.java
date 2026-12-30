@@ -57,9 +57,11 @@ class ConfirmInventoryReservationApiIntegrationTest {
         var tx = new TransactionTemplate(transactionManager);
         tx.executeWithoutResult(s -> {
             Inventory first = Inventory.of(90001L, 10);
+            first.resume();
             first.reserve(900L, 9001L, 3);
             repository.saveAndFlush(first);
             Inventory second = Inventory.of(90002L, 10);
+            second.resume();
             var reservation = second.reserve(900L, 9002L, 2);
             second.releaseReservation(reservation);
             repository.saveAndFlush(second);
@@ -84,6 +86,7 @@ class ConfirmInventoryReservationApiIntegrationTest {
         var tx = new TransactionTemplate(transactionManager);
         tx.executeWithoutResult(s -> {
             Inventory inventory = Inventory.of(90003L, 10);
+            inventory.resume();
             inventory.reserve(901L, 9011L, 2);
             repository.saveAndFlush(inventory);
         });
@@ -117,6 +120,7 @@ class ConfirmInventoryReservationApiIntegrationTest {
         var tx = new TransactionTemplate(transactionManager);
         tx.executeWithoutResult(s -> {
             Inventory inventory = Inventory.of(90004L, 10);
+            inventory.resume();
             inventory.reserve(902L, 9021L, 3);
             repository.saveAndFlush(inventory);
         });
@@ -159,6 +163,7 @@ class ConfirmInventoryReservationApiIntegrationTest {
         var tx = new TransactionTemplate(transactionManager);
         tx.executeWithoutResult(s -> {
             Inventory inventory = Inventory.of(90005L, 10);
+            inventory.resume();
             inventory.reserve(904L, 9041L, 3);
             repository.saveAndFlush(inventory);
         });
@@ -200,6 +205,7 @@ class ConfirmInventoryReservationApiIntegrationTest {
         var tx = new TransactionTemplate(transactionManager);
         tx.executeWithoutResult(s -> {
             Inventory inventory = Inventory.of(90006L, 10);
+            inventory.resume();
             inventory.reserve(905L, 9051L, 3);
             repository.saveAndFlush(inventory);
         });

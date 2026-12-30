@@ -45,6 +45,7 @@ class DeleteVariantApiIntegrationTest {
 
         productRepository.saveAndFlush(product);
         Inventory inventory = inventoryRepository.saveAndFlush(Inventory.of(variant.getId(), 5));
+        inventory.resume();
 
         // when & then
         mockMvc.perform(delete("/variants/{variantId}", variant.getId())

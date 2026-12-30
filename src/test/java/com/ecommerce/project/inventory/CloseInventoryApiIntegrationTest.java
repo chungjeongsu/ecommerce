@@ -42,8 +42,9 @@ class CloseInventoryApiIntegrationTest {
             var secondProduct = Product.of(seller.getId(), "Other item", null);
             var second = secondProduct.addVariant(20000, List.of());
             products.saveAndFlush(secondProduct);
-            inventories.saveAndFlush(Inventory.of(first.getId(), 10));
+            var preparedInventory = Inventory.of(first.getId(), 10); preparedInventory.resume(); inventories.saveAndFlush(preparedInventory);
             var reserved = Inventory.of(second.getId(), 10);
+            reserved.resume();
             reserved.reserve(101L, 201L, 2);
             inventories.saveAndFlush(reserved);
             return new Long[]{seller.getId(), other.getId(), first.getId(), second.getId()};

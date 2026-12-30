@@ -206,7 +206,9 @@ class CreateOrderApiIntegrationTest {
             var variant = product.addVariant(10000, List.of());
 
             products.saveAndFlush(product);
-            inventories.saveAndFlush(Inventory.of(variant.getId(), quantity));
+            var preparedInventory = Inventory.of(variant.getId(), quantity);
+            preparedInventory.resume();
+            inventories.saveAndFlush(preparedInventory);
             return variant.getId();
         });
     }
