@@ -15,8 +15,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.ecommerce.project.global.exception.BusinessException;
 import com.ecommerce.project.global.exception.ControllerAdvice;
-import com.ecommerce.project.product.internal.application.command.ChangeVariantStatusCommand;
-import com.ecommerce.project.product.internal.application.command.ChangeProductStatusCommand;
 import com.ecommerce.project.product.internal.application.command.AddOptionCommand;
 import com.ecommerce.project.product.internal.application.command.AddOptionValueCommand;
 import com.ecommerce.project.product.internal.application.command.AddVariantCommand;
@@ -29,8 +27,6 @@ import com.ecommerce.project.product.internal.application.command.RenameOptionCo
 import com.ecommerce.project.product.internal.application.command.RenameOptionValueCommand;
 import com.ecommerce.project.product.internal.application.command.UpdateProductCommand;
 import com.ecommerce.project.product.internal.application.command.UpdateVariantPriceCommand;
-import com.ecommerce.project.product.internal.application.result.ChangeVariantStatusResult;
-import com.ecommerce.project.product.internal.application.result.ChangeProductStatusResult;
 import com.ecommerce.project.product.internal.application.result.AddOptionResult;
 import com.ecommerce.project.product.internal.application.result.AddOptionValueResult;
 import com.ecommerce.project.product.internal.application.result.AddVariantResult;
@@ -43,9 +39,9 @@ import com.ecommerce.project.product.internal.application.result.RenameOptionRes
 import com.ecommerce.project.product.internal.application.result.RenameOptionValueResult;
 import com.ecommerce.project.product.internal.application.result.UpdateProductResult;
 import com.ecommerce.project.product.internal.application.result.UpdateVariantPriceResult;
-import com.ecommerce.project.product.internal.application.usecase.ChangeVariantStatusUseCase;
-import com.ecommerce.project.product.internal.application.usecase.ChangeProductStatusUseCase;
 import com.ecommerce.project.product.internal.application.usecase.AddOptionUseCase;
+import com.ecommerce.project.product.internal.application.usecase.RestoreProductUseCase;
+import com.ecommerce.project.product.internal.application.usecase.RestoreVariantUseCase;
 import com.ecommerce.project.product.internal.application.usecase.AddOptionValueUseCase;
 import com.ecommerce.project.product.internal.application.usecase.AddVariantUseCase;
 import com.ecommerce.project.product.internal.application.usecase.CreateProductUseCase;
@@ -477,10 +473,10 @@ class ProductControllerTest {
     private UpdateVariantPriceUseCase updateVariantPriceUseCase;
 
     @MockitoBean
-    private ChangeVariantStatusUseCase changeVariantStatusUseCase;
+    private RestoreVariantUseCase restoreVariantUseCase;
 
     @MockitoBean
-    private ChangeProductStatusUseCase changeProductStatusUseCase;
+    private RestoreProductUseCase restoreProductUseCase;
 
     @Test
     @DisplayName("상품 상태 변경 요청을 전달하고 변경된 상태를 반환한다")
