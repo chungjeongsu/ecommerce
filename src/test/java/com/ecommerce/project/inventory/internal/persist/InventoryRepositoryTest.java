@@ -9,6 +9,7 @@ import com.ecommerce.project.inventory.internal.domain.Inventory;
 import com.ecommerce.project.inventory.internal.domain.InventoryStatus;
 import com.ecommerce.project.support.MySqlDataJpaTest;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import org.hibernate.Hibernate;
 import java.util.List;
 import java.sql.Connection;
@@ -195,6 +196,64 @@ class InventoryRepositoryTest {
         Inventory reloaded = inventoryRepository.findByVariantId(32L).orElseThrow();
         assertEquals(13, reloaded.getTotalQuantity());
         assertEquals(5, reloaded.getReservedQuantity());
+    }
+
+    @Test
+    @DisplayName("주문 기준 잠금 조회는 해당 재고를 오름차순으로 조회하고 다른 주문의 예약도 함께 읽는다")
+    void order_lock_query_loads_all_reservations_in_inventory_order() {
+        // given
+        Inventory firstInventory = Inventory.of(33L, 10);
+        firstInventory.resume();
+        firstInventory.reserve(330L, 3301L, 2);
+        firstInventory.reserve(331L, 3311L, 3);
+        inventoryRepository.saveAndFlush(firstInventory);
+        Inventory secondInventory = Inventory.of(34L, 10);
+        secondInventory.resume();
+        secondInventory.reserve(330L, 3302L, 1);
+        inventoryRepository.saveAndFlush(secondInventory);
+        inventoryRepository.saveAndFlush(Inventory.of(35L, 10));
+        entityManager.clear();
+
+        // when
+        List<Inventory> inventories = inventoryRepository.findAllByOrderIdForUpdateOrderById(330L);
+
+        // then
+        assertEquals(List.of(firstInventory.getId(), secondInventory.getId()),
+                inventories.stream().map(Inventory::getId).toList());
+        assertEquals(5, inventories.getFirst().getReservedQuantity());
+        assertEquals(2, inventories.getFirst().getReservations().size());
+        inventories.forEach(inventory -> {
+            assertTrue(Hibernate.isInitialized(inventory.getReservations()));
+            assertEquals(LockModeType.PESSIMISTIC_WRITE, entityManager.getLockMode(inventory));
+        });
+    }
+
+    @Test
+    @DisplayName("이미 잠근 재고를 다시 조회해도 미커밋 변경을 보존하고 변경 추적을 유지한다")
+    void repeated_lock_query_preserves_managed_inventory_changes() {
+        // given
+        inventoryRepository.saveAndFlush(Inventory.of(36L, 10));
+        entityManager.clear();
+        Inventory locked = inventoryRepository.findByVariantIdForUpdate(36L).orElseThrow();
+        locked.resume();
+        locked.reserve(360L, 3601L, 2);
+        locked.changeTotalQuantity(12);
+
+        // when
+        Inventory reloaded = inventoryRepository.findAllByVariantIdInForUpdateOrderById(
+                List.of(36L, 36L)).getFirst();
+
+        // then
+        assertEquals(locked.getId(), reloaded.getId());
+        assertTrue(entityManager.contains(reloaded));
+        assertEquals(LockModeType.PESSIMISTIC_WRITE, entityManager.getLockMode(reloaded));
+        assertEquals(12, reloaded.getTotalQuantity());
+        assertEquals(2, reloaded.getReservedQuantity());
+        entityManager.flush();
+        entityManager.clear();
+        Inventory stored = inventoryRepository.findByVariantId(36L).orElseThrow();
+        assertEquals(12, stored.getTotalQuantity());
+        assertEquals(2, stored.getReservedQuantity());
     }
 
     @Test
