@@ -6,8 +6,12 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
 public record CreateInventoryReq(
-        @NotNull @Positive Long sellerId,
-        @NotNull @Min(0) Integer totalQuantity
+        @NotNull
+        @Positive
+        Long sellerId,
+        @NotNull
+        @Min(0)
+        Integer totalQuantity
 ) {
     public CreateInventoryCommand toCommand(final Long variantId) {
         return new CreateInventoryCommand(sellerId, variantId, totalQuantity);

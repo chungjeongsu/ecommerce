@@ -56,13 +56,13 @@ class ResumeInventoryApiIntegrationTest {
             return new Long[]{seller.getId(), other.getId(), first.getId(), second.getId()};
         });
         // when & then
-        mvc.perform(patch("/variants/{variantId}/inventory/status", ids[2]).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"sellerId\":%d,\"status\":\"ACTIVE\"}".formatted(ids[1]))).andExpect(status().isForbidden());
-        mvc.perform(patch("/variants/{variantId}/inventory/status", ids[2]).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"sellerId\":%d,\"status\":\"ACTIVE\"}".formatted(ids[0]))).andExpect(status().isOk())
+        mvc.perform(patch("/variants/{variantId}/inventory/resume", ids[2]).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"sellerId\":%d}".formatted(ids[1]))).andExpect(status().isForbidden());
+        mvc.perform(patch("/variants/{variantId}/inventory/resume", ids[2]).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"sellerId\":%d}".formatted(ids[0]))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACTIVE")).andExpect(jsonPath("$.totalQuantity").value(10));
-        mvc.perform(patch("/variants/{variantId}/inventory/status", ids[3]).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"sellerId\":%d,\"status\":\"ACTIVE\"}".formatted(ids[0]))).andExpect(status().isConflict());
+        mvc.perform(patch("/variants/{variantId}/inventory/resume", ids[3]).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"sellerId\":%d}".formatted(ids[0]))).andExpect(status().isConflict());
     }
     @Test
     @DisplayName("판매자 자격이 없는 사용자는 재고를 재개할 수 없다")
@@ -82,8 +82,8 @@ class ResumeInventoryApiIntegrationTest {
             return new Long[]{buyer.getId(), variant.getId()};
         });
         // when & then
-        mvc.perform(patch("/variants/{variantId}/inventory/status", ids[1]).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"sellerId\":%d,\"status\":\"ACTIVE\"}".formatted(ids[0])))
+        mvc.perform(patch("/variants/{variantId}/inventory/resume", ids[1]).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"sellerId\":%d}".formatted(ids[0])))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("활성 판매자만 재고를 생성하거나 변경할 수 있습니다."));
     }

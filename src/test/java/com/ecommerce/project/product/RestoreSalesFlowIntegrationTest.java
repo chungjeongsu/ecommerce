@@ -73,8 +73,8 @@ class RestoreSalesFlowIntegrationTest {
                 .content("{\"buyerId\":%d}".formatted(ids[1]))).andExpect(status().isOk());
         assertEquals("CLOSED", jdbc.queryForObject("select inventory_status from inventory", String.class));
         mvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON).content(order)).andExpect(status().isConflict());
-        mvc.perform(patch("/variants/{id}/inventory/status", ids[3]).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"sellerId\":%d,\"status\":\"ACTIVE\"}".formatted(ids[0]))).andExpect(status().isOk());
+        mvc.perform(patch("/variants/{id}/inventory/resume", ids[3]).contentType(MediaType.APPLICATION_JSON)
+                .content(seller)).andExpect(status().isOk());
         mvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON).content(order)).andExpect(status().isCreated());
     }
 }
