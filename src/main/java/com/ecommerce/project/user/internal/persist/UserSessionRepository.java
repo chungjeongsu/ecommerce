@@ -1,11 +1,19 @@
 package com.ecommerce.project.user.internal.persist;
-import java.util.Optional;
+
 import com.ecommerce.project.user.internal.domain.UserRole;
+import java.util.Optional;
+
 public interface UserSessionRepository {
- void delete(String sessionId);
- void deleteAll(long userId);
- boolean block(long userId);
- void restoreBlock(long userId, boolean previouslyBlocked);
- String issue(long userId, UserRole role);
- Optional<UserSessionRecord> authenticate(String sessionId);
+
+    void delete(final String sessionId);
+
+    void deleteAll(final long userId);
+
+    boolean block(final long userId);
+
+    void restoreBlock(final long userId, final boolean previouslyBlocked);
+
+    String issue(final long userId, final UserRole role);
+
+    Optional<UserSessionRecord> authenticate(final String sessionId);
 }
