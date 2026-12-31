@@ -65,17 +65,19 @@ class OrderControllerTest {
                 .andExpect(jsonPath("$.shortages[1].requestedQuantity").value(5)).andExpect(jsonPath("$.shortages[1].availableQuantity").value(0));
     }
 
-    @Test @DisplayName("구매자와 주문 항목의 잘못된 입력은 400을 반환한다")
+    @Test
+    @DisplayName("구매자와 주문 항목의 잘못된 입력은 400을 반환한다")
     void rejectsInvalidRequests() throws Exception {
         // given
-        List<String> invalid = List.of("{}", "{\"buyerId\":0,\"items\":[{\"variantId\":2,\"expectedUnitPrice\":10000,\"quantity\":1}]}",
+        List<String> invalid = List.of("{\"buyerId\":1,\"items\":[{\"variantId\":2,\"expectedUnitPrice\":-1,\"quantity\":1}]}", "{}", "{\"buyerId\":0,\"items\":[{\"variantId\":2,\"expectedUnitPrice\":10000,\"quantity\":1}]}",
                 "{\"buyerId\":1}", "{\"buyerId\":1,\"items\":[]}", "{\"buyerId\":1,\"items\":[null]}",
                 "{\"buyerId\":1,\"items\":[{}]}", "{\"buyerId\":1,\"items\":[{\"variantId\":0,\"expectedUnitPrice\":10000,\"quantity\":1}]}",
                 "{\"buyerId\":1,\"items\":[{\"variantId\":2}]}", "{\"buyerId\":1,\"items\":[{\"variantId\":2,\"expectedUnitPrice\":10000,\"quantity\":0}]}",
                 "{\"buyerId\":1,\"items\":[{\"variantId\":2,\"expectedUnitPrice\":10000,\"quantity\":101}]}");
         // when & then
-        for (String body : invalid) {
-            mockMvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
+        for (final String body : invalid) {
+            mockMvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").isString());
         }
         verifyNoInteractions(useCase);
     }
@@ -108,13 +110,16 @@ class OrderControllerTest {
         verify(cancel).execute(new com.ecommerce.project.order.internal.application.command.CancelOrderCommand(1L, code));
     }
 
-    @Test @DisplayName("취소 입력 오류는 400을 반환한다")
+    @Test
+    @DisplayName("취소 입력 오류는 400을 반환한다")
     void rejectsInvalidCancellation() throws Exception {
         // given
         String code = UUID.randomUUID().toString();
         // when & then
-        for (String body : List.of("{}", "{\"buyerId\":0}", "{\"buyerId\":-1}"))
-            mockMvc.perform(post("/orders/{code}/cancel", code).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
+        for (final String body : List.of("{}", "{\"buyerId\":0}", "{\"buyerId\":-1}")) {
+            mockMvc.perform(post("/orders/{code}/cancel", code).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").isString());
+        }
         mockMvc.perform(post("/orders/bad/cancel").contentType(MediaType.APPLICATION_JSON).content("{\"buyerId\":1}")).andExpect(status().isBadRequest());
         verifyNoInteractions(cancel);
     }
