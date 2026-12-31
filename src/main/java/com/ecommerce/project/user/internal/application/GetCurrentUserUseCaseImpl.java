@@ -23,16 +23,12 @@ public class GetCurrentUserUseCaseImpl implements GetCurrentUserUseCase {
     @Transactional(readOnly = true)
     public GetCurrentUserResult execute(final GetCurrentUserCommand command) {
         User user = findActiveUser(command.userId()); // 인증된 본인 계정의 현재 상태 조회
-        return toResult(user); // 공개 계정 정보 반환
+        return GetCurrentUserResult.from(user); // 공개 계정 정보 반환
     }
 
     private User findActiveUser(final Long userId) {
         return userRepository.findById(userId)
                 .filter(user -> user.getStatus() == UserStatus.ACTIVE)
                 .orElseThrow(() -> new BusinessException(UserErrorCode.UNAUTHENTICATED));
-    }
-
-    private GetCurrentUserResult toResult(final User user) {
-        return new GetCurrentUserResult(user.getId(), user.getName(), user.getEmail(), user.getRole(), user.getStatus());
     }
 }

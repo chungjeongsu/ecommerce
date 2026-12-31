@@ -1,2 +1,13 @@
 package com.ecommerce.project.user.internal.application.result;
-public record UpdateUserResult(Long userId, String name) {}
+
+import com.ecommerce.project.user.internal.domain.User;
+
+public record UpdateUserResult(
+        Long userId,
+        String name
+) {
+
+    public static UpdateUserResult from(final User user) {
+        return new UpdateUserResult(user.getId(), user.getName());
+    }
+}

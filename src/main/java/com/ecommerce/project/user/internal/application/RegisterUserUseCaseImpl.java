@@ -1,9 +1,12 @@
 package com.ecommerce.project.user.internal.application;
+
 import com.ecommerce.project.global.exception.BusinessException;
 import com.ecommerce.project.user.internal.application.command.RegisterUserCommand;
 import com.ecommerce.project.user.internal.application.result.RegisterUserResult;
 import com.ecommerce.project.user.internal.application.usecase.RegisterUserUseCase;
-import com.ecommerce.project.user.internal.domain.*;
+import com.ecommerce.project.user.internal.domain.User;
+import com.ecommerce.project.user.internal.domain.UserRole;
+import com.ecommerce.project.user.internal.domain.UserStatus;
 import com.ecommerce.project.user.internal.exception.UserErrorCode;
 import com.ecommerce.project.user.internal.persist.UserRepository;
 import java.util.List;
@@ -12,8 +15,10 @@ import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
+
 @Service
 @Validated
 @RequiredArgsConstructor
@@ -22,17 +27,17 @@ public class RegisterUserUseCaseImpl implements RegisterUserUseCase {
     private final PasswordEncoder passwordEncoder;
 
     @Override
-    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public RegisterUserResult execute(final RegisterUserCommand command) {
         List<User> users = userRepository.findAllByEmailForUpdate(command.email()); // 이메일별 변경 직렬화
         ensureRegistrationAllowed(users, command.role());
-        String hash = passwordEncoder.encode(command.password());
-        User user = User.of(command.name(), command.email(), hash, command.role());
-        User saved = saveUser(user);
-        return toResult(saved);
+        String passwordHash = passwordEncoder.encode(command.password());
+        User user = User.of(command.name(), command.email(), passwordHash, command.role());
+        User savedUser = saveUser(user);
+        return RegisterUserResult.from(savedUser);
     }
 
-    private void ensureRegistrationAllowed(List<User> users, UserRole role) {
+    private void ensureRegistrationAllowed(final List<User> users, final UserRole role) {
         if (users.stream().anyMatch(user -> user.getStatus() == UserStatus.WITHDRAWN)) {
             throw new BusinessException(UserErrorCode.WITHDRAWN_EMAIL);
         }
@@ -41,7 +46,7 @@ public class RegisterUserUseCaseImpl implements RegisterUserUseCase {
         }
     }
 
-    private User saveUser(User user) {
+    private User saveUser(final User user) {
         try {
             return userRepository.saveAndFlush(user);
         } catch (DataIntegrityViolationException exception) {
@@ -54,9 +59,5 @@ public class RegisterUserUseCaseImpl implements RegisterUserUseCase {
             }
             throw exception;
         }
-    }
-
-    private RegisterUserResult toResult(User user) {
-        return new RegisterUserResult(user.getId(), user.getName(), user.getEmail(), user.getRole(), user.getStatus());
     }
 }
