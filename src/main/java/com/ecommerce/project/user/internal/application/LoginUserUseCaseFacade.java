@@ -1,22 +1,30 @@
 package com.ecommerce.project.user.internal.application;
+
 import com.ecommerce.project.user.internal.application.command.LoginUserCommand;
+import com.ecommerce.project.user.internal.application.result.LoginUserAuthenticationResult;
 import com.ecommerce.project.user.internal.application.result.LoginUserResult;
 import com.ecommerce.project.user.internal.application.usecase.LoginUserUseCase;
-import com.ecommerce.project.user.internal.persist.*;
+import com.ecommerce.project.user.internal.persist.UserSessionLock;
+import com.ecommerce.project.user.internal.persist.UserSessionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
-@Service @Validated @RequiredArgsConstructor
+
+@Service
+@Validated
+@RequiredArgsConstructor
 public class LoginUserUseCaseFacade implements LoginUserUseCase {
- private final LoginUserUseCaseImpl authentication;
- private final UserSessionLock locks;
- private final UserSessionRepository sessions;
- public LoginUserResult execute(LoginUserCommand command) {
-  long id=authentication.findCandidate(command);
-  return locks.withLock(id, () -> {
-   var user=authentication.authenticate(id,command);
-   String sessionId=sessions.issue(user.userId(),user.role());
-   return new LoginUserResult(user.userId(),user.name(),user.email(),user.role(),user.status(),sessionId);
-  });
- }
+    private final LoginUserUseCaseImpl authentication;
+    private final UserSessionLock userSessionLock;
+    private final UserSessionRepository userSessionRepository;
+
+    @Override
+    public LoginUserResult execute(final LoginUserCommand command) {
+        long userId = authentication.findCandidate(command);
+        return userSessionLock.withLock(userId, () -> {
+            LoginUserAuthenticationResult authenticatedUser = authentication.authenticate(userId, command);
+            String sessionId = userSessionRepository.issue(authenticatedUser.userId(), authenticatedUser.role());
+            return LoginUserResult.from(authenticatedUser, sessionId);
+        });
+    }
 }
