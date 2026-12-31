@@ -6,9 +6,16 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
-public record ApprovePaymentReq(@NotNull @Positive Long buyerId,
-                                @NotBlank @Size(max = 200) String pgPaymentKey) {
-    public ApprovePaymentCommand toCommand(Long paymentId) {
+public record ApprovePaymentReq(
+        @NotNull
+        @Positive
+        Long buyerId,
+        @NotBlank
+        @Size(max = 200)
+        String pgPaymentKey
+) {
+
+    public ApprovePaymentCommand toCommand(final Long paymentId) {
         return new ApprovePaymentCommand(paymentId, buyerId, pgPaymentKey);
     }
 }
