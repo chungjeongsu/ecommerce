@@ -77,7 +77,13 @@ class LoginUserUseCaseTest {
   // when
   var result=facade.execute(command);
   // then
-  assertEquals("new",result.sessionId()); var order=inOrder(authentication,sessions);
+  assertEquals("new",result.sessionId());
+  assertEquals(1L,result.userId());
+  assertEquals("판매자",result.name());
+  assertEquals("a@b",result.email());
+  assertEquals(UserRole.SELLER,result.role());
+  assertEquals(UserStatus.ACTIVE,result.status());
+  var order=inOrder(authentication,sessions);
   order.verify(authentication).findCandidate(command); order.verify(authentication).authenticate(1,command); order.verify(sessions).issue(1,UserRole.SELLER);
   assertFalse(command.toString().contains("1234567")); assertFalse(result.toString().contains("new"));
  }

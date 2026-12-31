@@ -12,19 +12,17 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @RequiredArgsConstructor
 public class LogoutUserUseCaseImpl implements LogoutUserUseCase {
- private final UserSessionRepository sessions;
+    private final UserSessionRepository userSessionRepository;
 
- @Override
- public LogoutUserResult execute(final LogoutUserCommand command) {
-  deleteCurrentSession(command.sessionId()); // 현재 장치의 세션 삭제
-  return toResult(); // Cookie 삭제 의도 반환
- }
+    @Override
+    public LogoutUserResult execute(final LogoutUserCommand command) {
+        deleteCurrentSession(command.sessionId()); // 현재 장치의 세션 삭제
+        return new LogoutUserResult(true);
+    }
 
- private void deleteCurrentSession(String sessionId) {
-  if(sessionId!=null && !sessionId.isBlank()) sessions.delete(sessionId);
- }
-
- private LogoutUserResult toResult() {
-  return new LogoutUserResult(true);
- }
+    private void deleteCurrentSession(final String sessionId) {
+        if (sessionId != null && !sessionId.isBlank()) {
+            userSessionRepository.delete(sessionId);
+        }
+    }
 }
