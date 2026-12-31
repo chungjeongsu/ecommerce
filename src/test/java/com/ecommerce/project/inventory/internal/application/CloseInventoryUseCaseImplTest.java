@@ -91,4 +91,42 @@ class CloseInventoryUseCaseImplTest {
         verify(repository, never()).saveAndFlush(any());
     }
 
+    @Test
+    @DisplayName("판매자 권한 확인 결과가 없으면 Variant 조회보다 먼저 마감을 거부한다")
+    void rejectsMissingSellerAuthorizationBeforeVariantLookup() {
+        // given
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(null);
+
+        // when & then
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> useCase.execute(new CloseInventoryCommand(1L, 2L)));
+        assertEquals(InventoryErrorCode.SELLER_NOT_AUTHORIZED, error.getErrorCode());
+        verifyNoInteractions(variantApi, repository);
+    }
+
+    @Test
+    @DisplayName("마감은 판매자 확인과 소유권 조회 후 재고를 잠그고 상태와 수량을 반환한다")
+    void closesAfterAuthorizationAndOwnershipLookup() {
+        // given
+        Inventory inventory = Inventory.of(2L, 10);
+        inventory.resume();
+        when(authorizeSellerApi.execute(new AuthorizeSellerReq(1L))).thenReturn(new AuthorizeSellerRes(true));
+        when(variantApi.execute(new GetInventoryVariantReq(2L)))
+                .thenReturn(new GetInventoryVariantRes(10L, 1L, false, false));
+        when(repository.findByVariantIdForUpdate(2L)).thenReturn(Optional.of(inventory));
+        when(repository.saveAndFlush(inventory)).thenReturn(inventory);
+
+        // when
+        var result = useCase.execute(new CloseInventoryCommand(1L, 2L));
+
+        // then
+        var calls = inOrder(authorizeSellerApi, variantApi, repository);
+        calls.verify(authorizeSellerApi).execute(new AuthorizeSellerReq(1L));
+        calls.verify(variantApi).execute(new GetInventoryVariantReq(2L));
+        calls.verify(repository).findByVariantIdForUpdate(2L);
+        calls.verify(repository).saveAndFlush(inventory);
+        assertEquals(inventory.getId(), result.inventoryId());
+        assertEquals(10, result.totalQuantity());
+        assertEquals(InventoryStatus.CLOSED, result.status());
+    }
 }
