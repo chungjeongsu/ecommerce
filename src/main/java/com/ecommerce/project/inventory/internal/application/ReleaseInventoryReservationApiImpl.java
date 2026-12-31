@@ -19,36 +19,52 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @RequiredArgsConstructor
 public class ReleaseInventoryReservationApiImpl implements ReleaseInventoryReservationApi {
+
     private final InventoryRepository inventoryRepository;
 
     @Override
     @Transactional
-    public ReleaseInventoryReservationRes execute(ReleaseInventoryReservationReq request) {
+    public ReleaseInventoryReservationRes execute(final ReleaseInventoryReservationReq request) {
+        ensureValidRequest(request);
+        List<Inventory> inventories = findOrderInventoriesForUpdate(request.orderId());
+        return releaseReservations(inventories, request.orderId());
+    }
+
+    private void ensureValidRequest(final ReleaseInventoryReservationReq request) {
         if (request == null || request.orderId() == null || request.orderId() <= 0) {
             throw new IllegalArgumentException("유효한 주문 ID가 필요합니다.");
         }
-        List<Inventory> inventories = inventoryRepository.findAllByOrderIdForUpdateOrderById(request.orderId());
+    }
+
+    private List<Inventory> findOrderInventoriesForUpdate(final Long orderId) {
+        List<Inventory> inventories = inventoryRepository.findAllByOrderIdForUpdateOrderById(orderId);
         if (inventories.isEmpty()) {
             throw new BusinessException(InventoryErrorCode.RESERVATION_NOT_FOUND);
         }
-        int count = 0;
-        int quantity = 0;
+        return inventories;
+    }
+
+    private ReleaseInventoryReservationRes releaseReservations(
+            final List<Inventory> inventories, final Long orderId
+    ) {
+        int reservationCount = 0;
+        int totalReservedQuantity = 0;
         for (Inventory inventory : inventories) {
             for (InventoryReservation reservation : inventory.getReservations()) {
-                if (!reservation.getOrderId().equals(request.orderId())) {
+                if (!reservation.getOrderId().equals(orderId)) {
                     continue;
                 }
                 if (reservation.getStatus() != InventoryReservationStatus.RESERVED) {
                     throw new BusinessException(InventoryErrorCode.RESERVATION_ALREADY_FINISHED);
                 }
                 inventory.releaseReservation(reservation);
-                count++;
-                quantity += reservation.getQuantity();
+                reservationCount++;
+                totalReservedQuantity += reservation.getQuantity();
             }
         }
-        if (count == 0) {
+        if (reservationCount == 0) {
             throw new BusinessException(InventoryErrorCode.RESERVATION_NOT_FOUND);
         }
-        return new ReleaseInventoryReservationRes(count, quantity);
+        return new ReleaseInventoryReservationRes(reservationCount, totalReservedQuantity);
     }
 }
