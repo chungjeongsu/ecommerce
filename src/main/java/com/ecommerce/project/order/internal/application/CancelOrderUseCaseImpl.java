@@ -25,15 +25,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Validated
 @RequiredArgsConstructor
 public class CancelOrderUseCaseImpl implements CancelOrderUseCase {
-    private final OrderRepository repository;
-    private final AuthorizeBuyerApi users;
+
+    private final OrderRepository orderRepository;
+    private final AuthorizeBuyerApi authorizeBuyerApi;
     private final PrepareOrderTerminationApi payment;
-    private final ReleaseInventoryReservationApi inventory;
+    private final ReleaseInventoryReservationApi releaseInventoryReservationApi;
     private final Clock clock;
 
     @Override
     @Transactional
-    public CancelOrderResult execute(CancelOrderCommand command) {
+    public CancelOrderResult execute(final CancelOrderCommand command) {
         validateCommand(command); // 입력 확인
         authorizeBuyer(command); // 구매자 권한 확인
         Order order = findOrder(command); // 주문 잠금 조회
@@ -45,25 +46,25 @@ public class CancelOrderUseCaseImpl implements CancelOrderUseCase {
         return toResult(order); // 결과 변환
     }
 
-    private void validateCommand(CancelOrderCommand command) {
+    private void validateCommand(final CancelOrderCommand command) {
         if (command == null || command.buyerId() == null || command.buyerId() <= 0 || command.orderCode() == null) {
             throw new BusinessException(OrderErrorCode.INVALID_REQUEST);
         }
     }
 
-    private void authorizeBuyer(CancelOrderCommand command) {
-        var authorization = users.execute(new AuthorizeBuyerReq(command.buyerId()));
+    private void authorizeBuyer(final CancelOrderCommand command) {
+        var authorization = authorizeBuyerApi.execute(new AuthorizeBuyerReq(command.buyerId()));
         if (authorization == null || !authorization.authorized()) {
             throw new BusinessException(OrderErrorCode.BUYER_NOT_AUTHORIZED);
         }
     }
 
-    private Order findOrder(CancelOrderCommand command) {
-        return repository.findByOrderCode(command.orderCode())
+    private Order findOrder(final CancelOrderCommand command) {
+        return orderRepository.findByOrderCode(command.orderCode())
                 .orElseThrow(() -> new BusinessException(OrderErrorCode.ORDER_NOT_FOUND));
     }
 
-    private void ensureCancelable(Order order, CancelOrderCommand command) {
+    private void ensureCancelable(final Order order, final CancelOrderCommand command) {
         if (!order.getBuyerId().equals(command.buyerId())) {
             throw new BusinessException(OrderErrorCode.ORDER_NOT_OWNED);
         }
@@ -72,7 +73,7 @@ public class CancelOrderUseCaseImpl implements CancelOrderUseCase {
         }
     }
 
-    private void preparePayment(Order order) {
+    private void preparePayment(final Order order) {
         var preparation = payment.prepare(new PrepareOrderTerminationReq(
                 order.getId(), PrepareOrderTerminationReq.Purpose.CANCEL, LocalDateTime.now(clock), order.getExpiresAt()));
         if (!preparation.allowed()) {
@@ -80,11 +81,11 @@ public class CancelOrderUseCaseImpl implements CancelOrderUseCase {
         }
     }
 
-    private void releaseInventory(Order order) {
-        inventory.execute(new ReleaseInventoryReservationReq(order.getId()));
+    private void releaseInventory(final Order order) {
+        releaseInventoryReservationApi.execute(new ReleaseInventoryReservationReq(order.getId()));
     }
 
-    private CancelOrderResult toResult(Order order) {
+    private CancelOrderResult toResult(final Order order) {
         return new CancelOrderResult(order.getOrderCode(), order.getStatus());
     }
 }

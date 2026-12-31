@@ -15,11 +15,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class ExpireOrderByPaymentApiImpl implements ExpireOrderByPaymentApi {
+
     private final OrderRepository orderRepository;
 
     @Override
     @Transactional
-    public ExpireOrderByPaymentRes execute(ExpireOrderByPaymentReq request) {
+    public ExpireOrderByPaymentRes execute(final ExpireOrderByPaymentReq request) {
         if (request == null || request.orderId() == null || request.orderId() <= 0 || request.currentTime() == null) {
             throw new IllegalArgumentException("유효한 주문 요청이 필요합니다.");
         }
