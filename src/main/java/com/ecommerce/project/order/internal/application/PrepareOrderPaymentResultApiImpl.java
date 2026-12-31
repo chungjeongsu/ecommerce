@@ -19,21 +19,22 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @RequiredArgsConstructor
 public class PrepareOrderPaymentResultApiImpl implements PrepareOrderPaymentResultApi {
-    private final OrderRepository repository;
+
+    private final OrderRepository orderRepository;
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public PrepareOrderPaymentResultRes execute(@NotNull @Valid PrepareOrderPaymentResultReq request) {
+    public PrepareOrderPaymentResultRes execute(@NotNull @Valid final PrepareOrderPaymentResultReq request) {
         Order order = findOrder(request);
         return toResponse(order);
     }
 
-    private Order findOrder(PrepareOrderPaymentResultReq request) {
-        return repository.findLockedById(request.orderId())
+    private Order findOrder(final PrepareOrderPaymentResultReq request) {
+        return orderRepository.findLockedById(request.orderId())
                 .orElseThrow(() -> new BusinessException(OrderErrorCode.ORDER_NOT_FOUND));
     }
 
-    private PrepareOrderPaymentResultRes toResponse(Order order) {
+    private PrepareOrderPaymentResultRes toResponse(final Order order) {
         var status = switch (order.getStatus()) {
             case ACCEPTED -> PrepareOrderPaymentResultRes.Status.ACCEPTED;
             case CANCELLED -> PrepareOrderPaymentResultRes.Status.CANCELLED;

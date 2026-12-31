@@ -1,6 +1,6 @@
 package com.ecommerce.project.payment.internal.presentation.controller;
 
-import com.ecommerce.project.payment.internal.application.command.CreatePaymentCommand;
+import com.ecommerce.project.payment.internal.application.result.CreatePaymentResult;
 import com.ecommerce.project.payment.internal.application.usecase.CreatePaymentUseCase;
 import com.ecommerce.project.payment.internal.presentation.request.CreatePaymentReq;
 import com.ecommerce.project.payment.internal.presentation.response.CreatePaymentRes;
@@ -17,13 +17,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/payments")
 @RequiredArgsConstructor
 public class CreatePaymentController {
-    private final CreatePaymentUseCase useCase;
+
+    private final CreatePaymentUseCase createPaymentUseCase;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public CreatePaymentRes create(@Valid @RequestBody CreatePaymentReq request) {
-        var result = useCase.execute(new CreatePaymentCommand(request.buyerId(), request.orderId(), request.amount()));
-        return new CreatePaymentRes(result.paymentId(), result.orderId(), result.amount(), result.status(),
-                result.pgOrderId(), result.expiresAt());
+    public CreatePaymentRes create(@Valid @RequestBody final CreatePaymentReq request) {
+        CreatePaymentResult result = createPaymentUseCase.execute(request.toCommand());
+        return CreatePaymentRes.from(result);
     }
 }

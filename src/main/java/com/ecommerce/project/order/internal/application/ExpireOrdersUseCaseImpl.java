@@ -15,24 +15,25 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class ExpireOrdersUseCaseImpl implements ExpireOrdersUseCase {
-    private final OrderRepository repository;
+
+    private final OrderRepository orderRepository;
     private final ExpireOrderUseCase expireOrderUseCase;
     private final Clock clock;
 
     @Override
     public void execute() {
         LocalDateTime currentTime = LocalDateTime.now(clock);
-        List<Long> candidates = repository.findExpiredCandidateIds(currentTime);
+        List<Long> candidates = orderRepository.findExpiredCandidateIds(currentTime);
         processCandidates(candidates, currentTime);
     }
 
-    private void processCandidates(List<Long> candidates, LocalDateTime currentTime) {
+    private void processCandidates(final List<Long> candidates, final LocalDateTime currentTime) {
         for (Long orderId : candidates) {
             expire(orderId, currentTime);
         }
     }
 
-    private void expire(Long orderId, LocalDateTime currentTime) {
+    private void expire(final Long orderId, final LocalDateTime currentTime) {
         try {
             expireOrderUseCase.execute(new ExpireOrderCommand(orderId, currentTime));
         } catch (Exception exception) {

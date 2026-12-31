@@ -261,4 +261,23 @@ class InMemoryUserSessionRepositoryImplTest {
   }
  }
 
+    @Test
+    @DisplayName("잠금 안의 작업이 실패해도 예외를 전달하고 다른 스레드의 같은 사용자 작업을 허용한다")
+    void releasesLockAfterFailure() throws Exception {
+        // given
+        UserSessionLock locks = new UserSessionLock();
+        IllegalStateException failure = new IllegalStateException("작업 실패");
+
+        // when
+        IllegalStateException actual = assertThrows(IllegalStateException.class,
+                () -> locks.withLock(1L, () -> {
+                    throw failure;
+                }));
+
+        // then
+        assertSame(failure, actual);
+        FutureTask<Integer> nextWork = new FutureTask<>(() -> locks.withLock(1L, () -> 42));
+        Thread.startVirtualThread(nextWork);
+        assertEquals(42, nextWork.get(5, TimeUnit.SECONDS));
+    }
 }

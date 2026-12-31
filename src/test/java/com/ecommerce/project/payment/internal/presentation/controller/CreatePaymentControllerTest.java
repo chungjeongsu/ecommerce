@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.ecommerce.project.global.exception.BusinessException;
 import com.ecommerce.project.global.exception.ControllerAdvice;
+import com.ecommerce.project.payment.internal.application.command.CreatePaymentCommand;
 import com.ecommerce.project.payment.internal.application.result.CreatePaymentResult;
 import com.ecommerce.project.payment.internal.application.usecase.CreatePaymentUseCase;
 import com.ecommerce.project.payment.internal.domain.PaymentStatus;
@@ -35,6 +36,7 @@ class CreatePaymentControllerTest {
                 .andExpect(jsonPath("$.pgOrderId").value("pg-id"))
                 .andExpect(jsonPath("$.expiresAt").value("2026-01-01T01:00:00"))
                 .andExpect(jsonPath("$.pgApprovalIdempotencyKey").doesNotExist());
+        verify(useCase).execute(new CreatePaymentCommand(1L, 2L, 100L));
     }
 
     @Test

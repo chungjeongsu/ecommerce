@@ -59,9 +59,9 @@ class InventoryManualControlApiIntegrationTest {
             return new long[]{scenario < 2 ? requester.getId() : seller.getId(), variant.getId()};
         });
         // when & then
-        mvc.perform(patch("/variants/{variantId}/inventory/status", ids[1])
+        mvc.perform(patch("/variants/{variantId}/inventory/{action}", ids[1], "ACTIVE".equals(target) ? "resume" : "close")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"sellerId\":%d,\"status\":\"%s\"}".formatted(ids[0], target)))
+                .content("{\"sellerId\":%d}".formatted(ids[0])))
                 .andExpect(status().is(expected.getStatus().value()))
                 .andExpect(jsonPath("$.message").value(expected.getMessage()));
     }

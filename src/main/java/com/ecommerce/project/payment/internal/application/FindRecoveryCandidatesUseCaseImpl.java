@@ -14,12 +14,13 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @RequiredArgsConstructor
 public class FindRecoveryCandidatesUseCaseImpl implements FindRecoveryCandidatesUseCase {
-    private final PaymentRepository payments;
+
+    private final PaymentRepository paymentRepository;
 
     @Override
     @Transactional(readOnly = true)
-    public FindRecoveryCandidatesResult execute(FindRecoveryCandidatesCommand command) {
-        var ids = payments.findRecoveryCandidates(command.cursor(), command.cutoff(),
+    public FindRecoveryCandidatesResult execute(final FindRecoveryCandidatesCommand command) {
+        var ids = paymentRepository.findRecoveryCandidates(command.cursor(), command.cutoff(),
                 PageRequest.of(0, command.batchSize())); // 커서 이후 복구 후보 조회
         return new FindRecoveryCandidatesResult(ids);
     }

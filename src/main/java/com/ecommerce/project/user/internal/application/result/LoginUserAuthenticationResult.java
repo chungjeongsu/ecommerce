@@ -1,2 +1,23 @@
 package com.ecommerce.project.user.internal.application.result;
-public record LoginUserAuthenticationResult(long userId, String name, String email, com.ecommerce.project.user.internal.domain.UserRole role, com.ecommerce.project.user.internal.domain.UserStatus status) { @Override public String toString() { return "LoginUserAuthenticationResult[redacted]"; } }
+
+import com.ecommerce.project.user.internal.domain.User;
+import com.ecommerce.project.user.internal.domain.UserRole;
+import com.ecommerce.project.user.internal.domain.UserStatus;
+
+public record LoginUserAuthenticationResult(
+        long userId,
+        String name,
+        String email,
+        UserRole role,
+        UserStatus status
+) {
+
+    public static LoginUserAuthenticationResult from(final User user) {
+        return new LoginUserAuthenticationResult(user.getId(), user.getName(), user.getEmail(), user.getRole(), user.getStatus());
+    }
+
+    @Override
+    public String toString() {
+        return "LoginUserAuthenticationResult[redacted]";
+    }
+}

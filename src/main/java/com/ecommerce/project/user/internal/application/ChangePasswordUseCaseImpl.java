@@ -27,8 +27,8 @@ public class ChangePasswordUseCaseImpl implements ChangePasswordUseCase {
         User user = findActiveUserForUpdate(command.userId()); // 본인 계정을 잠근 뒤 최신 상태 조회
         ensureCurrentPasswordMatches(user, command.currentPassword()); // 잠금 보유 중 현재 해시 대조
         ensureNewPasswordValid(command.newPassword()); // 원문 비밀번호 규칙은 Application에서 검증
-        String hash = passwordEncoder.encode(command.newPassword());
-        user.changePasswordHash(hash); // 기존 Domain 해시 규칙 적용
+        String passwordHash = passwordEncoder.encode(command.newPassword());
+        user.changePasswordHash(passwordHash); // 기존 Domain 해시 규칙 적용
         userRepository.save(user);
         return toResult();
     }

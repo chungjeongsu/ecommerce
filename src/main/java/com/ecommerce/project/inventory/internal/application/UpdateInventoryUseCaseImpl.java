@@ -12,6 +12,7 @@ import com.ecommerce.project.product.api.request.GetInventoryVariantReq;
 import com.ecommerce.project.product.api.response.GetInventoryVariantRes;
 import com.ecommerce.project.user.api.AuthorizeSellerApi;
 import com.ecommerce.project.user.api.request.AuthorizeSellerReq;
+import com.ecommerce.project.user.api.response.AuthorizeSellerRes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -22,6 +23,7 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @RequiredArgsConstructor
 public class UpdateInventoryUseCaseImpl implements UpdateInventoryUseCase {
+
     private final InventoryRepository inventoryRepository;
     private final AuthorizeSellerApi authorizeSellerApi;
     private final GetInventoryVariantApi getInventoryVariantApi;
@@ -32,23 +34,17 @@ public class UpdateInventoryUseCaseImpl implements UpdateInventoryUseCase {
         ensureValidCommand(command);
 
         var authorization = authorizeSellerApi.execute(new AuthorizeSellerReq(command.sellerId()));
-        if (authorization == null || !authorization.authorized()) {
-            throw new BusinessException(InventoryErrorCode.SELLER_NOT_AUTHORIZED);
-        }
+        ensureSellerAuthorized(authorization);
 
         GetInventoryVariantRes variant = getInventoryVariantApi.execute(
                 new GetInventoryVariantReq(command.variantId()));
-        if (!command.sellerId().equals(variant.sellerId())) {
-            throw new BusinessException(InventoryErrorCode.VARIANT_OWNER_MISMATCH);
-        }
+        ensureSellerOwnsVariant(command.sellerId(), variant.sellerId());
 
-        Inventory inventory = inventoryRepository.findByVariantIdForUpdate(command.variantId())
-                .orElseThrow(() -> new BusinessException(InventoryErrorCode.INVENTORY_NOT_FOUND));
+        Inventory inventory = findInventoryForUpdate(command.variantId());
         changeTotalQuantity(inventory, command.totalQuantity());
         Inventory savedInventory = inventoryRepository.saveAndFlush(inventory);
 
-        return new UpdateInventoryResult(
-                savedInventory.getId(), savedInventory.getTotalQuantity(), savedInventory.getStatus());
+        return UpdateInventoryResult.from(savedInventory);
     }
 
     private void ensureValidCommand(final UpdateInventoryCommand command) {
@@ -59,6 +55,23 @@ public class UpdateInventoryUseCaseImpl implements UpdateInventoryUseCase {
         if (command.totalQuantity() < 0) {
             throw new IllegalArgumentException("총 재고 수량은 0 이상이어야 합니다.");
         }
+    }
+
+    private void ensureSellerAuthorized(final AuthorizeSellerRes authorization) {
+        if (authorization == null || !authorization.authorized()) {
+            throw new BusinessException(InventoryErrorCode.SELLER_NOT_AUTHORIZED);
+        }
+    }
+
+    private void ensureSellerOwnsVariant(final Long sellerId, final Long variantSellerId) {
+        if (!sellerId.equals(variantSellerId)) {
+            throw new BusinessException(InventoryErrorCode.VARIANT_OWNER_MISMATCH);
+        }
+    }
+
+    private Inventory findInventoryForUpdate(final Long variantId) {
+        return inventoryRepository.findByVariantIdForUpdate(variantId)
+                .orElseThrow(() -> new BusinessException(InventoryErrorCode.INVENTORY_NOT_FOUND));
     }
 
     private void changeTotalQuantity(final Inventory inventory, final int totalQuantity) {
