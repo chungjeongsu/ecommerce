@@ -50,13 +50,13 @@ class CloseInventoryApiIntegrationTest {
             return new Long[]{seller.getId(), other.getId(), first.getId(), second.getId()};
         });
         // when & then
-        mvc.perform(patch("/variants/{variantId}/inventory/status", ids[2]).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"sellerId\":%d,\"status\":\"CLOSING\"}".formatted(ids[1]))).andExpect(status().isForbidden());
-        mvc.perform(patch("/variants/{variantId}/inventory/status", ids[2]).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"sellerId\":%d,\"status\":\"CLOSING\"}".formatted(ids[0]))).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CLOSED"));
-        mvc.perform(patch("/variants/{variantId}/inventory/status", ids[3]).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"sellerId\":%d,\"status\":\"CLOSING\"}".formatted(ids[0]))).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CLOSING"));
-        mvc.perform(patch("/variants/{variantId}/inventory/status", ids[3]).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"sellerId\":%d,\"status\":\"ACTIVE\"}".formatted(ids[0]))).andExpect(status().isConflict());
+        mvc.perform(patch("/variants/{variantId}/inventory/close", ids[2]).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"sellerId\":%d}".formatted(ids[1]))).andExpect(status().isForbidden());
+        mvc.perform(patch("/variants/{variantId}/inventory/close", ids[2]).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"sellerId\":%d}".formatted(ids[0]))).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CLOSED"));
+        mvc.perform(patch("/variants/{variantId}/inventory/close", ids[3]).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"sellerId\":%d}".formatted(ids[0]))).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CLOSING"));
+        mvc.perform(patch("/variants/{variantId}/inventory/resume", ids[3]).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"sellerId\":%d}".formatted(ids[0]))).andExpect(status().isConflict());
     }
 }
