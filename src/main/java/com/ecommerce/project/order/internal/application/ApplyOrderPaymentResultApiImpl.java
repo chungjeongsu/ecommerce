@@ -22,25 +22,32 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @RequiredArgsConstructor
 public class ApplyOrderPaymentResultApiImpl implements ApplyOrderPaymentResultApi {
-    private final PrepareOrderPaymentResultApi prepare;
-    private final OrderRepository repository;
+
+    private final PrepareOrderPaymentResultApi prepareOrderPaymentResultApi;
+    private final OrderRepository orderRepository;
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public ApplyOrderPaymentResultRes execute(@NotNull @Valid ApplyOrderPaymentResultReq request) {
-        var current = prepare.execute(new PrepareOrderPaymentResultReq(request.orderId()));
+    public ApplyOrderPaymentResultRes execute(@NotNull @Valid final ApplyOrderPaymentResultReq request) {
+        var current = prepareOrderPaymentResultApi.execute(new PrepareOrderPaymentResultReq(request.orderId()));
         boolean changed = apply(request, current);
         return new ApplyOrderPaymentResultRes(request.orderId(), ApplyOrderPaymentResultRes.Status.valueOf(request.outcome().name()), changed);
     }
 
-    private boolean apply(ApplyOrderPaymentResultReq request, PrepareOrderPaymentResultRes current) {
-        if (current.status().name().equals(request.outcome().name())) return false;
-        if (current.status() != PrepareOrderPaymentResultRes.Status.ACCEPTED) throw new BusinessException(OrderErrorCode.PAYMENT_RESULT_CONFLICT);
-        Order order = repository.findById(request.orderId()).orElseThrow(() -> new BusinessException(OrderErrorCode.ORDER_NOT_FOUND));
+    private boolean apply(final ApplyOrderPaymentResultReq request, final PrepareOrderPaymentResultRes current) {
+        if (current.status().name().equals(request.outcome().name())) {
+            return false;
+        }
+        if (current.status() != PrepareOrderPaymentResultRes.Status.ACCEPTED) {
+            throw new BusinessException(OrderErrorCode.PAYMENT_RESULT_CONFLICT);
+        }
+        Order order = orderRepository.findById(request.orderId()).orElseThrow(() -> new BusinessException(OrderErrorCode.ORDER_NOT_FOUND));
         switch (request.outcome()) {
             case CANCELLED -> order.cancel();
             case EXPIRED -> {
-                if (request.confirmedAt().isBefore(order.getExpiresAt())) throw new BusinessException(OrderErrorCode.PAYMENT_RESULT_CONFLICT);
+                if (request.confirmedAt().isBefore(order.getExpiresAt())) {
+                    throw new BusinessException(OrderErrorCode.PAYMENT_RESULT_CONFLICT);
+                }
                 order.expire(request.confirmedAt());
             }
         }

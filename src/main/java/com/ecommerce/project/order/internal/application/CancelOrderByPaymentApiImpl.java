@@ -15,11 +15,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class CancelOrderByPaymentApiImpl implements CancelOrderByPaymentApi {
+
     private final OrderRepository orderRepository;
 
     @Override
     @Transactional
-    public CancelOrderByPaymentRes execute(CancelOrderByPaymentReq request) {
+    public CancelOrderByPaymentRes execute(final CancelOrderByPaymentReq request) {
         if (request == null || request.orderId() == null || request.orderId() <= 0) {
             throw new IllegalArgumentException("유효한 주문 요청이 필요합니다.");
         }
