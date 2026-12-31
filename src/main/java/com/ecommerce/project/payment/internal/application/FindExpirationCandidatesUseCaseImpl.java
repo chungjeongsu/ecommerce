@@ -14,12 +14,13 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @RequiredArgsConstructor
 public class FindExpirationCandidatesUseCaseImpl implements FindExpirationCandidatesUseCase {
-    private final PaymentRepository payments;
+
+    private final PaymentRepository paymentRepository;
 
     @Override
     @Transactional(readOnly = true)
-    public FindExpirationCandidatesResult execute(FindExpirationCandidatesCommand command) {
-        var ids = payments.findExpirationCandidates(command.cursor(), command.cutoff(),
+    public FindExpirationCandidatesResult execute(final FindExpirationCandidatesCommand command) {
+        var ids = paymentRepository.findExpirationCandidates(command.cursor(), command.cutoff(),
                 PageRequest.of(0, command.batchSize())); // 커서 이후 만료 후보 조회
         return new FindExpirationCandidatesResult(ids);
     }

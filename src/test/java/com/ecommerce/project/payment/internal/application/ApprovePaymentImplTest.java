@@ -179,4 +179,27 @@ class ApprovePaymentImplTest {
         assertThat(payment.getStatus()).isEqualTo(PaymentStatus.READY);
     }
 
+    @ParameterizedTest
+    @EnumSource(value = PaymentStatus.class, names = {"DONE", "ABORTED", "EXPIRED"})
+    @DisplayName("최종 결제에 늦게 도착한 불명확 PG 결과는 상태와 후속 처리를 보존한다")
+    void preservesFinalStateForPendingResults(final PaymentStatus status) {
+        // given
+        payment.startApproval("key");
+        switch (status) {
+            case DONE -> payment.complete();
+            case ABORTED -> payment.abort();
+            case EXPIRED -> payment.expireByPgConfirmation();
+            default -> throw new IllegalArgumentException("최종 상태가 필요합니다.");
+        }
+
+        // when & then
+        for (var pgStatus : List.of(PgPaymentRes.Status.UNKNOWN, PgPaymentRes.Status.IN_PROGRESS)) {
+            var result = impl.applyResult(processing,
+                    new PgPaymentRes("key", "pg-order", 100, pgStatus, pgStatus.name()));
+            assertThat(result.status()).isEqualTo(status);
+            assertThat(payment.getStatus()).isEqualTo(status);
+        }
+        verifyNoInteractions(cancel, expired, confirm, release);
+    }
+
 }
