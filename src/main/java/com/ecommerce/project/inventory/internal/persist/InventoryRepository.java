@@ -7,9 +7,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface InventoryRepository extends JpaRepository<Inventory, Long>, InventoryLockRepository {
 
-    Optional<Inventory> findByVariantId(Long variantId);
+    Optional<Inventory> findByVariantId(final Long variantId);
 
-    default Optional<Inventory> findByVariantIdForUpdate(Long variantId) {
+    default Optional<Inventory> findByVariantIdForUpdate(final Long variantId) {
         return findAllByVariantIdInForUpdateOrderById(List.of(variantId)).stream().findFirst();
     }
 
