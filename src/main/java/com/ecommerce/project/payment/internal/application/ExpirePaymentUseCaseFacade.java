@@ -5,6 +5,7 @@ import com.ecommerce.project.payment.internal.application.result.ExpirePaymentRe
 import com.ecommerce.project.payment.internal.application.usecase.ExpirePaymentUseCase;
 import com.ecommerce.project.payment.internal.infra.client.PgClient;
 import com.ecommerce.project.payment.internal.infra.response.PgPaymentRes;
+import java.util.Arrays;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -15,28 +16,36 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @RequiredArgsConstructor
 public class ExpirePaymentUseCaseFacade implements ExpirePaymentUseCase {
-    private final ExpirePaymentUseCaseImpl impl;
-    private final ApprovePaymentUseCaseImpl approval;
+
+    private final ExpirePaymentUseCaseImpl paymentUseCaseImpl;
+    private final ApprovePaymentUseCaseImpl approvePaymentUseCaseImpl;
     private final PgClient pgClient;
 
     @Override
-    public ExpirePaymentResult execute(ExpirePaymentCommand command) {
-        var snapshot = impl.prepare(command.paymentId());
-        if (!snapshot.queryPg()) return new ExpirePaymentResult(command.paymentId(), snapshot.status());
-        var p = snapshot.processing();
+    public ExpirePaymentResult execute(final ExpirePaymentCommand command) {
+        var snapshot = paymentUseCaseImpl.prepare(command.paymentId());
+        if (!snapshot.queryPg()) {
+            return new ExpirePaymentResult(command.paymentId(), snapshot.status());
+        }
+        var processing = snapshot.processing();
         PgPaymentRes pg;
-        try { pg = pgClient.findByPaymentKey(p.pgPaymentKey()); }
-        catch (RuntimeException ex) { return new ExpirePaymentResult(command.paymentId(), snapshot.status()); }
-        if (pg == null || pg.status() == PgPaymentRes.Status.UNKNOWN || pg.status() == PgPaymentRes.Status.IN_PROGRESS) return new ExpirePaymentResult(command.paymentId(), snapshot.status());
         try {
-            var result = approval.applyResult(p, pg);
+            pg = pgClient.findByPaymentKey(processing.pgPaymentKey());
+        } catch (RuntimeException ex) {
+            return new ExpirePaymentResult(command.paymentId(), snapshot.status());
+        }
+        if (pg == null || pg.status() == PgPaymentRes.Status.UNKNOWN || pg.status() == PgPaymentRes.Status.IN_PROGRESS) {
+            return new ExpirePaymentResult(command.paymentId(), snapshot.status());
+        }
+        try {
+            var result = approvePaymentUseCaseImpl.applyResult(processing, pg);
             return new ExpirePaymentResult(result.paymentId(), result.status());
         } catch (RuntimeException ex) {
-            String stage = java.util.Arrays.stream(ex.getSuppressed())
+            String stage = Arrays.stream(ex.getSuppressed())
                     .filter(ApprovePaymentUseCaseImpl.FailureStage.class::isInstance)
                     .map(Throwable::getMessage).findFirst().orElse("applyResult");
             log.error("결제 만료 반영 실패 paymentId={} orderId={} pgOrderId={} pgPaymentKey={} pgStatus={} stage={}",
-                    p.paymentId(), p.orderId(), p.pgOrderId(), p.pgPaymentKey(), pg.status(), stage, ex);
+                    processing.paymentId(), processing.orderId(), processing.pgOrderId(), processing.pgPaymentKey(), pg.status(), stage, ex);
             throw ex;
         }
     }

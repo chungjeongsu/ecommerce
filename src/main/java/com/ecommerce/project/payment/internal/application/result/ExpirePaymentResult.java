@@ -1,3 +1,9 @@
 package com.ecommerce.project.payment.internal.application.result;
 
-public record ExpirePaymentResult(Long paymentId, com.ecommerce.project.payment.internal.domain.PaymentStatus status) {}
+import com.ecommerce.project.payment.internal.domain.PaymentStatus;
+
+public record ExpirePaymentResult(
+        Long paymentId,
+        PaymentStatus status
+) {
+}
