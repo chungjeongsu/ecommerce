@@ -1,0 +1,116 @@
+name: Main CI
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  DOCKER_BUILD_RECORD_UPLOAD: 'false'
+
+jobs:
+  build-and-publish:
+    name: Main build and image publication
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      commit_sha: ${{ steps.identity.outputs.commit_sha }}
+      image_tag: ${{ steps.identity.outputs.image_tag }}
+      image_digest: ${{ steps.identity.outputs.image_digest }}
+      image_ref: ${{ steps.identity.outputs.image_ref }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Verify Docker availability
+        run: docker info
+
+      - name: Build and test
+        id: gradle
+        run: bash gradlew clean build --no-daemon --build-cache --console=plain
+
+      - name: Upload failed test reports
+        if: ${{ failure() && steps.gradle.outcome == 'failure' }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: main-test-reports-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build/reports/tests/test/
+            build/test-results/test/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - uses: docker/setup-buildx-action@v4.4.1
+
+      - name: Define image name
+        id: image
+        shell: bash
+        run: |
+          image_name="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "name=$image_name" >> "$GITHUB_OUTPUT"
+          echo "tag=$image_name:sha-$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push image
+        id: push
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64
+          push: true
+          pull: true
+          cache-from: type=gha,scope=ecommerce
+          cache-to: type=gha,scope=ecommerce,mode=max
+          tags: ${{ steps.image.outputs.tag }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: Print image identity
+        id: identity
+        shell: bash
+        env:
+          IMAGE_NAME: ${{ steps.image.outputs.name }}
+          IMAGE_TAG: ${{ steps.image.outputs.tag }}
+          IMAGE_DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          if [[ ! "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            printf '%s\n' 'Registry digest is missing or invalid' >&2
+            exit 1
+          fi
+
+          image_ref="$IMAGE_NAME@$IMAGE_DIGEST"
+          {
+            printf 'commit_sha=%s\n' "$GITHUB_SHA"
+            printf 'image_tag=%s\n' "$IMAGE_TAG"
+            printf 'image_digest=%s\n' "$IMAGE_DIGEST"
+            printf 'image_ref=%s\n' "$image_ref"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            printf '### Published image\n\n'
+            printf '| Field | Value |\n| --- | --- |\n'
+            printf '| Commit SHA | `%s` |\n' "$GITHUB_SHA"
+            printf '| Image tag | `%s` |\n' "$IMAGE_TAG"
+            printf '| Image digest | `%s` |\n' "$IMAGE_DIGEST"
+            printf '| Image reference | `%s` |\n' "$image_ref"
+            printf '| CI run ID | `%s` |\n' "$GITHUB_RUN_ID"
+            printf '| Run attempt | `%s` |\n' "$GITHUB_RUN_ATTEMPT"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
