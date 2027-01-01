@@ -13,6 +13,7 @@ import static java.lang.annotation.RetentionPolicy.RUNTIME;
 
 @Target(TYPE)
 @Retention(RUNTIME)
+@org.springframework.test.context.bean.override.mockito.MockitoBean(types = com.ecommerce.project.payment.internal.infra.client.PgClient.class)
 @Documented
 @SpringBootTest
 @AutoConfigureTestDatabase(replace = Replace.ANY)
