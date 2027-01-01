@@ -20,7 +20,9 @@ class ClockConfigTest {
         // given
         new ApplicationContextRunner()
                 .withUserConfiguration(ModuleConfigurations.class, ClockConsumer.class)
-                .withPropertyValues("order.expiration-duration=45m")
+                .withPropertyValues(
+                        "order.expiration-duration=45m",
+                        "payment.toss.secret-key=test_sk_local_dummy")
                 .run(context -> {
                     // when
                     assertThat(context).hasNotFailed().hasSingleBean(Clock.class);

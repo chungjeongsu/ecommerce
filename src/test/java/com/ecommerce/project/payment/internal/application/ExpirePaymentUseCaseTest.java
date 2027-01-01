@@ -59,4 +59,22 @@ class ExpirePaymentUseCaseTest {
         verifyNoInteractions(approval);
         verify(pg, never()).approve(any());
     }
+    @ParameterizedTest
+    @EnumSource(value = PaymentStatus.class, names = {"IN_PROGRESS", "UNKNOWN"})
+    @DisplayName("PG 조회 통신 실패 시 결제 상태와 예약을 유지한다")
+    void communicationFailure(PaymentStatus status) {
+        // given
+        var impl = mock(ExpirePaymentUseCaseImpl.class);
+        var approval = mock(ApprovePaymentUseCaseImpl.class);
+        var pg = mock(PgClient.class);
+        var processing = new com.ecommerce.project.payment.internal.application.result.PaymentProcessingResult(1L, 2L, 100, "key", "order", "idempotency");
+        when(impl.prepare(1L)).thenReturn(new ExpirePaymentUseCaseImpl.Snapshot(processing, status, true));
+        when(pg.findByPaymentKey("key")).thenThrow(new com.ecommerce.project.payment.internal.infra.client.PgClientException(null, "TRANSPORT_ERROR"));
+        // when
+        var result = new ExpirePaymentUseCaseFacade(impl, approval, pg).execute(new ExpirePaymentCommand(1L));
+        // then
+        assertThat(result.status()).isEqualTo(status);
+        verifyNoInteractions(approval);
+        verify(pg, never()).approve(any());
+    }
 }
