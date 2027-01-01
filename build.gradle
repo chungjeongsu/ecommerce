@@ -60,3 +60,7 @@ tasks.named('asciidoctor') {
 	inputs.dir snippetsDir
 	dependsOn test
 }
+
+tasks.named('bootJar') {
+	archiveFileName = 'app.jar'
+}
