@@ -12,3 +12,10 @@ user:
   session:
     cookie-name: ECOMMERCE_SESSION
     allowed-origins: ${USER_SESSION_ALLOWED_ORIGINS:}
+
+payment:
+  toss:
+    base-url: ${TOSS_PAYMENTS_BASE_URL:https://api.tosspayments.com}
+    secret-key: ${TOSS_PAYMENTS_SECRET_KEY:}
+    connect-timeout: ${TOSS_PAYMENTS_CONNECT_TIMEOUT:3s}
+    response-timeout: ${TOSS_PAYMENTS_RESPONSE_TIMEOUT:10s}

@@ -10,3 +10,7 @@ user:
   session:
     cookie-name: ECOMMERCE_SESSION
     allowed-origins: ${USER_SESSION_ALLOWED_ORIGINS:}
+
+payment:
+  toss:
+    secret-key: test_sk_local_dummy

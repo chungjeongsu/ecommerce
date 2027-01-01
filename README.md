@@ -56,3 +56,44 @@
 | 객체 불변식 | 객체 내부 속성이 만족해야하는 규칙 |
 | 도메인 불변식 | Root Aggregate로 변경/관리되는 모든 도메인 내 객체들이 만족해야 하는 규칙 |
 | 외부 불변식 | 도메인 간 협력에서 만족해야하는 규칙 유즈케이스라고도 부름 |
+
+### 토스페이먼츠 서버 연동
+
+서버 승인·결제 키 조회·PG 주문번호 조회를 지원한다. [코어 API](https://docs.tosspayments.com/reference)와 [인증 규칙](https://docs.tosspayments.com/reference/using-api/authorization)을 따른다. 결제창 UI, Webhook, 취소·환불, 배포는 포함하지 않는다.
+
+실행 환경의 비밀 저장소 또는 셸에서 `TOSS_PAYMENTS_SECRET_KEY`를 주입한다. 키를 파일이나 명령 이력에 직접 적지 않는 Bash 예시:
+
+```bash
+read -rsp 'Toss secret key: ' TOSS_PAYMENTS_SECRET_KEY
+export TOSS_PAYMENTS_SECRET_KEY
+bash gradlew bootRun
+unset TOSS_PAYMENTS_SECRET_KEY
+```
+
+테스트 서버에는 API 개별 연동 테스트 시크릿 키(`test_sk`로 시작)를 사용한다. 주문번호 조회는 `test_gsk`/`live_gsk` 키로 호출할 수 없다. 실제 키는 저장소에 보관하지 않는다. 키가 비어 있으면 기동에 실패한다.
+
+| 환경변수 | 기본값 | 용도 |
+| --- | --- | --- |
+| `TOSS_PAYMENTS_BASE_URL` | `https://api.tosspayments.com` | 로컬 HTTP 대체 서버 또는 토스 주소 |
+| `TOSS_PAYMENTS_CONNECT_TIMEOUT` | `3s` | 연결 제한 시간 |
+| `TOSS_PAYMENTS_RESPONSE_TIMEOUT` | `10s` | 응답 제한 시간 |
+
+제한 시간은 양수 밀리초 이상으로 설정한다. 리다이렉트 및 클라이언트 자동 승인 재시도는 하지 않는다. 응답을 확인할 수 없으면 기존 Application 복구 흐름이 판단한다.
+
+수동 확인 순서:
+
+1. 구매자로 로그인한 뒤 기존 Payment 생성 API를 호출한다.
+2. 생성 응답의 `pgOrderId`와 금액으로 토스 테스트 결제창을 요청한다.
+3. 테스트 인증을 완료한 뒤 받은 실제 `paymentKey`로 기존 결제 승인 API를 호출한다. 로컬 숫자 주문 ID를 PG 주문번호로 보내지 않는다.
+4. 결제 DONE과 재고 예약 확정을 확인한다. 조회 결과의 결제 키·주문번호·금액도 확인한다.
+
+현재 실제 키와 테스트 인증 결과가 없어 이 수동 절차는 미실행이다. 임의 paymentKey로 승인 성공을 검증한 것으로 간주하지 않는다. 외부 테스트 서버 배포도 수행하지 않았다.
+
+자동 검증은 실제 키나 토스 접속 없이 실행한다:
+
+```bash
+bash gradlew test --tests '*TossPg*Test' --tests '*payment.internal.application.*Test'
+bash gradlew test --tests 'com.ecommerce.project.payment.*IntegrationTest'
+```
+
+두 번째 명령의 MySQL 통합 테스트는 Docker가 필요하다. 전체 컨텍스트 테스트는 `@MockitoBean`으로 PgClient를 명시적으로 교체한다. 최종 전체 테스트와 빌드 판정은 Review 실행기에서 수행한다.
