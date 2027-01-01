@@ -97,3 +97,33 @@ bash gradlew test --tests 'com.ecommerce.project.payment.*IntegrationTest'
 ```
 
 두 번째 명령의 MySQL 통합 테스트는 Docker가 필요하다. 전체 컨텍스트 테스트는 `@MockitoBean`으로 PgClient를 명시적으로 교체한다. 최종 전체 테스트와 빌드 판정은 Review 실행기에서 수행한다.
+
+# 4. CI와 Docker 이미지
+
+`.github/workflows/pr-ci.yml`은 main 대상 PR의 생성·재개·커밋 추가·리뷰 준비 전환 시 기본 merge ref를 검증한다. 같은 PR의 새 실행은 이전 실행을 취소한다. `.github/workflows/main-ci.yml`은 main push(머지와 직접 push 포함)의 정확한 커밋을 다시 검증한다. main의 서로 다른 커밋 실행은 취소하지 않는다. 다른 브랜치 push와 main 이외 대상 PR에는 실행하지 않는다.
+
+두 워크플로는 Ubuntu에서 Temurin Java 21과 Gradle Wrapper 9.3.1로 `clean build`를 실행한다. 컴파일·전체 단위/통합 테스트·실행 JAR 생성이 성공한 뒤 Docker 이미지를 빌드한다. Testcontainers가 `mysql:8.4`를 관리하므로 Docker가 필요하며 별도 MySQL service나 실제 PG 키를 요구하지 않는다. job 제한 시간은 30분이다. PR은 registry 로그인·push 없이 이미지 생성만 검증하며, main은 GHCR에 push한다. 빌드 실패 시 Docker 단계는 생략하고 CI 실패 상태를 유지한다.
+
+`setup-java`의 Gradle 의존성 캐시와 `--build-cache`의 작업 결과 캐시를 사용한다. 캐시 가능한 테스트 작업 결과도 재사용될 수 있다. Docker는 BuildKit의 GitHub Actions 캐시(`scope=ecommerce`)를 저장·복원하며 JDK와 Buildx 바이너리 캐시는 action 기본 동작을 따른다. 캐시가 없는 최초 실행도 빌드·검증 후 캐시를 저장한다. 별도 설정 캐시 활성화나 원격 Gradle 캐시 서버는 추가하지 않는다. 단계별 시간은 Actions 실행 화면에서 확인한다.
+
+실행 JAR은 `build/libs/app.jar`로 고정된다. Dockerfile은 이 파일만 복사하며 이미지에서 Gradle이나 테스트를 다시 실행하지 않는다. `.dockerignore`는 Dockerfile과 해당 JAR만 빌드 입력으로 허용한다. 이미지는 Java 21 JRE와 비루트 사용자 `10001:10001`을 사용한다. 실제 키와 런타임 환경변수는 이미지에 포함하지 않는다.
+
+Gradle 실패 시 생성된 `build/reports/tests/test/`(HTML)와 `build/test-results/test/`(XML)을 Actions 실행의 artifact에서 확인할 수 있다. 보관 기간은 7일이며, 컴파일 실패 등으로 보고서가 없으면 업로드는 경고 처리된다. JAR, 이미지 정보 JSON, Docker build record는 artifact로 업로드하지 않는다.
+
+main 이미지 이름은 소문자 저장소 경로를 사용한 `ghcr.io/<owner>/<repository>:sha-<전체 커밋 SHA>`다. SHA 태그는 출처 추적용이며 재실행 시 가리키는 이미지가 달라질 수 있다. 배포 대상을 고정할 때는 registry push 결과에서 받은 `ghcr.io/<owner>/<repository>@sha256:<digest>`를 사용한다. digest가 없거나 형식이 잘못되면 결과 출력 단계가 실패한다. 이미 push된 이미지를 자동 삭제하지 않는다.
+
+main의 `Print image identity` 단계는 전체 SHA·태그·digest·이미지 참조·run ID·run attempt를 Bash로 실행 로그와 실행 요약에 출력한다. 로그와 요약은 GitHub 실행 기록의 보존 정책을 따르며 GHCR 이미지 보관 정책은 별개다. 같은 값 중 SHA·태그·digest·참조는 `build-and-publish` job 출력인 `commit_sha`, `image_tag`, `image_digest`, `image_ref`에도 연결한다. 추후 같은 워크플로의 배포 job에서 `needs: build-and-publish`와 `${{ needs.build-and-publish.outputs.image_ref }}`로 참조할 수 있다. job 출력은 파일 보관소가 아니며 JSON artifact는 만들지 않는다.
+
+PR 권한은 `contents: read`, main 권한은 `contents: read`와 `packages: write`다. main은 기본 `GITHUB_TOKEN`으로 인증하며 별도 PAT는 요구하지 않는다. 저장소/조직 정책에서 package 쓰기를 허용해야 하고, 동일 이름의 기존 GHCR package가 있다면 저장소 접근이 연결되어 있어야 한다. 권한 오류는 CI 실패로 확인하며 워크플로가 정책을 변경하지 않는다.
+
+로컬에서 Docker를 준비한 뒤 다음 명령을 각각 실행한다. Gradle 명령이 성공한 뒤 Docker 명령을 실행한다. MySQL 테스트를 제외하지 않는다.
+
+```bash
+bash gradlew clean build --no-daemon --build-cache --console=plain
+```
+
+```bash
+docker build --pull -t ecommerce:ci-local .
+```
+
+로컬 Docker 명령은 로컬 캐시를 사용하며 GitHub Actions 캐시는 CI action에서 관리한다. 컨테이너 기동·헬스 체크, CD, 필수 검사/브랜치 보호, 이미지 정리 정책은 이번 범위에 포함되지 않는다. main 대상 PR 머지는 사람이 수행한다. 실제 PR 이벤트·이전 실행 취소·GHCR push·artifact 업로드와 캐시 저장/복원은 최초 GitHub 실행에서 확인해야 한다. 전체 테스트와 빌드의 최종 판정은 Review 실행기를 따른다.
